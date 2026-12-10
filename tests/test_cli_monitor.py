@@ -91,7 +91,11 @@ def test_monitor_target_records_the_ava_and_its_named_flow_and_writes_nothing_to
     assert "  calls are read from 2026-12-03T00:00:00Z" in out
     assert "read only: nothing in the org was changed" in out
     lane = monitor_target.lane_of(project, "test")
-    assert (lane.flows, lane.agents, lane.since) == (("flow-2",), {AGENT: "orders"}, NOW)
+    assert (lane.flows, lane.agents, lane.since) == (
+        ("flow-2",),
+        {AGENT: "orders"},
+        "2026-12-03T00:00:00Z",
+    )
 
 
 def test_monitor_target_finds_the_flow_by_the_avas_calls_and_says_each_flow_it_read(
