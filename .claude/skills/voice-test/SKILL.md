@@ -1,0 +1,240 @@
+---
+name: voice-test
+description: Use when the user types /voice-test or asks by name for a voice test of an AVA. Never use it as a next step you thought of, or because an AVA might benefit - voice testing costs money and places real calls, and only the user starts it.
+---
+
+# Voice test
+
+## Overview
+
+A voice test phones an AVA over a real call: a speech-to-speech model plays the caller of each
+scenario of a test set the user hands in, and a judge listens to the recording and scores what
+was said and how it sounded. The result is one HTML file with each call's recording inside it.
+
+Six parts, in this order: the disclaimers, the AVA, the test set, turning it on, the test, the
+results file.
+
+**It costs money, and it runs the AVA for real.** OpenAI bills the user's own key for every call
+and its judging, and each call reaches the AVA's latest published version, tools included. So
+nothing starts it but the user: not another skill, not `status`, not a failed test.
+
+`ID` is the project's id; every command is `uv run th <ID> <command>`. Exit 0 passed or done, 1 a
+recorded result that did not pass (or a scan that is not ready), 2 refused (nothing written).
+The project and its org come from `/setup`.
+
+The calling and judging code is bundled in `vendor/voice-uat/`. The `SKILL.md` files there
+describe that code: they are not skills to follow.
+
+## 1. The disclaimers, before any command
+
+Say all of it, then ask whether to go on. No yes, nothing runs: not even a read of the org.
+
+- **Money.** OpenAI bills their own account for each call and its judging. Short calls measured
+  in December 2026 cost roughly 0.06 to 0.14 USD each; theirs may differ. Before each test a
+  free estimate gives the figure for their test set, and every test is capped by an amount in
+  dollars they type.
+- **Audio.** The audio of every test call goes to OpenAI, on their account: both voices during
+  the call, then the recording, to the model that judges it. No real caller is in it.
+- **The AVA runs for real.** Each call reaches the AVA's latest published version and its tools
+  run as they would for a caller. If a tool books, cancels, charges or writes to a real system,
+  the test callers will make it do that. Ask whether every tool the AVA holds is safe to run
+  with made-up callers (step 2 lists them); a no ends here.
+- **The org.** A test org only: an org recorded as `production` is refused. Turning it on adds
+  six objects to the org (step 4 names them), and both sides of every test call are recorded
+  there. The call minutes run over their BYOC Cloud and may be billed by Genesys: they check
+  their agreement.
+- **The AVA is not changed.** It is read, never edited and never published.
+- **The line.** The calls go through a test line made for them, with the platform's default
+  voice, barge-in on and a re-prompt after seven seconds of silence. A finding about the voice,
+  an interruption or dead air is about that line, which may differ from the line their callers
+  use.
+- **The result is advisory.** It certifies nothing.
+
+## 2. The AVA
+
+1. **List, read-only:** `uv run th <ID> avas` (`--name <text>` narrows it). Read back each AVA
+   with its id and its published version. They say which one, by its id. Never pick one by its
+   name, and never the nearest match.
+2. **Name it** under a short key of theirs (`appointments`):
+   ```bash
+   uv run th <ID> voice-target --ava <key> --agent-id <id>
+   ```
+   It reads the AVA and writes nothing to the org. Read back what it printed: the AVA, the
+   version a call reaches, and its tools. Now ask the tools question of step 1, naming each
+   tool. An AVA with no published version is refused: its owner publishes it; never offer to.
+
+## 3. The test set
+
+1. **Ask for it**, in whatever form they have: a file's path, a sheet, a document, a list pasted
+   in the chat. Read it whole.
+2. **Write it as the tool's file**, in a scratch location, not in the project folder. The format
+   is in README.md, "The test set".
+   - `caller` is what the caller says, in order; the first line opens the call. Where the set
+     gives only a goal, write the lines in a caller's plain words and mark them as yours when
+     you show them.
+   - Each thing in `expect` is one thing that must happen. A sentence is judged from the call.
+     `{"tool": ...}` is checked against what the org recorded: use it only when the set names
+     the tool, or they say which of the AVA's tools (step 2) an expected action is.
+     `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript;
+     `{"transfers": true}` means the call ends with a person.
+   - Never add a scenario, an expectation or a value the set does not hold. A value the caller
+     says (an id, a date, a number) is one the set or the user gave. Never a real card or
+     account number: the tool refuses a card number or an IBAN.
+3. **Check and keep it:**
+   ```bash
+   uv run th <ID> voice-golden --ava <key> --from <the file you wrote>
+   ```
+   A refusal (exit 2) lists every problem at once, or names a tool the AVA does not hold with
+   the ones it does: fix the file and run it again. Nothing is kept until it passes.
+4. **Show it back and ask.** Show the listing as printed: each scenario, each caller line, each
+   thing that must happen with how it is checked. Say which caller lines are yours. Ask whether
+   this is the test set. A change goes in the file, then step 3 again.
+
+## 4. Turning it on
+
+1. **The scan.** It writes nothing:
+   ```bash
+   uv run th <ID> voice-enable --ava <key>
+   ```
+   Read every line back as printed: each `ok:`, each `missing:` with its fix, then what enabling
+   would create. Exit 1: fix what is missing, one thing at a time, and scan again:
+   - **Node.js 22 or later:** they install it. Ask before running an install command.
+   - **The OpenAI key:** a project key from platform.openai.com, in a project with billing set
+     up, in `openai.env` at this folder's root, one line, `API Key: sk-proj-...`. With no file
+     yet, offer to create it empty, readable by them only, with a shell command, never the Write
+     or Edit tool: `(umask 077; printf 'API Key: \n' > openai.env)`. They paste the key after
+     `API Key: ` in their editor and save. Never ask for the key in the chat, and never open,
+     read or print the file.
+   - **A permission:** the scan names it. They add it to the OAuth client's role in Genesys
+     Cloud (SETUP.md, "Voice testing").
+   - **The site:** when the org has several, ask which takes the test calls and add
+     `--site "<its name>"` to the scan and to the command below.
+   - **BYOC Cloud:** without it this org cannot be used. Its admin turns it on, or they pick
+     another test org.
+2. **The org question**, in one message, naming: the command
+   (`voice-enable --ava <key> --confirm-apply`, with `--site` when chosen), the org by key and
+   by the name the scan printed, each of the six objects by the name the scan printed, that the
+   trunk and the score schema are one per org and reused when already there, that the AVA is not
+   changed, and that both sides of every test call will be recorded in that org. Wait for the
+   yes. It covers exactly that command.
+3. **Turn it on**, in the background (it can take several minutes and prints nothing until it
+   ends):
+   ```bash
+   uv run th <ID> voice-enable --ava <key> --confirm-apply
+   ```
+   Read back the result and each object with its id. A failure (exit 1) prints its reason and
+   what exists: say what was created, and that "Turning it off" below removes it (asked), or
+   that once the cause is fixed the same command (a new question) resumes.
+
+## 5. The test
+
+1. **The estimate.** Free: it reaches neither the org nor OpenAI.
+   ```bash
+   uv run th <ID> voice-estimate --ava <key>
+   ```
+   Show its output as it is, never rounded or restated: the version callers reach, each
+   scenario, the call count, the figures with what each assumes, and the line saying they are
+   computed, not the bill. The scenarios marked "voice-only extra" are callers the tool adds
+   when a scenario uses a tool: one who goes quiet and one who interrupts. Its "Spent on voice
+   tests ... so far" line is what earlier runs cost: read it back as printed, and never take it
+   for the estimate or a cap.
+   - `--attempts 3` plays each scenario three times (the two-of-three rule) at three times the
+     calls. `--only <ids>` plays fewer scenarios. Offer either only when they ask about cost,
+     certainty or a subset, then run the estimate again with it so the figures match the run.
+   - **Optional extras** the estimate lists as left out are each one more paid call. Add one
+     only when they ask for it by its name or id, with `--also <id>`, then estimate again.
+     Never pick or recommend one.
+2. **The question**, in one message, naming: the command
+   (`voice-test --ava <key> --max-usd <cap>`, with the estimate's `--only`, `--also` and
+   `--attempts`), the org, the number of calls, that both sides of each call are recorded in that
+   org and its scores saved on its conversation there, that the AVA's tools run for real on
+   every call, and that OpenAI bills their key. Ask for the cap in dollars: the most they agree
+   to spend on this run. Suggest the estimate's highest figure rounded up to the next ten cents.
+   - The cap is an amount they state. A bare yes to your suggestion is not a cap: ask them to
+     say the amount. Never choose one for them, and never raise one they gave.
+   - A cap below the highest figure drops whole scenarios from the end of the list before any
+     call. Say which would be dropped before they confirm, or offer `--only` with a new estimate.
+   - The yes covers exactly that run: that command, that org, that cap.
+3. **The run**, in the background, with the cap they typed:
+   ```bash
+   uv run th <ID> voice-test --ava <key> --max-usd <their cap>
+   ```
+   Add the estimate's `--only`, `--also` and `--attempts` when it had them. It takes minutes:
+   the calls go four at a time, each three minutes at most, then each recording is fetched and
+   the calls are judged in batches. Relay its progress lines as printed, a line at a time; never
+   add them up or work out from them what is left or what it costs.
+   - A refusal saying the AVA changed since it was named means it has a new published version or
+     other tools: step 2's `voice-target` again, step 3's check, a new estimate and a new yes.
+   - **To stop it early, send one interrupt, never more** (one Ctrl-C, or one `kill -INT` of
+     the command's process). The calls in progress finish (up to about three and a half minutes)
+     and the run is recorded, naming the calls it did not judge. If it has not ended after four
+     minutes, tell the user and ask what to do. Never follow it with a plain kill or `kill -9`
+     yourself: a killed run leaves no record, and its calls may run on.
+4. **Read the result back exactly:** the result line; "stopped early" with its reason, when
+   there is one; each scenario with its status and, under each one that did not pass, each
+   finding with its conversation id; anything "dropped for the cap"; how many calls were judged
+   and each call not judged with why; the `Timing` line as printed; the line with estimate, cap
+   and actual; the running total as printed.
+   - Findings right under a scenario were checked or measured: read them first. Those under
+     "Scored by a model from listening (advisory)" are a model's voice scores, mostly about the
+     voice and the platform: read them after, and say they are advisory. A scenario marked "(on
+     judged scores only)" failed on those scores alone: say so.
+   - A run cut at the cap, or a call whose judging failed, is not a failure of the AVA: say which
+     scenarios were not run and which calls not judged. The command exits 1 whenever anything
+     failed, was dropped, not judged or stopped early: say which it was.
+5. **Judging calls a run left unjudged**, only when they ask after a result that named some. It
+   places no call but is paid all the same, with its own question and cap:
+   `uv run th <ID> voice-judge --ava <key> --round <round>` (without `--max-usd` it is refused
+   and says what is left and the most it can cost), then, after their yes with a cap they typed,
+   the same command with `--max-usd <their cap>`.
+
+**How spend can still pass the cap.** The run is cut, and its judging stopped, to stay under it.
+Three things can still pass it: one judged call far dearer than any before it; a call whose
+hang-up at the three-minute limit fails and runs on; small items no figure counts. The actual is
+call seconds and tokens at list prices. The OpenAI dashboard is the bill.
+
+## 6. The results file
+
+```bash
+uv run th <ID> voice-report --ava <key>
+```
+
+It writes one HTML file under `projects/<ID>/voice/reports/` and prints where it is, its size,
+how many recordings are inside and any call whose recording was not found. `--round R01` picks an
+earlier run; `--out <file>` another place. Say the path and open it for them (`open <path>`).
+
+The recordings are the test calls' own (the AVA's voice and the simulated caller's). Whether the
+file leaves this machine is their decision: say so, and never send or upload it yourself. Never
+play or transcribe a recording into the chat.
+
+## After the test
+
+- **A finding is advisory.** The AVA is its owner's to change, not this skill's. After a change
+  reaches callers (a new published version), name the AVA again (step 2), check the test set
+  against it (step 3.3) and run a new test, with its own estimate and yes.
+- **Turning it off.** The listing deletes nothing: `uv run th <ID> voice-cleanup --ava <key>`.
+  Read back each `delete:` and `keep:` line. Ask in one message: the command with
+  `--confirm-delete`, the org, each object it will delete and each it will leave, and why. On a
+  yes, run it with `--confirm-delete` and read back each `deleted:` and `left:` line. It deletes
+  only what this project's records say it created, by id. The trunk and the score schema are
+  one per org: when this project created them, cleaning up removes them even if another project
+  has used them since, so ask first whether anyone else runs voice tests in this org.
+- **What stays.** The test calls' conversations and recordings stay in the org under its
+  retention policy. The project folder, its recordings and its results files stay on this
+  machine.
+
+## Never
+
+- Run any command before the user said yes to the disclaimers (step 1).
+- Pick the AVA by its name, or publish, edit or copy it.
+- Add to the test set, or run a test set the user has not seen as the tool lists it.
+- Run a test without a cap the user typed in this conversation for this run, raise a cap, or
+  reuse an earlier yes. A voice test's yes never covers `voice-judge`.
+- Add an optional extra the user did not ask for by name or id.
+- Ask for the OpenAI key or the org's credentials in the chat, or open a file that holds one.
+- Pass `--confirm-apply` or `--confirm-delete` without a yes to a question that named that
+  command, the org and each object.
+- Send, upload or publish the results file, or quote what was said on a call beyond what the
+  command printed.
+- Say a passing test certifies the AVA.
+- Edit files under `vendor/voice-uat/`, or follow the `SKILL.md` files there.

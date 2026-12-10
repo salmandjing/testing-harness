@@ -1,0 +1,182 @@
+"""What the project file and the voice folder say about voice testing in an org: the Voice setup
+and Voice cleanup records of each AVA, what this project created there by id, and each AVA's
+workspace config.json. The records are the truth for what the project created; config.json is a
+working file of the bundled CLI that can be edited or lost, and is never trusted for a delete.
+voice_setup (turning it on) and voice_teardown (removing it) both read this module; it never
+reaches an org.
+
+Voice testing is per AVA and org: each AVA has its own bot flow, inbound flow, call route and
+number in the org, and only the trunk and the conversation schema are shared, owned by the setup
+that created them until a cleanup records them gone."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from testing_harness.project import STATUS_PASS, Project, Record
+from testing_harness.session import Session
+from testing_harness.voice_cli import VoiceRefused
+from testing_harness.voice_config import OBJECTS
+
+VOICE_SETUP_STAGE = "Voice setup"
+VOICE_CLEANUP_STAGE = "Voice cleanup"
+PRODUCTION = (
+    "voice testing runs in a test org only, because it adds objects to the org and its calls "
+    "run the AVA's tools for real. The Monitor works in a production org."
+)
+_LIFECYCLE = ".ava-lifecycle"  # the bundled CLI's folder of suites in a workspace
+_SUITE = "voice-uat"
+
+
+def is_production(project: Project, org: str) -> bool:
+    """Whether `org` is a production org of the project: its purpose says so, or another org
+    key of the project names the same org id with the purpose production."""
+    held = project.orgs.get(org)
+    if held is None:
+        return False
+    if held.is_production:
+        return True
+    return bool(held.org_id) and any(
+        other.is_production and other.org_id == held.org_id
+        for key, other in project.orgs.items()
+        if key != org
+    )
+
+
+def refuse_production(project: Project, org: str) -> None:
+    """VoiceRefused in a production org, or the same org as one. There is no way round it."""
+    if is_production(project, org):
+        raise VoiceRefused(f"org {org!r} is a production org: {PRODUCTION}")
+
+
+def enabled(project: Project, ava: str, org: str) -> Record | None:
+    """The AVA's latest passing Voice setup record in `org` with no Voice cleanup of its lane
+    after it, else None: whether voice testing is on for this AVA there. Its evidence holds what
+    was set up: `objects` and `names` by OBJECTS key, `number`, `site` and `orgId`."""
+    latest = None
+    for record in project.lane_records(ava, org):
+        if record.stage == VOICE_CLEANUP_STAGE:
+            latest = None
+        elif record.stage == VOICE_SETUP_STAGE and record.status == STATUS_PASS:
+            latest = record
+    return latest
+
+
+def set_up(project: Project, org: str) -> dict[str, list[Record]]:
+    """Each AVA's Voice setup records in `org`, pass or fail, since its last passing Voice
+    cleanup: the lanes a cleanup there removes. Only AVAs with one; a failed cleanup clears
+    nothing, so it can run again."""
+    out = {}
+    for ava in project.avas:
+        records = [
+            r
+            for r in project.lane_records(ava, org)
+            if r.stage in (VOICE_SETUP_STAGE, VOICE_CLEANUP_STAGE)
+        ]
+        cleaned = [
+            i
+            for i, r in enumerate(records)
+            if r.stage == VOICE_CLEANUP_STAGE and r.status == STATUS_PASS
+        ]
+        setups = [
+            r for r in records[max(cleaned, default=-1) + 1 :] if r.stage == VOICE_SETUP_STAGE
+        ]
+        if setups:
+            out[ava] = setups
+    return out
+
+
+def recorded(setups: list[Record]) -> dict[str, tuple[str, str]]:
+    """The objects these setups recorded, by OBJECTS key: the latest id each named, with its
+    name (the DID pool's is its number)."""
+    found: dict[str, tuple[str, str]] = {}
+    for record in setups:
+        objects = record.evidence.get("objects") or {}
+        names = record.evidence.get("names") or {}
+        for key in OBJECTS:
+            if objects.get(key):
+                found[key] = (str(objects[key]), str(names.get(key) or objects[key]))
+    return found
+
+
+def owned(project: Project, org: str) -> set[str]:
+    """The ids of what this project created in `org`, as its setup records say (`created`), less
+    what its cleanup records confirmed gone (`deletedIds`): never what a setup found there. A
+    shared trunk one AVA's setup created stays owned while another AVA of the project uses it."""
+    made: set[str] = set()
+    gone: set[str] = set()
+    for record in project.records:
+        if record.org != org:
+            continue
+        objects = record.evidence.get("objects") or {}
+        if record.stage == VOICE_SETUP_STAGE:
+            created = record.evidence.get("created") or []
+            made |= {str(objects[key]) for key in created if objects.get(key)}
+        elif record.stage == VOICE_CLEANUP_STAGE:
+            gone |= {str(object_id) for object_id in record.evidence.get("deletedIds") or []}
+    return made - gone
+
+
+def unfound(project: Project, ava: str, org: str) -> set[str]:
+    """The objects (OBJECTS keys) an earlier setup of this AVA made but recorded no id for: the
+    bundled setup could not find it by name yet, so a later run finds it under its id."""
+    return {
+        key
+        for record in set_up(project, org).get(ava, [])
+        for key in record.evidence.get("created") or []
+        if not (record.evidence.get("objects") or {}).get(key)
+    }
+
+
+def remains(project: Project, org: str) -> bool:
+    """Whether any AVA lane of `org` still has voice objects: a setup since its last voice cleanup
+    recorded one. The project's own cleanup names them (it deletes none) and voice-cleanup lists
+    them."""
+    return any(recorded(setups) for setups in set_up(project, org).values())
+
+
+def append(
+    project: Project,
+    ava: str,
+    session: Session,
+    *,
+    at: str,
+    stage: str,
+    passed: bool,
+    evidence: dict,
+) -> tuple[Project, int]:
+    """The project with one more record of the AVA in the session's org, and its attempt."""
+    after, record = project.append(
+        ava=ava,
+        org=session.org,
+        stage=stage,
+        passed=passed,
+        evidence=evidence,
+        at=at,
+        actor=session.actor,
+        tools=session.tools,
+    )
+    return after, record.attempt
+
+
+def suite_dir(workspace: Path, slug: str) -> Path:
+    """Where the bundled CLI keeps an AVA's suite in a workspace (suite.js resolveVoiceDir)."""
+    return workspace / _LIFECYCLE / slug / _SUITE
+
+
+def read_config(folder: Path) -> dict:
+    data = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{folder / 'config.json'} is not a JSON object")
+    return data
+
+
+def write_config(folder: Path, config: dict) -> None:
+    (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+
+def config_org(config: dict) -> str | None:
+    """The org id a suite's config.json is set up for, None when it names none."""
+    genesys = config.get("genesys")
+    return genesys.get("org_id") if isinstance(genesys, dict) else None

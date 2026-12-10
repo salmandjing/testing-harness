@@ -1,0 +1,8 @@
+{
+  "description": "Shape of ~/.cursor/openai-realtime.json (OpenAI-only credentials for the GPT-Live SIP caller and unified post-call audio judge). Never fill this example with real values or paste API keys into chat: run `node scripts/credentials-setup.js` (cross-platform: 0600 permissions on macOS/Linux, user-only ACL on Windows) or pass `--openai-credentials env` with `OPENAI_API_KEY`. `projectId` is optional for GPT-Live dial-in (used only by `doctor` to verify key-to-project ownership).",
+  "openai": {
+    "apiKey": "<YOUR_OPENAI_API_KEY>",
+    "baseUrl": "https://api.openai.com",
+    "projectId": null
+  }
+}

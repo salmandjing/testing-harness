@@ -1,0 +1,403 @@
+"""voice-enable: paid voice testing turned on for one AVA in one test org. The scan (voice_scan)
+reads only and names, in one pass, everything that is missing with its fix; enabling then fills
+the bundled CLI's workspace for a test line to the AVA you named (voice_only) and runs the bundled
+dialin-setup: a dry run, then the apply, run again once for each of the two stops this tool works
+around (voice_retry: a new trunk Genesys did not list yet; a call route the OAuth client may only
+create in the flows' division, applied again only once the org lists it), then gc-check. Whatever
+happens from the dry run on is recorded as a Voice setup record naming the org and each object by
+id, and which of them this run created: a step the dry run planned to create whose id config.json
+holds afterwards, however the run ended (an object the dry run found in the org never is). What
+it found is marked for the bundled teardown to keep.
+
+Voice testing is per AVA and org: a second AVA of the project can be enabled in the same org, and
+finds the shared trunk and schema there. This module also re-exports the scan (voice_scan.scan),
+the removal entry points (voice_teardown.remaining, cleanup, DELETE_FLAGS) and the record queries
+(voice_state.enabled, remains), so the command line imports them from one place."""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from testing_harness import voice_config, voice_only, voice_retry, voice_state
+from testing_harness.project import Project
+from testing_harness.session import Session
+from testing_harness.voice_answers import said
+from testing_harness.voice_cli import MAIN, VoiceCliError, VoiceRefused, VoiceRunner
+from testing_harness.voice_config import (
+    CALL_ROUTE,
+    DID_POOL,
+    INBOUND_FLOW,
+    LABELS,
+    OBJECTS,
+    STEPS,
+    TRUNK,
+)
+from testing_harness.voice_retry import NO_REASON, stopped
+from testing_harness.voice_scan import scan
+from testing_harness.voice_state import (
+    VOICE_CLEANUP_STAGE,
+    VOICE_SETUP_STAGE,
+    enabled,
+    refuse_production,
+    remains,
+)
+from testing_harness.voice_stops import Stopped, stop_said, stopped_reason
+from testing_harness.voice_teardown import DELETE_FLAGS, cleanup, remaining
+
+__all__ = [
+    "DELETE_FLAGS",
+    "MAX_APPLIES",
+    "VOICE_CLEANUP_STAGE",
+    "VOICE_SETUP_STAGE",
+    "cleanup",
+    "enable",
+    "enabled",
+    "refuse_production",
+    "remaining",
+    "remains",
+    "scan",
+]
+
+MAX_APPLIES = 4  # dialin-setup --confirm-apply runs per enable, counting the runs again below
+APPLY_TIMEOUT = 900  # seconds: dialin-setup waits up to 90 s for each new flow to be listed
+MODEL = "gpt-live-1.1"
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    reason: str | None  # None: it passed
+    created: frozenset[str]  # OBJECTS keys this run created in the org
+    # what stopped the apply or its check (an interrupt, a terminate or a hang-up, a fault): it is
+    # recorded with what was created, then raised as Stopped
+    stopped: BaseException | None = None
+
+
+@dataclass
+class _Applied:
+    """What the apply has done so far, kept as it goes, so a stop keeps it too."""
+
+    answers: list[dict] = field(default_factory=list)
+    route_made: bool = False  # this run sent its own create of the call route
+
+
+def enable(
+    project: Project,
+    ava: str,
+    session: Session,
+    cli: VoiceRunner,
+    *,
+    root: Path,
+    workspace: Path,
+    site: str | None,
+    at: str,
+    sleep: Callable[[float], object] = time.sleep,
+) -> tuple[Project, list[str]]:
+    """Turn voice testing on for `ava` in the session's org and record it. A refusal before the
+    dry run writes nothing to the org or the project file."""
+    org = session.org
+    refuse_production(project, org)
+    if enabled(project, ava, org) is not None:
+        raise VoiceRefused(
+            f"voice testing is already on for AVA {ava} in {org}: voice-cleanup --org {org} "
+            f"--ava {ava} turns it off"
+        )
+    _refuse_elsewhere(project, ava, org)
+    ready, lines, facts = scan(project, ava, session, cli, root=root, site=site)
+    if not ready:
+        missing = "\n".join(line for line in lines if line.startswith("missing:"))
+        raise VoiceRefused(f"voice-enable needs these first:\n{missing}")
+    folder = voice_state.suite_dir(workspace, ava)
+    division = _prepare(ava, session, cli, folder, facts)
+    outcome = _provision(cli, ava, folder, division["id"] or "", sleep)
+    after, lines = _record(project, ava, session, at, folder, facts, outcome)
+    if outcome.stopped is not None:  # recorded with what it created: the command writes it
+        then = f"voice-cleanup --org {org} --ava {ava} lists what it created"
+        raise Stopped(stop_said("voice setup", outcome.stopped, then), after, lines) from (
+            outcome.stopped
+        )
+    return after, lines
+
+
+def _refuse_elsewhere(project: Project, ava: str, org: str) -> None:
+    """One workspace per AVA in a project, so one org at a time: another org's objects would lose
+    the ids their cleanup reads."""
+    for other in project.orgs:
+        if other != org and ava in voice_state.set_up(project, other):
+            raise VoiceRefused(
+                f"AVA {ava}'s voice workspace is set up in {other}: voice-cleanup --org {other} "
+                f"--ava {ava} first, then enable voice testing in {org}"
+            )
+
+
+def _prepare(ava: str, session, cli, folder: Path, facts: dict) -> dict:
+    """The workspace ready for dialin-setup: init once, then config.json filled for a test line
+    to the AVA you named, made from the bundled template (dialin-setup renders its bot flow).
+    Nothing is written to the org. Returns the division the flows go in."""
+    aimed = facts["target"]
+    if not (folder / "config.json").exists():
+        made = cli.run(
+            MAIN, "init", "--slug", ava, "--ava-name", aimed["agentName"], "--vendor", "openai",
+            "--model", MODEL,
+        )  # fmt: skip
+        if not made.get("ok") or not (folder / "config.json").is_file():
+            raise VoiceRefused(f"the bundled init made no voice workspace for {ava}: {said(made)}")
+    config = voice_state.read_config(folder)
+    voice_state.write_config(folder, voice_only.config(config, facts, session))
+    return voice_only.division()
+
+
+def _export(cli: VoiceRunner, folder: Path, flow_id, kind: str) -> tuple[str, dict | None]:
+    out = folder / f"{kind}.yaml"
+    answer = cli.run("gc-architect", "flow-export", "--flow-id", str(flow_id), "--out", str(out))
+    if not answer.get("ok") or not out.is_file():
+        raise VoiceRefused(f"the {kind} flow {flow_id} could not be exported: {said(answer)}")
+    flow = answer.get("flow") if isinstance(answer.get("flow"), dict) else {}
+    division = {"id": flow.get("division.id"), "name": flow.get("division.name")}
+    return out.read_text(encoding="utf-8"), division if division["id"] else None
+
+
+def _provision(cli, slug: str, folder: Path, division_id: str, sleep) -> _Outcome:
+    """dialin-setup's dry run, then the apply and gc-check. A refusal of the dry run (a blocked
+    step, a failed check) writes nothing to the org and is a fail. What this run created comes
+    from the dry run's plan and config.json read again after the apply, however it ended: a crash
+    after the bundled code saved an id still counts that object, and so does an interrupt (a
+    terminate and a hang-up are interrupts too) or a fault that stops the apply or its check,
+    which is kept as the outcome's `stopped` (no org is read after it)."""
+    planned = cli.run(MAIN, "dialin-setup", "--slug", slug)
+    refused = _plan_refused(planned)
+    if refused is not None:
+        return _Outcome(refused, frozenset())
+    actions = _actions(planned)
+    before = _ids_now(folder)
+    done, stop = _Applied(), None
+    try:
+        reason = _apply(cli, slug, folder, division_id, sleep, done)
+        if reason is None:
+            reason = _checked(cli, slug)
+    except BaseException as exc:  # an interrupt, a terminate or a hang-up, a fault
+        stop, reason = exc, stopped_reason(exc, "during the apply or its check")
+    after = _ids_now(folder)
+    # A step the dry run planned to create whose new id config.json now holds (not a stale one).
+    saved = {k for k, action in actions.items() if action == "create" and after[k] != before[k]}
+    saved = {key for key in saved if after[key]}
+    existed = {key for key, action in actions.items() if action != "create"}
+    created = (saved | _created(done.answers, done.route_made)) - existed
+    return _Outcome(reason, frozenset(created), stop)
+
+
+def _actions(planned: dict) -> dict[str, str]:
+    """What the dry run planned for each object, by OBJECTS key: create, reuse, ok or update."""
+    return {
+        STEPS[step["step"]]: str(step.get("action"))
+        for step in planned.get("steps") or []
+        if isinstance(step, dict) and step.get("step") in STEPS
+    }
+
+
+def _ids_now(folder: Path) -> dict[str, str | None]:
+    """The objects' ids config.json holds now; none when it cannot be read (an apply that
+    crashed may have left it so)."""
+    return voice_config.object_ids(_config_now(folder))
+
+
+def _config_now(folder: Path) -> dict:
+    try:
+        return voice_state.read_config(folder)
+    except (OSError, ValueError):
+        return {}
+
+
+def _plan_refused(planned: dict) -> str | None:
+    steps = [step for step in planned.get("steps") or [] if isinstance(step, dict)]
+    blocked = next((step for step in steps if step.get("action") == "blocked"), None)
+    if blocked is not None:
+        return str(blocked.get("detail") or f"{blocked.get('label')} is blocked")
+    if planned.get("ok"):
+        return None
+    failed = [
+        f"{step.get('label')}: {check.get('check')} refused: {check.get('reason')}"
+        for step in steps
+        for check in step.get("validation") or []
+        if isinstance(check, dict) and check.get("ok") is False
+    ]
+    return "; ".join(failed) or f"dialin-setup's dry run refused: {said(planned)}"
+
+
+def _apply(cli, slug: str, folder: Path, division_id: str, sleep, done: _Applied) -> str | None:
+    """dialin-setup --confirm-apply until it stops for good: why it stopped, or None once applied
+    through; `done` keeps its answers and whether this run sent its own create of the call route
+    as it goes. A stop voice_retry works around is worked around once, and the apply runs again
+    only after it: for the route, once the dry run lists the route this tool made."""
+    worked: set[str] = set()
+    try:
+        for _ in range(MAX_APPLIES):
+            answer = cli.run(
+                MAIN, "dialin-setup", "--slug", slug, "--confirm-apply", timeout=APPLY_TIMEOUT
+            )
+            done.answers.append(answer)
+            stop = _stop(answer)
+            if stop is None:
+                return None
+            kind = voice_retry.kind(stop)
+            if kind is None:
+                return stopped(stop)
+            if kind in worked:
+                return voice_retry.again(kind, stop)
+            worked.add(kind)
+            if kind == TRUNK:
+                sleep(voice_retry.TRUNK_WAIT_SECONDS)
+                continue
+            inbound = _inbound(answer, folder)
+            where = division_id or _flow_division(cli, inbound)
+            sent, why = voice_retry.create_route(cli, stop, answer, inbound, where)
+            done.route_made = done.route_made or sent
+            why = why or voice_retry.wait_listed(cli, slug, sleep)
+            if why is not None:
+                return why
+    except (VoiceCliError, VoiceRefused) as exc:
+        return f"a bundled command stopped part way: {exc}"
+    return f"dialin-setup did not finish in {MAX_APPLIES} runs"
+
+
+def _flow_division(cli: VoiceRunner, flow_id: str | None) -> str:
+    """The division a flow is in, by its id, read from its export; "" when it cannot be read.
+    The test line (voice_only) knows its division by name only until its flows exist."""
+    if not flow_id:
+        return ""
+    folder = Path(tempfile.mkdtemp(prefix="th-voice-flows-"))
+    try:
+        _, division = _export(cli, folder, flow_id, "inbound")
+    except VoiceRefused:
+        return ""
+    finally:
+        shutil.rmtree(folder)
+    return str((division or {}).get("id") or "")
+
+
+def _inbound(answer: dict, folder: Path) -> str | None:
+    """The inbound flow's id, as the apply answered it or config.json holds it."""
+    steps = [step for step in answer.get("steps") or [] if isinstance(step, dict)]
+    inbound = next((s.get("id") for s in steps if s.get("step") == "inbound_flow"), None)
+    return inbound or _ids_now(folder)[INBOUND_FLOW]
+
+
+def _stop(answer: dict) -> dict | None:
+    """The step an apply stopped at; None only when it applied through and handed over to
+    gc-check (an `ok: false` with no stop and no gc_check is a failure, never a success)."""
+    if answer.get("ok"):
+        return None
+    steps = [step for step in answer.get("steps") or [] if isinstance(step, dict)]
+    key = answer.get("stopped_at")
+    if key:
+        found = next((step for step in steps if step.get("step") == key), None)
+        return found or {"step": key, "label": key, "reason": said(answer)}
+    blocked = next((step for step in steps if step.get("action") == "blocked"), None)
+    if blocked is not None:
+        return blocked
+    if isinstance(answer.get("gc_check"), dict) and not answer.get("dryRun"):
+        return None  # every step applied; gc-check says what is not ready
+    reason = said(answer) if answer.get("error") or answer.get("refused") else None
+    return {"step": None, "label": "dialin-setup", "reason": reason or NO_REASON}
+
+
+def _checked(cli, slug: str) -> str | None:
+    try:
+        answer = cli.run(MAIN, "gc-check", "--slug", slug)
+    except (VoiceCliError, VoiceRefused) as exc:
+        return f"gc-check did not answer: {exc}"
+    if answer.get("ready") is True:
+        return None
+    failing = [
+        f"{check.get('item')}: {check.get('detail')}"
+        for check in answer.get("checks") or []
+        if isinstance(check, dict) and check.get("severity") == "error"
+    ]
+    return "gc-check is not ready: " + ("; ".join(failing) or said(answer))
+
+
+def _created(answers: list[dict], route_made: bool) -> set[str]:
+    """What the apply answers report as made: a create step that applied (its id found or not
+    yet), and the call route this run's own create made."""
+    made = {CALL_ROUTE} if route_made else set()
+    for answer in answers:
+        for step in answer.get("steps") or []:
+            if not isinstance(step, dict) or step.get("action") != "create":
+                continue
+            key, result = STEPS.get(step.get("step")), step.get("result")
+            unlisted = result == "failed" and str(step.get("reason") or "").startswith("applied")
+            if key and (result == "created" or unlisted):
+                made.add(key)
+    return made
+
+
+def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outcome):
+    """The Voice setup record, from config.json as the bundled setup left it, and the lines."""
+    config = _config_now(folder)
+    ids = voice_config.object_ids(config)
+    # What this run made, and what an earlier run made but could not find, found now by its id.
+    earlier = {key for key in voice_state.unfound(project, ava, session.org) if ids[key]}
+    mine = outcome.created | earlier
+    ours = voice_state.owned(project, session.org) | {ids[k] for k in mine if ids[k]}
+    reused = {key for key in OBJECTS if ids[key] and ids[key] not in ours}
+    if config:
+        voice_state.write_config(folder, voice_config.for_teardown(config, ours))
+    number = voice_config.object_names(config)[DID_POOL] if ids[DID_POOL] else None
+    names = {**voice_config.object_names(config), DID_POOL: number}
+    site = facts["site"]["name"]
+    summary = outcome.reason or (
+        f"Voice testing on for {ava} in {session.org}: 6 objects, number {number}, site {site}"
+    )
+    evidence = {
+        "summary": summary,
+        "orgId": session.org_id,
+        "site": site,
+        "number": number,
+        "objects": ids,
+        "names": names,
+        "created": [key for key in OBJECTS if key in mine],
+        **({"reason": outcome.reason} if outcome.reason else {}),
+    }
+    after, attempt = voice_state.append(
+        project,
+        ava,
+        session,
+        at=at,
+        stage=VOICE_SETUP_STAGE,
+        passed=outcome.reason is None,
+        evidence=evidence,
+    )
+    return after, _lines(ava, session.org, attempt, evidence, reused, mine)
+
+
+def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
+    passed = "reason" not in evidence
+    ids, names = evidence["objects"], evidence["names"]
+    head = f"Voice setup attempt {attempt} for {ava} in {org}: {'pass' if passed else 'fail'}"
+    lines = [f"{head} (number {evidence['number']}, site {evidence['site']})" if passed else head]
+    if not passed:
+        lines.append(f"  reason: {evidence['reason']}")
+    for key in OBJECTS:
+        name = names.get(key) or "(no name yet)"
+        if ids[key]:
+            note = "; already in the org: voice-cleanup leaves it" if key in reused else ""
+            lines.append(f"  {LABELS[key]}: {name} ({ids[key]}{note})")
+        elif key in created:
+            lines.append(
+                f"  {LABELS[key]}: {name} (made, but the org did not list it yet: run "
+                "voice-enable again in a minute so its id is known)"
+            )
+    if passed:
+        return [*lines, f"  voice testing is on for {ava} in {org}: it spends nothing by itself."]
+    if any(ids.values()) or created:
+        return [
+            *lines,
+            f"  voice-cleanup --org {org} --ava {ava} lists what voice-enable created, and "
+            "with --confirm-delete removes it; or fix the cause and run voice-enable again: it "
+            "resumes",
+        ]
+    return [*lines, f"  nothing was created in {org}"]

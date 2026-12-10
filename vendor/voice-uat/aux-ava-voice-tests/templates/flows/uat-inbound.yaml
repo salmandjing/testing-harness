@@ -1,0 +1,157 @@
+# type: inboundcall
+# rendered by: voice-uat.js gc-render --what inbound-flow (OpenAI GPT-Live direct outbound SIP dial-in)
+#
+# Architecture notes:
+# 1. Production TTS parity: the AVA speaks with THIS calling flow's TTS voice (bot flows have no TTS
+#    setting), so the TTS block must copy the production inbound flow's TTS engine and voice.
+# 2. Fast RTP-cessation hangup + short "End of test." failsafe: Genesys BYOC Cloud cannot open a
+#    reverse TLS 1.2 RSA connection back to OpenAI's ECDSA/TLS 1.3 SIP edge, so Genesys's SIP BYE
+#    never reaches OpenAI. When the bot flow finishes, this flow plays a short "End of test." failsafe
+#    prompt, flushes 2 s of silence so the prompt streams cleanly over SRTP, and immediately disconnects
+#    the Genesys leg so RTP stops. LiveCallSession detects RTP cessation (or "End of test." as failsafe)
+#    and triggers POST /v1/live/sessions/{id}/hangup promptly without wasting a 10 s debrief loop.
+# 3. Clean judging boundary: Layer-0 audio-prep hard-clips the call recording at
+#    last_ava_reportingturn_end_ms + 300 ms before the unified audio judge listens, so neither
+#    "Escalation reached." nor "End of test." can ever contaminate AVA scores.
+inboundCall:
+  name: "{{inboundFlowName}}"
+  description: "Voice UAT harness for OpenAI GPT-Live direct SIP dial-in. Hands the call to the AVA bot flow, plays a short End of test failsafe, and disconnects so RTP cessation triggers immediate hangup."
+  division: "{{divisionName}}"
+  startUpRef: "/inboundCall/tasks/task[Run UAT_10]"
+  defaultLanguage: "{{language}}"
+  supportedLanguages:
+    "{{language}}":
+      defaultLanguageSkill:
+        noValue: true
+      {{TTS_BLOCK}}
+  variables:
+    - stringVariable:
+        name: Flow.bot_exit_reason
+        initialValue:
+          noValue: true
+    - stringVariable:
+        name: Flow.ava_exit_reason
+        initialValue:
+          noValue: true
+    - booleanVariable:
+        name: Flow.handoff
+        initialValue:
+          {{HANDOFF_DEFAULT}}
+  settingsActionDefaults:
+    playAudioOnSilence:
+      allowedRepeatCount:
+        lit: 5
+      silenceDuration:
+        lit:
+          seconds: 1
+      timeout:
+        lit:
+          seconds: 40
+    detectSilence:
+      silenceDuration:
+        lit:
+          seconds: 1
+      timeout:
+        lit:
+          seconds: 40
+    callData:
+      processingPrompt:
+        lit:
+          name: PromptSystem.processing
+    collectInput:
+      interDigitTimeout:
+        lit:
+          seconds: 3
+      noEntryTimeout:
+        lit:
+          seconds: 5
+    dialByExtension:
+      interDigitTimeout:
+        lit:
+          seconds: 6
+    transferToUser:
+      connectTimeout:
+        noValue: true
+    transferToNumber:
+      connectTimeout:
+        noValue: true
+    transferToGroup:
+      connectTimeout:
+        noValue: true
+    transferToFlowSecure:
+      connectTimeout:
+        lit:
+          seconds: 15
+  settingsErrorHandling:
+    errorHandling:
+      disconnect:
+        none: true
+    preHandlingAudio:
+      tts: The test flow hit an error. End of test.
+  settingsMenu:
+    extensionDialingMaxDelay:
+      lit:
+        seconds: 1
+    listenForExtensionDialing:
+      lit: true
+    menuSelectionTimeout:
+      lit:
+        seconds: 10
+    repeatCount:
+      lit: 3
+  settingsPrompts:
+    ensureAudioInPrompts: false
+    promptMediaToValidate:
+      - mediaType: audio
+      - mediaType: tts
+  settingsSpeechRec:
+    completeMatchTimeout:
+      lit:
+        ms: 100
+    incompleteMatchTimeout:
+      lit:
+        ms: 1500
+    maxSpeechLengthTimeout:
+      lit:
+        seconds: 20
+    minConfidenceLevel:
+      lit: 50
+    asrCompanyDir: none
+    asrEnabledOnFlow: true
+    suppressRecording: false
+  tasks:
+    - task:
+        name: Run UAT
+        refId: Run UAT_10
+        actions:
+          {{OUTBOUND_START_ACTIONS}}
+          - callBotFlow:
+              name: Call the AVA bot flow
+              {{BOT_INPUT_TEXT}}
+              exitReason:
+                var: Flow.bot_exit_reason
+              intent:
+                noValue: true
+              botFlow:
+                "{{botFlowName}}":
+                  ver_latestPublished:
+                    {{BOT_INPUTS}}
+                    {{BOT_OUTPUTS}}
+          - decision:
+              name: Did the AVA hand over to a person
+              condition:
+                {{HANDOFF_CONDITION}}
+              outputs:
+                "yes":
+                  actions:
+                    {{ESCALATION_ACTIONS}}
+          - playAudio:
+              name: Signal the end of the test (failsafe)
+              audio:
+                tts: End of test.
+          - playAudio:
+              name: Brief flush before RTP disconnect
+              audio:
+                exp: AudioPlaybackOptions(ToAudioBlank(2000), false)
+          - disconnect:
+              name: Disconnect

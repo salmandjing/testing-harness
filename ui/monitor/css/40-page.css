@@ -1,0 +1,60 @@
+/* This page's own parts, after the look's three parts: a header with no tab dock under it, the
+   first-snapshot card, the line that stands in for Refresh when the page is opened from its
+   file, and the voice tests' files. The same tokens as the rest: a surface carries --card, a
+   corner is --r-lg, text holds AA on its ground in both themes. */
+.mark .ico{display:inline-flex;flex:none;width:18px;height:18px;color:var(--accent)}
+.mark .ico svg{width:18px;height:18px}
+.mark span:last-child{font-weight:500;letter-spacing:.01em}
+.docline>span{white-space:nowrap}
+.mon-zone{margin:0 0 4px}
+.mon-hud code,.mon-first code{font-family:var(--mono);font-size:.92em}
+.mon-hud code{color:var(--h-ink)}
+.mon-nofresh .mon-said{color:var(--h-text)}
+.mon-fresh:empty{display:none}
+.mon-slowcall{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 16px}
+.mon-slowcall .mon-copyrow{display:inline-block}
+.mon-body code{font-family:var(--mono);font-size:.92em;color:var(--ink);overflow-wrap:anywhere}
+.mon-ctx>div+div{margin-top:4px}
+.mon-first{max-width:720px;margin:8px 0 0;padding:22px 24px 20px;border:1px solid var(--line);background:var(--surface)}
+.mon-first h2{margin:0 0 8px;font-size:22px;font-weight:500;color:var(--ink)}
+.mon-first p{margin:0 0 8px;color:var(--text)}
+.mon-first p:last-child{margin-bottom:0}
+.mon-first code{color:var(--ink);background:var(--subtle);border:1px solid var(--line-2);border-radius:4px;padding:1px 6px;white-space:nowrap}
+.vr{margin:34px 0 0}
+.vr h2{margin:0 0 10px;font-size:11.5px;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);font-weight:600}
+.vr-list{list-style:none;margin:0 0 8px;padding:0;border:1px solid var(--line);background:var(--surface)}
+.vr-list li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 18px;padding:11px 18px;border-bottom:1px solid var(--line-2)}
+.vr-list li:last-child{border-bottom:0}
+.vr-list a{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.vr-list a::after{content:"\2197";margin-left:4px;font-weight:400}
+@media screen{
+  html{scroll-padding-top:0}
+  .head .wrap{padding-top:6px;padding-bottom:22px}
+  .layout{margin-top:0;margin-bottom:0;padding-top:0}
+  main{padding:18px 0 56px}
+  .mon-first,.vr-list{border:0;border-radius:var(--r-lg);box-shadow:var(--card)}
+  .vr-list{overflow:hidden}
+  @media (max-width:960px){
+    .head .wrap{padding-bottom:20px}
+  }
+}
+/* on a phone a wide table keeps its columns and scrolls inside its own box, never squeezed to a
+   word a line; the two that are narrow or stacked already stay as they are */
+@media (max-width:700px){
+  .mon-details .mon-table{min-width:580px}
+  .mon-turns .mon-table,.mon-alerts .mon-table{min-width:0}
+  .mon-body{padding-right:14px}
+}
+@media (max-width:600px){
+  .mon-next{grid-column:1}
+  .docline{gap:4px 14px}
+  .mon-top{gap:10px}
+  .mon-first{padding:18px 18px 16px}
+  .mon-first code{white-space:normal;overflow-wrap:anywhere}
+}
+@media print{
+  .mon-refreshes,.mon-fresh{display:none}
+  .vr{break-inside:avoid}
+  .mon-det{break-inside:auto}
+  a[href]::after{content:none}
+}

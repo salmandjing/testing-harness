@@ -1,0 +1,27 @@
+# Secrets: credentials files are never committed
+.env
+.env.*
+*.env
+*.local
+
+# Your projects: org facts, call records, recordings and results stay on your machine
+projects/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Node
+node_modules/
+
+# The bundled voice CLI's working folder
+.ava-lifecycle/
+
+# OS / editor
+.DS_Store
+.vscode/

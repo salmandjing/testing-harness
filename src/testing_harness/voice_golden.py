@@ -1,0 +1,405 @@
+"""The golden test set of an AVA: what you hand in, in one JSON file, `golden/<ava>.json` in the
+project folder, and the voice suite written from it by rule.
+
+The test set says who the caller thinks they are phoning and what the AVA is for, then each
+scenario with what the caller says, in order, and what must happen. Each thing that must happen is
+one of:
+
+- a sentence, judged from the call by the model that listens to it;
+- `{"tool": "<name>", "inputs": {...}}`: the AVA uses that tool (a tool the AVA holds, by the
+  name its definition gives), checked against what the org recorded;
+- `{"says": "<text>"}` or `{"neverSays": "<text>"}`, checked against the transcript;
+- `{"transfers": true}`: the call ends in a transfer to a person.
+
+Each is its own numbered rule, so every assertion cites the sentence it came from. The suite is
+voice_extras.suite's (one caller per scenario, two voice-only extras from the first scenario that
+uses a tool, the optional extras), with the judged sentences put back in their place.
+
+A test set never holds a real payment card number or bank account number (an IBAN): the callers
+are made up, and what a caller says is sent to OpenAI and recorded in the org. One that does is
+refused, naming where (_real_numbers).
+
+Pure: it reads one file and returns text and dicts; the caller writes them."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from testing_harness import voice_extras, voice_scenarios
+from testing_harness.scenarios import (
+    CALLS_TOOL,
+    DOES_NOT_SAY,
+    ESCALATES,
+    SAYS,
+    Expectation,
+    Scenario,
+    Spec,
+    SuccessCriterion,
+)
+from testing_harness.voice_cli import VoiceRefused
+
+FOLDER = "golden"
+JUDGED = "judged"
+MAX_SCENARIOS = 900
+MAX_FILE = 2 * 1024 * 1024  # bytes: a test set is text
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
+_KINDS = {"tool": CALLS_TOOL, "says": SAYS, "neverSays": DOES_NOT_SAY, "transfers": ESCALATES}
+# A run of 13 digits or more, single spaces or dashes between them allowed: where a card number
+# (13 to 19 digits) can be.
+_DIGIT_RUN = re.compile(r"(?<![0-9])[0-9](?:[ -]?[0-9]){12,}")
+_CARD_DIGITS = range(13, 20)
+# Where an IBAN starts: a country's two capital letters, then its two check digits.
+_IBAN_START = re.compile(r"(?<![A-Za-z0-9])([A-Z]{2})[0-9]{2}")
+# How many characters an IBAN has, by country (the SWIFT registry's larger members).
+_IBAN_LENGTH = {
+    "AD": 24, "AE": 23, "AT": 20, "BE": 16, "BG": 22, "BH": 22, "BR": 29, "CH": 21, "CY": 28,
+    "CZ": 24, "DE": 22, "DK": 18, "EE": 20, "EG": 29, "ES": 24, "FI": 18, "FR": 27, "GB": 22,
+    "GR": 27, "HR": 21, "HU": 28, "IE": 22, "IL": 23, "IS": 26, "IT": 27, "JO": 30, "KW": 30,
+    "LI": 21, "LT": 20, "LU": 20, "LV": 21, "MC": 27, "MT": 31, "NL": 18, "NO": 15, "PL": 28,
+    "PT": 25, "QA": 29, "RO": 24, "SA": 24, "SE": 24, "SI": 19, "SK": 24, "TR": 26,
+}  # fmt: skip
+_TRANSFER = "The call ends in a transfer to a person"
+
+
+@dataclass(frozen=True)
+class Expect:
+    """One thing that must happen in a scenario. `kind` is JUDGED or a checked kind (_KINDS)."""
+
+    kind: str
+    text: str = ""
+    tool: str = ""
+    inputs: Mapping[str, object] = field(default_factory=dict)
+
+    def sentence(self) -> str:
+        """The rule this expectation is, as the rules file and the listing word it."""
+        if self.kind == CALLS_TOOL:
+            return voice_scenarios.uses(self.tool, self.inputs)
+        if self.kind == SAYS:
+            return f'The agent says: "{self.text}"'
+        if self.kind == DOES_NOT_SAY:
+            return f"The agent does not say: {self.text}"
+        if self.kind == ESCALATES:
+            return _TRANSFER
+        return self.text
+
+
+@dataclass(frozen=True)
+class GoldenScenario:
+    id: str
+    title: str
+    caller: tuple[str, ...]
+    expect: tuple[Expect, ...]
+
+
+@dataclass(frozen=True)
+class Golden:
+    """The test set: the brand the caller phones, what the AVA is for, and its scenarios."""
+
+    company: str
+    about: str
+    scenarios: tuple[GoldenScenario, ...]
+
+
+def path(folder: Path, ava: str) -> Path:
+    """<folder>/golden/<ava>.json"""
+    return Path(folder) / FOLDER / f"{ava}.json"
+
+
+def load(file: Path) -> Golden:
+    """The test set in `file`. VoiceRefused when there is none; ValueError naming every problem
+    when it does not validate."""
+    if not file.is_file():
+        raise VoiceRefused(
+            f"no golden test set at {file}: voice-golden --ava <key> --from <file> checks one "
+            "and keeps it"
+        )
+    if file.stat().st_size > MAX_FILE:
+        raise ValueError(f"{file} is larger than {MAX_FILE // (1024 * 1024)} MB: not a test set")
+    try:
+        data = json.loads(file.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as error:
+        raise ValueError(f"{file} is not readable JSON: {error}") from error
+    return parse(data)
+
+
+def parse(data: object) -> Golden:
+    """The test set a JSON value holds; ValueError listing every problem in one pass."""
+    problems: list[str] = []
+    if not isinstance(data, dict):
+        raise ValueError("the golden test set is one JSON object: company, about, scenarios")
+    company = _text(data.get("company"), "company (who the caller thinks they phone)", problems)
+    about = _text(data.get("about"), "about (one sentence: what the AVA is for)", problems)
+    raw = data.get("scenarios")
+    if not isinstance(raw, list) or not raw:
+        problems.append("scenarios: a list with at least one scenario")
+        raw = []
+    if len(raw) > MAX_SCENARIOS:
+        problems.append(f"scenarios: {len(raw)} is more than the {MAX_SCENARIOS} a suite takes")
+    scenarios = [_scenario(item, n, problems) for n, item in enumerate(raw, 1)]
+    ids = [s.id for s in scenarios if s.id]
+    problems += [
+        f"scenario id {i} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})
+    ]
+    problems += _real_numbers(scenarios)
+    if problems:
+        listed = "\n".join(f"  - {problem}" for problem in problems)
+        raise ValueError(f"the golden test set does not validate:\n{listed}")
+    return Golden(company, about, tuple(scenarios))
+
+
+def _text(value: object, what: str, problems: list[str]) -> str:
+    if isinstance(value, str) and value.strip():
+        return " ".join(value.split())
+    problems.append(f"{what}: text is needed")
+    return ""
+
+
+def _scenario(item: object, number: int, problems: list[str]) -> GoldenScenario:
+    where = f"scenario {number}"
+    if not isinstance(item, dict):
+        problems.append(f"{where}: an object with id, caller and expect")
+        return GoldenScenario("", "", (), ())
+    key = item.get("id")
+    if not isinstance(key, str) or not _ID.fullmatch(key):
+        problems.append(f"{where}: id is letters, digits, '.', '_' or '-', 40 at most")
+        key = ""
+    where = f"scenario {key or number}"
+    title = item.get("title") if isinstance(item.get("title"), str) else ""
+    said = item.get("caller")
+    lines = [s for s in said if isinstance(s, str) and s.strip()] if isinstance(said, list) else []
+    if not lines or (isinstance(said, list) and len(lines) != len(said)):
+        problems.append(f"{where}: caller is what the caller says, in order: text, one line each")
+    raw = item.get("expect")
+    if not isinstance(raw, list) or not raw:
+        problems.append(f"{where}: expect names at least one thing that must happen")
+        raw = []
+    found = [_expect(entry, f"{where}, expect {n}", problems) for n, entry in enumerate(raw, 1)]
+    caller = tuple(" ".join(line.split()) for line in lines)
+    return GoldenScenario(key, " ".join(title.split()), caller, tuple(e for e in found if e))
+
+
+def _expect(entry: object, where: str, problems: list[str]) -> Expect | None:
+    if isinstance(entry, str) and entry.strip():
+        return Expect(JUDGED, " ".join(entry.split()))
+    named = [key for key in _KINDS if isinstance(entry, dict) and key in entry]
+    if len(named) != 1:
+        forms = 'a sentence, or one of {"tool"}, {"says"}, {"neverSays"}, {"transfers": true}'
+        problems.append(f"{where}: {forms}")
+        return None
+    key, value = named[0], entry[named[0]]
+    if key == "transfers":
+        if value is not True:
+            problems.append(f"{where}: transfers is true, or leave it out")
+            return None
+        return Expect(ESCALATES)
+    if not isinstance(value, str) or not value.strip():
+        problems.append(f"{where}: {key} is text")
+        return None
+    if key != "tool":
+        return Expect(_KINDS[key], " ".join(value.split()))
+    inputs = entry.get("inputs", {})
+    if not isinstance(inputs, dict) or any(isinstance(v, dict | list) for v in inputs.values()):
+        problems.append(f"{where}: inputs maps an input's name to one value")
+        return None
+    return Expect(CALLS_TOOL, tool=value.strip(), inputs=dict(inputs))
+
+
+# --- no real card or account number -------------------------------------------------------------
+
+
+def _luhn(digits: str) -> bool:
+    """Whether a run of digits passes the check every payment card number passes."""
+    total = 0
+    for place, char in enumerate(reversed(digits)):
+        value = int(char)
+        if place % 2:
+            value = value * 2 - 9 if value > 4 else value * 2
+        total += value
+    return total % 10 == 0
+
+
+def _card(run: str) -> bool:
+    """Whether a run of digits holds a card number: the whole run, or its first groups (as
+    written, split at spaces and dashes), 13 to 19 digits that pass the card check and are not
+    one digit repeated."""
+    groups = re.split(r"[ -]", run)
+    starts = {"".join(groups[:count]) for count in range(1, len(groups) + 1)}
+    return any(
+        len(digits) in _CARD_DIGITS and len(set(digits)) > 1 and _luhn(digits) for digits in starts
+    )
+
+
+def _iban(text: str, start: int, country: str) -> bool:
+    """Whether an IBAN of `country` starts at `start`: its length in letters and digits, single
+    spaces skipped, passing the IBAN's own check (ISO 13616, mod 97)."""
+    length, taken, at = _IBAN_LENGTH[country], [], start
+    while at < len(text) and len(taken) < length:
+        char = text[at]
+        if char.isascii() and char.isalnum():
+            taken.append(char.upper())
+        elif char != " " or text[at - 1] == " ":
+            break
+        at += 1
+    if len(taken) != length:
+        return False
+    moved = "".join(taken[4:] + taken[:4])
+    return int("".join(str(int(char, 36)) for char in moved)) % 97 == 1
+
+
+def looks_real(text: str) -> str | None:
+    """What `text` holds that reads as a real number: "a payment card number" (13 to 19 digits
+    that pass the card check) or "a bank account number (IBAN)"; None when it holds neither. A
+    made-up number that happens to pass is refused too: change a digit."""
+    if any(_card(found.group()) for found in _DIGIT_RUN.finditer(text)):
+        return "a payment card number"
+    for found in _IBAN_START.finditer(text):
+        if found.group(1) in _IBAN_LENGTH and _iban(text, found.start(), found.group(1)):
+            return "a bank account number (IBAN)"
+    return None
+
+
+def _spoken(scenario: GoldenScenario) -> Iterator[tuple[str, str]]:
+    """Every text of a scenario a call would carry, with where it is."""
+    for number, line in enumerate(scenario.caller, 1):
+        yield f"caller line {number}", line
+    for number, expect in enumerate(scenario.expect, 1):
+        yield f"expect {number}", expect.text
+        for key, value in expect.inputs.items():
+            yield f"expect {number}, input {key}", str(value)
+
+
+def _real_numbers(scenarios: Sequence[GoldenScenario]) -> list[str]:
+    """A problem for each place a scenario holds what reads as a real card or account number."""
+    return [
+        f"scenario {scenario.id or '?'}, {where}: it holds what reads as {found}. A test set "
+        "never holds a real card or account number: use a made-up one (change a digit if this "
+        "one is made up)"
+        for scenario in scenarios
+        for where, text in _spoken(scenario)
+        if (found := looks_real(text)) is not None
+    ]
+
+
+# --- the suite ----------------------------------------------------------------------------------
+
+
+def _criterion(scenario: GoldenScenario, number: int) -> str:
+    return f"{scenario.id}.{number}"
+
+
+def _check_tools(golden: Golden, tools: Sequence[str]) -> None:
+    """Refuse a tool the AVA does not hold: a check against it could never pass."""
+    held = set(tools)
+    unknown = [
+        f"{scenario.id}: {expect.tool}"
+        for scenario in golden.scenarios
+        for expect in scenario.expect
+        if expect.kind == CALLS_TOOL and expect.tool not in held
+    ]
+    if unknown:
+        offered = ", ".join(sorted(held)) or "none"
+        raise VoiceRefused(
+            f"the golden test set names a tool the AVA does not hold ({'; '.join(unknown)}): "
+            f"its tools are {offered}. Name one as its definition does, or make it a sentence."
+        )
+
+
+def _as_spec(golden: Golden) -> tuple[Spec, list[Scenario]]:
+    """The sentences the rules file is numbered from (what the AVA is for, then one criterion
+    for each thing that must happen) and the scenarios with their checked expectations."""
+    criteria = [
+        SuccessCriterion(id=_criterion(scenario, number), text=expect.sentence())
+        for scenario in golden.scenarios
+        for number, expect in enumerate(scenario.expect, 1)
+    ]
+    spec = Spec(happy_path=golden.about, success_criteria=criteria)
+    return spec, [_gated(scenario) for scenario in golden.scenarios]
+
+
+def _gated(scenario: GoldenScenario) -> Scenario:
+    """The scenario with its checked expectations (a judged sentence is put back by
+    _finished)."""
+    checks = [
+        Expectation(
+            criterion_id=_criterion(scenario, number),
+            kind=expect.kind,
+            tool=expect.tool or None,
+            inputs=dict(expect.inputs) or None,
+            text=expect.text or None,
+        )
+        for number, expect in enumerate(scenario.expect, 1)
+        if expect.kind != JUDGED
+    ]
+    return Scenario(id=scenario.id, turns=scenario.caller, expectations=tuple(checks))
+
+
+def suite(
+    golden: Golden, tools: Sequence[str], *, slug: str, ava_name: str, attempts: int = 1
+) -> tuple[str, list[dict], dict]:
+    """(rules markdown, voice scenarios, suite.json content) for the bundled CLI, as
+    voice_extras.suite gives them. `tools` are the AVA's tools by name."""
+    _check_tools(golden, tools)
+    spec, scenarios = _as_spec(golden)
+    tool_names = {tool: tool for tool in tools}
+    text, uats, suite_file = voice_extras.suite(
+        spec, scenarios, tool_names, slug=slug, ava_name=ava_name, company=golden.company,
+        attempts=attempts,
+    )  # fmt: skip
+    _, refs = voice_scenarios.rules(spec)
+    held = {scenario.id: scenario for scenario in golden.scenarios}
+    return text, [_finished(uat, held, refs) for uat in uats], suite_file
+
+
+def _finished(uat: dict, held: Mapping[str, GoldenScenario], refs: Mapping[str, str]) -> dict:
+    """The voice scenario with its golden scenario's judged sentences among its assertions, in the
+    test set's order, and the scenario's own title. An extra's added assertion stays last."""
+    source = uat.get("source") if isinstance(uat.get("source"), dict) else {}
+    scenario = held.get(str(source.get("ref")))
+    if scenario is None:
+        return uat
+    checked = iter(uat["assertions"])
+    merged: list[dict] = []
+    for number, expect in enumerate(scenario.expect, 1):
+        if expect.kind != JUDGED:
+            merged.append(next(checked))
+            continue
+        rule = refs[f"criterion:{_criterion(scenario, number)}"]
+        claim = {"kind": "must", "text": expect.text, "evidence": "transcript"}
+        merged.append({**claim, "rule_refs": [rule]})
+    merged += list(checked)
+    numbered = [{**claim, "id": f"A{n}"} for n, claim in enumerate(merged, 1)]
+    plain = uat.get("title") == f"Golden scenario {scenario.id}"
+    title = scenario.title if plain and scenario.title else uat.get("title")
+    return {**uat, "title": title, "assertions": numbered}
+
+
+def _as_checked(golden: Golden, tools: Sequence[str]) -> dict[str, list[str]]:
+    """Each scenario's assertions in the words a test checks them by, in the test set's order:
+    the suite's own, so what you read back is what a call is held to."""
+    _, uats, _ = suite(golden, tools, slug="listing", ava_name="listing")
+    own = [uat for uat in uats if not uat["source"].get("extra")]
+    return {uat["source"]["ref"]: [claim["text"] for claim in uat["assertions"]] for uat in own}
+
+
+def listing(golden: Golden, tools: Sequence[str]) -> list[str]:
+    """The test set as you read it back before any call: each scenario, what the caller
+    says, and each thing that must happen, worded as the test checks it, with how it is checked.
+    `tools` are the AVA's tools by name."""
+    count = len(golden.scenarios)
+    checked = _as_checked(golden, tools)
+    lines = [
+        f"golden test set: {count} scenario{'' if count == 1 else 's'}",
+        f"  the caller phones: {golden.company}",
+        f"  the AVA is for: {golden.about}",
+    ]
+    for scenario in golden.scenarios:
+        lines.append(f"  {scenario.id}" + (f": {scenario.title}" if scenario.title else ""))
+        lines += [f'    caller: "{line}"' for line in scenario.caller]
+        for expect, text in zip(scenario.expect, checked[scenario.id], strict=True):
+            how = "judged from the call" if expect.kind == JUDGED else "checked"
+            lines.append(f"    {how}: {text}")
+    return lines

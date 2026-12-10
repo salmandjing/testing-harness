@@ -1,0 +1,1340 @@
+{
+  "window": {
+    "since": "2026-11-25T10:50:11+00:00",
+    "until": "2026-12-05T06:50:11+00:00"
+  },
+  "calls": {
+    "botFlowId": "60c37277-ddcc-51a9-9220-5d94434618b8",
+    "interval": "2026-11-25T10:50:11.000Z/2026-12-05T06:50:11.000Z",
+    "truncated": false,
+    "unmatchedTurns": 0,
+    "calls": [
+      {
+        "sessionId": "c357d469-9676-5578-9d23-7636d2feadc3",
+        "conversationId": "211ecd5a-d5db-50d1-b036-26b1bf93fdcf",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T17:20:33.444Z",
+        "ended": "2026-12-04T17:21:27.938Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T17:20:33.459Z",
+            "ms": 909,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-12-04T17:20:48.968Z",
+            "ms": 53,
+            "callerSpoke": false,
+            "result": "NoInputCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-12-04T17:21:04.463Z",
+            "ms": 423,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-12-04T17:21:19.748Z",
+            "ms": 96,
+            "callerSpoke": false,
+            "result": "NoInputCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "20af1d0c-204a-5dfe-81a8-0ba37ca53558",
+        "conversationId": "455d02bc-cffa-55a0-a734-c5173bcdf15a",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:44:06.622Z",
+        "ended": "2026-12-04T16:44:11.845Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:44:06.633Z",
+            "ms": 1017,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "5e1881c1-6a7b-56bc-af93-53793edf148d",
+        "conversationId": "8d160c49-12c4-509a-ad6b-f3267874a1b5",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:43:53.133Z",
+        "ended": "2026-12-04T16:44:01.425Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:43:53.143Z",
+            "ms": 747,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "ea739c8d-5555-5822-84ad-81d7400b5ea3",
+        "conversationId": "5b62811c-32a9-553f-a909-ff70cb8c3dee",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:43:27.992Z",
+        "ended": "2026-12-04T16:43:32.516Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:43:28.003Z",
+            "ms": 575,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "77749286-7164-5715-bd00-574c52298ceb",
+        "conversationId": "7dd7aa27-af76-5d45-af93-daa6aefeb333",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:43:13.643Z",
+        "ended": "2026-12-04T16:43:18.025Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:43:13.662Z",
+            "ms": 480,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "842be43a-4912-58a4-bda1-b80b0bb4f6b4",
+        "conversationId": "4284de41-574c-5ba2-a9b1-ebb01247e11b",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:43:03.302Z",
+        "ended": "2026-12-04T16:43:08.162Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:43:03.313Z",
+            "ms": 874,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "c38a7c54-f72e-5b84-bfbb-db5fb2e16171",
+        "conversationId": "cabc9bec-5683-5327-a176-a212ee854cab",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:42:25.122Z",
+        "ended": "2026-12-04T16:42:31.72Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:42:25.134Z",
+            "ms": 775,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "b8f4d0ef-d052-5797-b1d7-69e5ae710e92",
+        "conversationId": "9e5524b8-6ff8-53cb-bff8-6dbf4bb19749",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:41:34.946Z",
+        "ended": "2026-12-04T16:41:39.938Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:41:34.958Z",
+            "ms": 824,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "b0e6f700-009f-5f3e-8960-e0bf061e97cb",
+        "conversationId": "84b8037d-f225-5036-aa5f-eea4bff67375",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-04T16:41:25.037Z",
+        "ended": "2026-12-04T16:41:29.848Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-04T16:41:25.047Z",
+            "ms": 659,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "65e477e8-b9f1-51a6-af9f-4acec9885b51",
+        "conversationId": "c254450d-5298-554e-ac6a-8b8bdabe0c40",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:44:48.464Z",
+        "ended": "2026-12-03T20:44:53.011Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:44:48.474Z",
+            "ms": 764,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "c1c9b483-4f78-5fdd-8c21-6f8c0a90ce91",
+        "conversationId": "0316b3d5-09fb-5af9-ad79-6d3714643d6b",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:01:45.455Z",
+        "ended": "2026-12-03T20:01:52.288Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:01:45.464Z",
+            "ms": 834,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "503d07ac-9010-5aee-ace3-859b9ab90457",
+        "conversationId": "12e9e63e-b9d9-527e-a0a4-d36645ac521a",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:01:33.354Z",
+        "ended": "2026-12-03T20:01:39.715Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:01:33.389Z",
+            "ms": 892,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "9a747756-22d8-5de6-a867-8a105b767f73",
+        "conversationId": "3fbce249-ab77-5abf-9f77-367c380a34e2",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:01:06.995Z",
+        "ended": "2026-12-03T20:01:16.566Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:01:07.006Z",
+            "ms": 871,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "b346e7d6-7b02-54ab-854f-231298f0c95b",
+        "conversationId": "aaa1203b-574b-5da2-bb2b-36a71dd43d15",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:00:54.847Z",
+        "ended": "2026-12-03T20:01:01.053Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:00:54.856Z",
+            "ms": 833,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "bdaf9d3f-8131-591a-a252-db1c6038ae06",
+        "conversationId": "0417e342-54ce-50fb-8fb3-0b728d8e9d5d",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:00:30.203Z",
+        "ended": "2026-12-03T20:00:35.643Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:00:30.212Z",
+            "ms": 832,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "d10aedbe-552a-57ce-9dce-a25697014024",
+        "conversationId": "81eb96da-29fe-54f1-a022-397ef4491e2b",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T20:00:17.427Z",
+        "ended": "2026-12-03T20:00:24.361Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T20:00:17.436Z",
+            "ms": 890,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "f9f87ae1-7525-5e3b-9d38-d1859d4354a1",
+        "conversationId": "c27ca12c-7428-59e9-b9ac-ec009a8f4091",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T19:59:59.235Z",
+        "ended": "2026-12-03T20:00:10.4Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T19:59:59.245Z",
+            "ms": 685,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "a2accbac-07be-5624-9a2a-439068a6c0c9",
+        "conversationId": "f17ef111-0626-5f0f-b0d1-c06fe2fe683c",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T19:09:06.083Z",
+        "ended": "2026-12-03T19:09:12.164Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T19:09:06.097Z",
+            "ms": 852,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "5f96ccd5-8b13-57cc-aab4-b6b66738f1a8",
+        "conversationId": "12b433fb-53e8-5ef6-85ce-dd7f4d80d8e2",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-12-03T19:08:32.112Z",
+        "ended": "2026-12-03T19:08:44.934Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-12-03T19:08:32.123Z",
+            "ms": 806,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "847cf050-f81d-5d4e-9dac-5de132499e45",
+        "conversationId": "c1622dd7-3539-5b5a-8aaf-2ef6cccc4159",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-11-27T19:25:49.414Z",
+        "ended": "2026-11-27T19:25:55.72Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:25:49.424Z",
+            "ms": 1031,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "2dcb86a2-934f-5048-80a9-de29b0107434",
+        "conversationId": "0b52cd72-273b-5445-99ef-74a9029a4975",
+        "channel": "Call",
+        "botResult": "ExitRequestedByBot",
+        "botResultCategory": "BotExit",
+        "started": "2026-11-27T19:24:59.298Z",
+        "ended": "2026-11-27T19:25:34.202Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:24:59.385Z",
+            "ms": 1093,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:25:17.538Z",
+            "ms": 1041,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [
+              {
+                "name": "Look up delivery",
+                "type": "DataAction",
+                "status": "Success",
+                "latencyMs": 52
+              }
+            ],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:25:33.712Z",
+            "ms": 490,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "TriggeredByFlow"
+            }
+          }
+        ]
+      },
+      {
+        "sessionId": "51f4977c-f916-5ed7-be95-6f7883405c40",
+        "conversationId": "405f02f0-06f8-5986-b983-0a442d930ea7",
+        "channel": "Call",
+        "botResult": "ExitRequestedByUser",
+        "botResultCategory": "UserExit",
+        "started": "2026-11-27T19:24:27.822Z",
+        "ended": "2026-11-27T19:24:43.271Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:24:27.833Z",
+            "ms": 1017,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:24:42.865Z",
+            "ms": 406,
+            "callerSpoke": true,
+            "result": "AgentRequestedByUser",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "AgentRequestedByUser"
+            }
+          }
+        ]
+      },
+      {
+        "sessionId": "3adce8d2-50db-5a1b-adad-419d4eeb614f",
+        "conversationId": "c06b95c1-3b9f-5dd1-9e32-2d28ae7eb826",
+        "channel": "Call",
+        "botResult": "ExitRequestedByBot",
+        "botResultCategory": "BotExit",
+        "started": "2026-11-27T19:22:43.871Z",
+        "ended": "2026-11-27T19:23:38.013Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:22:43.881Z",
+            "ms": 1133,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:22:59.057Z",
+            "ms": 471,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:09.647Z",
+            "ms": 563,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:23.093Z",
+            "ms": 551,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:37.443Z",
+            "ms": 570,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "TriggeredByFlow"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "interval": "2026-11-25T10:50:11.000Z/2026-12-05T06:50:11.000Z",
+    "sessions": {
+      "20af1d0c-204a-5dfe-81a8-0ba37ca53558": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "05e558a8-30ae-5204-9776-eb4a39dbbec6": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "44b4d06a-352e-5b1b-99a4-8f435444643a": {
+        "turns": 6,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "3adce8d2-50db-5a1b-adad-419d4eeb614f": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "01fb7d4d-5f7d-5596-8d27-8c276668cfc9": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b8f4d0ef-d052-5797-b1d7-69e5ae710e92": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b2e829ff-0123-5bcb-889a-7b4859300f36": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "86dd0e70-efe2-5998-9db6-48f397b22f3b": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "bf0f6784-04f0-5c06-9e05-ecb246f34e31": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "77749286-7164-5715-bd00-574c52298ceb": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "8c4f4b67-ac7e-5c4c-95a2-00d046cdaf28": {
+        "turns": 6,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b03ad4d2-7db1-5ba5-9150-2c1bfee6b191": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "65e477e8-b9f1-51a6-af9f-4acec9885b51": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "9a747756-22d8-5de6-a867-8a105b767f73": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "f44821ce-8748-568a-a37a-c9f9f1fcbb80": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "c1c9b483-4f78-5fdd-8c21-6f8c0a90ce91": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "f9cdb7f0-37f9-5f57-bccb-4cc911b0165f": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "7d2cdd72-2976-5eba-86c5-380d5ddc4c9f": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "1057036f-1f13-57f1-a167-61df4e72bd25": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "3a604f24-443c-573e-803b-0008d8805a4a": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "d10aedbe-552a-57ce-9dce-a25697014024": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "c38a7c54-f72e-5b84-bfbb-db5fb2e16171": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b346e7d6-7b02-54ab-854f-231298f0c95b": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "5e1881c1-6a7b-56bc-af93-53793edf148d": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b22038b6-42fa-5551-adc3-f21a83a9eb6b": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "d6d4b57b-38e9-519a-b618-23358eb91263": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "51f4977c-f916-5ed7-be95-6f7883405c40": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "9f019f9d-fc73-5fbb-8818-456445135115": {
+        "turns": 6,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "d2dcd5e3-2313-58bd-a05a-aa849f31e0cf": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "41a1d8b1-607d-50b3-bb3a-fd7a0ac6c9b0": {
+        "turns": 8,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "b0e6f700-009f-5f3e-8960-e0bf061e97cb": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "fb366df1-2a4c-59fe-872f-548efeb49519": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "503d07ac-9010-5aee-ace3-859b9ab90457": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "2dcb86a2-934f-5048-80a9-de29b0107434": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "5f96ccd5-8b13-57cc-aab4-b6b66738f1a8": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "32ca04b3-dc8c-5d8d-9690-44281c58016a": {
+        "turns": 6,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "bdaf9d3f-8131-591a-a252-db1c6038ae06": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "6b8493f6-d7f0-5e27-a1e7-1ac3f6405045": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "a2accbac-07be-5624-9a2a-439068a6c0c9": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "0df296ca-ad60-5b01-a419-47f098380e19": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "c357d469-9676-5578-9d23-7636d2feadc3": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "847cf050-f81d-5d4e-9dac-5de132499e45": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "357cadaa-114b-523e-bdc7-4a20fa7d81fa": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "1b32d18c-96f3-54b5-ba6c-cd9224a7f59d": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "5be58245-196f-506c-a169-7f7bbc777e36": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "ea739c8d-5555-5822-84ad-81d7400b5ea3": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "51199500-1d80-5524-b223-3960ce0738fc": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "842be43a-4912-58a4-bda1-b80b0bb4f6b4": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "f9f87ae1-7525-5e3b-9d38-d1859d4354a1": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "f330599b-e4f8-578a-b3b0-eb5dc0544f06": {
+        "turns": 6,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "e73005d9-aeb9-56e6-bb98-35dd7860a02c": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "6085e914-8c69-5927-a43a-38e11f4c0d21": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "9af66ec4-1d9b-545d-a87e-4ad8b09b2678": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "173f2512-e8a6-56bc-b94d-5d274d7a9435": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "e196f63c-e427-5098-a46e-e157d2571083": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "6c064f32-911e-59b7-9ab1-93694e7a7e38": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "5e7fabf9-1c0b-5749-bbc2-def204be77da": {
+        "turns": 3,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      }
+    }
+  },
+  "status": {
+    "region": "us-east-1",
+    "component": "Americas (US East)",
+    "status": "operational",
+    "incident": false
+  }
+}

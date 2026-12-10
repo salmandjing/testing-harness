@@ -1,0 +1,9 @@
+{
+  "asOf": "2026-12-03",
+  "source": "the bundled CLI's price table (vendors.js) and 12 calls measured on 2026-12-03; judgeUsd is a call judged by both passes, judgeExpectedUsd takes half the calls to need the second pass (first pass 0.012 USD, the mean of 6 calls on 2026-12-03)",
+  "callerModel": "gpt-live-1.1",
+  "callerUsdPerMinute": 0.05,
+  "defaults": {"callSeconds": 60, "judgeUsd": 0.094, "judgeExpectedUsd": 0.053},
+  "callSecondsLimit": 180,
+  "staleAfterDays": 60
+}

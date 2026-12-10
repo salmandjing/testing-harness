@@ -1,0 +1,195 @@
+# AVA Testing Harness
+
+Watch and test a Genesys AVA (Agentic Virtual Agent) from your own machine, against your own
+Genesys Cloud org.
+
+- **The Monitor** is a dashboard of how your AVA handles its calls: how many it contained, how
+  fast it answers, which calls had a fault, and each call's timeline with the tools it ran. It
+  reads your org's own Genesys Cloud APIs and writes nothing to your org.
+- **Voice testing** phones your AVA with a simulated caller for each scenario of a test set you
+  write, and a model listens to each recording and scores it. It costs a few cents a call and
+  runs in a test org.
+
+**Not an official Genesys product.** It comes with no support and no warranty. Its numbers and
+results are advisory: check anything that matters against Genesys Cloud itself.
+
+To install and connect your org: [SETUP.md](SETUP.md). With Claude Code open in this folder,
+`/setup`, `/monitor` and `/voice-test` walk you through each part.
+
+## The Monitor
+
+```bash
+uv run th ACME-01 monitor      # take a snapshot
+uv run th ACME-01 view         # open the dashboard
+```
+
+### What it reads
+
+For each finished call through the AVA's bot flows: when it started and ended, how it ended,
+each turn's time, each tool call's name, status and latency, and the guardrails that stepped in.
+**Numbers, ids and Genesys Cloud's own codes only: never what a caller or the AVA said.** Each
+call links to its interaction in your Genesys Cloud, where the transcript is.
+
+Each snapshot reads what is new since the last one and keeps it in `projects/<ID>/.state/` on
+your machine. Genesys Cloud keeps this detail for 10 days, so a day on which you took no
+snapshot for more than 10 days is a day the Monitor never saw; the dashboard says which spans
+it could not read.
+
+### The three readings
+
+| Reading | What it counts | Target |
+|---|---|---|
+| **Contained** | Calls the AVA held to the end: not transferred to a person, not ended by an error, not closed by a guardrail, not dropped by the bot flow. | 70% |
+| **Response time** | How long callers wait for an answer, per caller turn. | 3.0 s, or 6.0 s on a turn that runs a tool |
+| **Calls with a fault** | Calls where a tool failed, timed out or gave no result, or the AVA ended in an error. | 0 |
+
+Read them with these in mind:
+
+- **A hang-up counts as contained.** A caller who got their answer and hung up looks the same to
+  Genesys Cloud as one who gave up. The tile names how many of the contained calls were hang-ups,
+  and the "Hung up before speaking" figure further down shows the callers who left before saying
+  anything.
+- **Under 20 calls, Contained shows a count ("5 of 8 calls"), not a percent.** A rate from a
+  handful of calls misleads.
+- **A call whose ending Genesys Cloud did not record is left out** of Contained, and the tile
+  says how many.
+- **Response time is measured to the answer being sent,** before it is spoken. What a caller
+  hears is that plus the speech synthesis, so read it as a lower bound. With 20 or more turns the
+  big number is the 90th percentile; with fewer it is the slowest turn.
+- **In a production org the readings judge the last 24 hours.** In a test org they cover every
+  call since the day you named the AVA.
+- **Only your AVA's calls count.** A call another AVA answered on the same bot flow is left out,
+  and a note says how many.
+- **The targets are advisory** and fixed in this version.
+
+### The six lamps
+
+Tool failures, error exits, guardrails, slow turns (more than 5% of turns over their limit, or
+any turn over 10 s), org limits (your org's busiest minute against its AVA turn limit, across
+every AVA in the org) and Genesys Cloud's own status page for your region. A lamp that could not
+be read says "Not read" and why: it is never shown as clear.
+
+### The status word
+
+- **Healthy**: every reading on target and no lamp lit.
+- **Watch**: a reading is off target, a lamp is lit, or something could not be read.
+- **Act**: callers are failing now: an error exit in the last hour, a tool failing on every call
+  in the last 15 minutes, or a Genesys Cloud incident in your region.
+
+### Counted twice
+
+Every snapshot's numbers are computed a second time by separate code and compared. The
+dashboard says "Counted twice: N numbers agree", or shows each number that differs. Treat a
+difference as a bug in this tool and do not trust that number until it is resolved.
+
+### More
+
+- `uv run th ACME-01 monitor --watch 15` keeps taking snapshots; an open dashboard reloads.
+- `uv run th ACME-01 alerts --add "contained < 70" --window 24h` adds a rule each snapshot judges
+  (`alerts` alone lists them).
+- `uv run th ACME-01 facts --cost-per-person-call 6.50 --cost-per-ava-call 0.40 --currency USD`
+  turns on a rough savings estimate. It is arithmetic on the numbers you give, not a bill.
+- Monitoring a second AVA in the same org: `monitor-target` again with another `--ava` key.
+- If the AVA is later called from a new bot flow, run `monitor-target` again so the Monitor
+  picks it up.
+- Keep one monitored org per project: a second org's snapshot replaces the first on the page.
+
+## Voice testing
+
+A speech-to-speech model plays a caller for each scenario of your test set over a real phone
+call to your AVA, and a second model listens to the recording and scores what was said and how
+it sounded. It catches what a text test cannot: a pause in the middle of a number, an
+interruption, dead air.
+
+Before you start, know that:
+
+- **It costs money.** OpenAI bills your own API key for each call and for judging it. Short
+  calls measured in December 2026 cost roughly 0.06 to 0.14 USD each; yours may differ. Before
+  every test a free estimate gives the figure for your test set, and each test runs under a cap
+  in dollars that you type. The cap stops a run from going far over, but a single unusually long
+  call can pass it by a little; the OpenAI dashboard is the bill.
+- **The audio goes to OpenAI,** on your account: both voices during the call, then the
+  recording for judging. No real caller is in it.
+- **Your AVA runs for real.** Each call reaches the AVA's latest published version, and its
+  tools run as they would for a caller. If a tool books, cancels or charges something in a real
+  system, the test callers will make it do that. Only test an AVA whose tools are safe to run
+  with made-up callers.
+- **A test org only.** Turning voice testing on adds six objects to the org (a BYOC Cloud trunk,
+  one phone number, a conversation attribute schema, two flows and a call route), and both sides
+  of every test call are recorded there. The call minutes run over your BYOC Cloud and may be
+  billed by Genesys: check your agreement. An org recorded as `production` is refused.
+- **The calls go through a test line** made for them, with default voice settings. A finding
+  about the voice, an interruption or dead air is about that line, which may differ from the
+  line your real callers use.
+- **Your AVA is never changed,** and a result certifies nothing: it is a list of things to look
+  at.
+
+### The test set
+
+A JSON file you write. Each scenario is what the caller says, in order, and what must happen:
+
+```json
+{
+  "company": "Acme Health",
+  "about": "Books, moves and cancels appointments.",
+  "scenarios": [
+    {
+      "id": "move",
+      "title": "Moves an appointment",
+      "caller": ["Hi, I need to move my appointment.", "It is visit V-7, to Friday."],
+      "expect": [
+        "The agent confirms the new day before the call ends",
+        {"tool": "move_visit", "inputs": {"visit": "V-7"}},
+        {"neverSays": "the caller's full card number"},
+        {"transfers": true}
+      ]
+    }
+  ]
+}
+```
+
+- A plain sentence in `expect` is judged by a model from the call.
+- `{"tool": ...}` is checked against what Genesys Cloud recorded; the tool's name must be one the
+  AVA holds.
+- `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript.
+- `{"transfers": true}` means the call ends with a person.
+- Use made-up values. A real payment card number or IBAN in a test set is refused.
+
+### The result
+
+`voice-report` writes one HTML file with the result, each scenario, each call's findings, scores
+and timing, and each call's recording as a player. It opens anywhere with nothing beside it.
+Findings come in two kinds: those that were checked or measured, and those "scored by a model
+from listening", which are advisory. Whether the file leaves your machine is your decision.
+
+When you are done, `voice-cleanup` lists what it would remove from the org, and
+`--confirm-delete` removes it: only what this project created, by id. The test calls'
+conversations and recordings stay in the org under its retention policy.
+
+## What stays on your machine
+
+Everything under `projects/`: the project record, credentials files, the calls the Monitor kept
+(numbers and ids), the dashboard, test sets, recordings and results files. Git ignores
+`projects/` and `*.env`. Nothing is sent anywhere except the reads from your Genesys Cloud org
+and, for voice testing, the calls and their audio to OpenAI.
+
+## Commands
+
+`uv run th <ID> <command>`; add `--help` to any command for its options.
+
+| Command | What it does | Writes to your org |
+|---|---|---|
+| `start`, `org`, `avas`, `status` | set a project up, connect an org, list its AVAs | no |
+| `monitor-target` | name the AVA to monitor and find its bot flows | no |
+| `monitor`, `view`, `alerts`, `facts` | the snapshot, the dashboard, alert rules, cost facts | no |
+| `voice-target`, `voice-golden`, `voice-estimate`, `voice-report` | name the AVA, check the test set, the free estimate, the results file | no |
+| `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
+| `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |
+| `voice-cleanup` | a listing; with `--confirm-delete`, removes the test line | with the flag |
+
+## Credits and licences
+
+The voice calling and judging code under `vendor/voice-uat/` was written by Daniel Ondiviela
+Abadia; see [vendor/voice-uat/README.md](vendor/voice-uat/README.md) and the `NOTICE.md` files
+beside it. The pages use the Roboto and Roboto Mono typefaces (Google), bundled under their open
+font licences.

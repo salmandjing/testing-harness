@@ -1,0 +1,265 @@
+{
+  "window": {
+    "since": "2026-11-24T19:26:52.621426+00:00",
+    "until": "2026-11-27T19:26:52.621426+00:00"
+  },
+  "calls": {
+    "botFlowId": "60c37277-ddcc-51a9-9220-5d94434618b8",
+    "interval": "2026-11-24T19:26:52.000Z/2026-11-27T19:26:52.000Z",
+    "truncated": false,
+    "unmatchedTurns": 0,
+    "calls": [
+      {
+        "sessionId": "847cf050-f81d-5d4e-9dac-5de132499e45",
+        "conversationId": "c1622dd7-3539-5b5a-8aaf-2ef6cccc4159",
+        "channel": "Call",
+        "botResult": "DisconnectRequestedByUser",
+        "botResultCategory": "UserDisconnect",
+        "started": "2026-11-27T19:25:49.414Z",
+        "ended": "2026-11-27T19:25:55.72Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:25:49.424Z",
+            "ms": 1031,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          }
+        ]
+      },
+      {
+        "sessionId": "2dcb86a2-934f-5048-80a9-de29b0107434",
+        "conversationId": "0b52cd72-273b-5445-99ef-74a9029a4975",
+        "channel": "Call",
+        "botResult": "ExitRequestedByBot",
+        "botResultCategory": "BotExit",
+        "started": "2026-11-27T19:24:59.298Z",
+        "ended": "2026-11-27T19:25:34.202Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:24:59.385Z",
+            "ms": 1093,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:25:17.538Z",
+            "ms": 1041,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [
+              {
+                "name": "Look up delivery",
+                "type": "DataAction",
+                "status": "Success",
+                "latencyMs": 52
+              }
+            ],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:25:33.712Z",
+            "ms": 490,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "TriggeredByFlow"
+            }
+          }
+        ]
+      },
+      {
+        "sessionId": "51f4977c-f916-5ed7-be95-6f7883405c40",
+        "conversationId": "405f02f0-06f8-5986-b983-0a442d930ea7",
+        "channel": "Call",
+        "botResult": "ExitRequestedByUser",
+        "botResultCategory": "UserExit",
+        "started": "2026-11-27T19:24:27.822Z",
+        "ended": "2026-11-27T19:24:43.271Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:24:27.833Z",
+            "ms": 1017,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:24:42.865Z",
+            "ms": 406,
+            "callerSpoke": true,
+            "result": "AgentRequestedByUser",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "AgentRequestedByUser"
+            }
+          }
+        ]
+      },
+      {
+        "sessionId": "3adce8d2-50db-5a1b-adad-419d4eeb614f",
+        "conversationId": "c06b95c1-3b9f-5dd1-9e32-2d28ae7eb826",
+        "channel": "Call",
+        "botResult": "ExitRequestedByBot",
+        "botResultCategory": "BotExit",
+        "started": "2026-11-27T19:22:43.871Z",
+        "ended": "2026-11-27T19:23:38.013Z",
+        "turnsComplete": true,
+        "turns": [
+          {
+            "at": "2026-11-27T19:22:43.881Z",
+            "ms": 1133,
+            "callerSpoke": false,
+            "result": null,
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:22:59.057Z",
+            "ms": 471,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:09.647Z",
+            "ms": 563,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:23.093Z",
+            "ms": 551,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": null
+          },
+          {
+            "at": "2026-11-27T19:23:37.443Z",
+            "ms": 570,
+            "callerSpoke": true,
+            "result": "SuccessCollection",
+            "actionType": "CallAgenticVirtualAgentAction",
+            "agentId": "8b199781-58db-57e8-aeb7-6e5d579dd2a1",
+            "agentVersion": "1.0",
+            "tools": [],
+            "guardrails": 0,
+            "end": {
+              "type": "Exit",
+              "reason": "TriggeredByFlow"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "interval": "2026-11-24T19:26:52.000Z/2026-11-27T19:26:52.000Z",
+    "sessions": {
+      "3adce8d2-50db-5a1b-adad-419d4eeb614f": {
+        "turns": 5,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "51f4977c-f916-5ed7-be95-6f7883405c40": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "Escalation",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "2dcb86a2-934f-5048-80a9-de29b0107434": {
+        "turns": 4,
+        "exits": [
+          {
+            "type": "Exit",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      },
+      "847cf050-f81d-5d4e-9dac-5de132499e45": {
+        "turns": 2,
+        "exits": [
+          {
+            "type": "Disconnect",
+            "reason": "TriggeredByUser",
+            "count": 1
+          }
+        ],
+        "guardrails": []
+      }
+    }
+  },
+  "status": {
+    "region": "us-east-1",
+    "component": "Americas (US East)",
+    "status": "operational",
+    "incident": false
+  }
+}

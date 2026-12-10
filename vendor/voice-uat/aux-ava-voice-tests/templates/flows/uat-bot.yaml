@@ -1,0 +1,109 @@
+# type: bot
+# rendered by: voice-uat.js gc-render --what bot-flow
+# Prefer cloning the production bot flow (gc-architect flow-clone) and swapping its AVA
+# reference to the test copy, so speech settings match production exactly. Use this template
+# only when the AVA has no production bot flow yet.
+botFlow:
+  name: "{{botFlowName}}"
+  description: "Voice UAT harness bot flow. Calls the AVA under test and returns its exit reason."
+  division: "{{divisionName}}"
+  startUpRef: "/botFlow/bots/bot[Default Bot_10]"
+  defaultLanguage: "{{language}}"
+  supportedLanguages:
+    "{{language}}":
+      defaultLanguageSkill:
+        noValue: true
+      {{STT_BLOCK}}
+  variables:
+    - stringVariable:
+        name: Flow.ava_exit_reason
+        initialValue:
+          noValue: true
+        isInput: false
+        isOutput: true
+  settingsErrorHandling:
+    errorHandling:
+      exit:
+        none: true
+    enableAgentEscalation:
+      lit: true
+    errorEventHandover:
+      exp: "MakeCommunication(\"Sorry, an error occurred. One moment, please, while I put you through to someone who can help.\")"
+    agentEscalationConfirmation:
+      exp: "MakeCommunication(\"You want to speak to an advisor. Is that correct?\")"
+    agentEscalationHandover:
+      exp: "MakeCommunication(\"One moment, please, and I will put you through to someone.\")"
+    recognitionFailureEventHandover:
+      exp: "MakeCommunication(\"Sorry, I'm having trouble understanding you. One moment, please, while I put you through to someone who can help.\")"
+    recognitionFailureEventHandling:
+      exit:
+        none: true
+    agentEscalationHandling:
+      exit:
+        none: true
+  settingsPrompts:
+    ensureAudioInPrompts: false
+    promptMediaToValidate:
+      - mediaType: audio
+      - mediaType: tts
+  settingsBotFlow:
+    voiceProcessingPrompt:
+      noValue: true
+    initialPlaybackDelay:
+      lit:
+        ms: 250
+    minimumPlaybackTime:
+      lit:
+        seconds: 1
+    virtualAgentEnabled: true
+  settingsUserInput:
+    enableBargeIn:
+      lit: {{enableBargeIn}}
+    noMatchesMax:
+      lit: 3
+    noInputsMax:
+      lit: 3
+    noInputsTimeout:
+      lit:
+        seconds: {{noInputsTimeoutSeconds}}
+    confirmationRejectionsMax:
+      lit: 3
+    collectionLowConfidenceThreshold:
+      lit: 20
+    collectionHighConfidenceThreshold:
+      lit: 70
+    confirmationLowConfidenceThreshold:
+      lit: 40
+    noMatchApology:
+      exp: "MakeCommunication(\"Sorry.\")"
+    noInputApology:
+      exp: "MakeCommunication(\"Sorry, I didn't hear you.\")"
+    noToConfirmationApology:
+      exp: "MakeCommunication(\"My mistake.\")"
+    confirmationNoMatchApology:
+      exp: "MakeCommunication(\"Sorry, please say yes or no.\")"
+    confirmationNoInputApology:
+      exp: "MakeCommunication(\"Sorry, I didn't hear you. Please say yes or no.\")"
+  settingsKnowledge:
+    none: true
+  settingsVirtualAgent:
+    summarization:
+      lit: false
+    assignWrapupCodes:
+      lit: false
+  bots:
+    - bot:
+        name: Default Bot
+        refId: Default Bot_10
+        actions:
+          {{GREETING_ACTIONS}}
+          - callAgenticVirtualAgent:
+              name: Call the AVA under test
+              agenticVirtualAgent:
+                "{{avaName}}":
+                  ver_latestPublished:
+                    inputs: {}
+                    exitReason:
+                      var: Flow.ava_exit_reason
+          - exitBotFlow:
+              name: Exit after the AVA

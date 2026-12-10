@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "ava": {
+    "slug": "<ava-slug>",
+    "name": "<AVA name>",
+    "company": "<brand the caller thinks they are phoning>",
+    "language": "en-GB",
+    "voice_profile": "standard",
+    "keyterms": ["<brand>", "<product names>"]
+  },
+  "depth": "standard",
+  "defaults": {
+    "attempts": 3,
+    "success_threshold": 0.66,
+    "max_call_seconds": 300
+  },
+  "thresholds": {},
+  "metric_limits": {
+    "latency_p90_warn_ms": 3000,
+    "latency_p90_fail_ms": null,
+    "dead_air_fail_ms": null
+  },
+  "x_eval": {
+    "schema": "ava-test/x_eval@1",
+    "validate_trajectory": true,
+    "empathy_battery_ref": null
+  },
+  "uats": ["UAT-01", "UAT-02", "UAT-03"],
+  "approved_at": null,
+  "approved_by": null,
+  "notes": "Thresholds and metric_limits not listed here use skill defaults (references/SCORING.md). Latency targets default to advisory; set latency_p90_fail_ms or dead_air_fail_ms to gate extreme dead air. Optional x_eval metadata enables interoperability with ava-test, ava-evaluate, and aux-ava-empathy-battery."
+}

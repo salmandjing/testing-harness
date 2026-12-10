@@ -1,0 +1,116 @@
+# Voice UAT CLI (bundled)
+
+A trimmed copy of `aux-ava-voice-tests`, a Node CLI that phones a Genesys AVA with an OpenAI
+GPT-Live caller, judges each call and writes a report. It comes with the four `gc-*` CLIs it runs
+against the org and the two Genesys logos its report uses.
+
+Daniel Ondiviela Abadia (Mission Control EMEA) wrote it and shared it on 2026-12-02 as the
+"Voice UATs" zip. This tool bundles it with thanks.
+
+## How this tool uses it
+
+- Nothing in this tool imports it. Only `src/testing_harness/voice_cli.py` runs it, as a separate
+  Node process.
+- It needs Node 22 or newer.
+- His `SKILL.md` files are kept as reference for the code. They are not this tool's instructions:
+  nothing here follows them.
+- `node vendor/voice-uat/aux-ava-voice-tests/scripts/voice-uat.js deps` checks that the CLI finds
+  every bundled folder next to it.
+
+## What is kept
+
+| Folder | Kept |
+|---|---|
+| `aux-ava-voice-tests` | `SKILL.md`, `dependencies.json`, `scripts/`, `templates/`, `references/` |
+| `gc-telephony` | `SKILL.md`, `NOTICE.md`, `scripts/`, `references/openapi/telephony.openapi.json` |
+| `gc-call-routing` | `SKILL.md`, `NOTICE.md`, `scripts/`, `references/openapi/call-routing.openapi.json` |
+| `gc-conversation-schemas` | `SKILL.md`, `NOTICE.md`, `scripts/`, `references/openapi/conversation-schemas.openapi.json` and `supplement.json` |
+| `gc-architect` | `SKILL.md`, `NOTICE.md`, `scripts/`, `references/openapi/architect.openapi.json` |
+| `genesys-branding` | `SKILL.md` and the two `Genesys Logo_Digital Vector-Full Color` SVG logos |
+
+Each `NOTICE.md` says where that folder's API file comes from and under which Genesys terms;
+the `gc-telephony` one also holds the Genesys trademark notice. They are kept unchanged.
+`aux-ava-voice-tests` and `genesys-branding` have none.
+
+## What is left out
+
+- Every `tests/` folder. They hold fake keys that a secret scan would flag.
+- `aux-ava-voice-tests/legacy/`, the old xAI caller.
+- Every `purecloud-platform-api-v2.json`, the full platform API (24 MB each). Each CLI runs on its
+  own smaller API file.
+- `gc-user-management/`.
+- The rest of `genesys-branding/` (about 100 MB of logos, icons and graphics).
+- Every `*.ps1` (Windows credential helpers).
+- The maintenance scripts `refresh-openapi.js`, `rebuild-subset.js` and `generate-endpoints.js`.
+  They rebuild the API files from the full platform API, which is not bundled. No kept script
+  loads them.
+- Every `references/openapi/metadata.json`. In `gc-call-routing` and `gc-architect` only the
+  `spec-info` command reads it, and it reports no metadata when the file is missing; no
+  `gc-conversation-schemas` script reads it. The `gc-architect` one names its author's temporary
+  folder.
+- `gc-architect/templates/flows/`. Only its `flow-scaffold` and `navigator-scaffold` commands read
+  it, and nothing in this tool runs them.
+- Dot-files (such as `.DS_Store`) and `node_modules/` folders, if a zip ever holds them.
+- Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
+  and two folders of backups.
+
+## The three edits to his code
+
+1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
+   `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
+   as required, which this tool does not need. While any required skill is missing, `deps`
+   reports a problem and the workflow commands refuse to start. The file is rewritten from the
+   parsed JSON with an indent of 2.
+2. `aux-ava-voice-tests/scripts/lib/report.js`: a judge note tagged with a dimension outside the
+   eight voice dimensions (seen: `functional`) stopped the report. The line
+
+   ```js
+   const shortLabel = (key) => DIMENSIONS[key].label.replace(/\s*\(.*\)$/, '');
+   ```
+
+   becomes
+
+   ```js
+   const shortLabel = (key) => (DIMENSIONS[key] ? DIMENSIONS[key].label.replace(/\s*\(.*\)$/, '') : '');
+   ```
+3. `aux-ava-voice-tests/scripts/lib/unified-audio-judge.js`: a call whose scores all reach their
+   bars is no longer judged a second time. His `shouldEscalate` sent a call to the stronger judge
+   whenever any score was a 3, although 3 is the passing bar for five of the eight scores. On
+   2026-12-03 that sent 6 of 6 calls to the second judge, 4 of them for that reason alone, and
+   those four second judgings cost 0.23 USD of a 0.73 USD run. The line
+
+   ```js
+       if (borderlineVoice) reasons.push('borderline_voice_score');
+   ```
+
+   becomes a comment naming this edit. A failed `must` assertion, a score below its bar, an
+   unreliable or malformed first verdict, a high emotional load and a large context still send a
+   call to the second judge. What is given up: a second opinion on a call that passed with a 3.
+   His `ARCHITECTURE.md`, `SKILL.md` and the scorecard's price note still describe the old rule.
+
+Nothing else in his files is changed.
+
+## Taking a newer zip
+
+```sh
+python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
+```
+
+`refresh.py` uses the standard library only and runs nothing from the zip. It:
+
+1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
+   a symlink, or if two entry names differ only in case, naming the entry;
+2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
+3. applies the three edits there, and stops naming the edit if its target is not found exactly
+   once or `dependencies.json` has no list of skills;
+4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
+   to 0644 and folders to 0755, and deletes the temporary folder;
+5. prints the file count and total bytes.
+
+A stop in steps 1 to 3 leaves the current bundle untouched. A run that stops during step 4 does
+not, so run the script on a clean git tree: `git checkout -- vendor/voice-uat` then restores the
+last committed bundle, and `git clean -fd vendor/voice-uat` removes files the run added.
+
+The kept and left-out lists live in one place, `KEEP` and `LEAVE_OUT` in `refresh.py`. After a
+refresh, run `uv run pytest tests/test_voice_vendor.py -q` and update this README if a list
+changed.

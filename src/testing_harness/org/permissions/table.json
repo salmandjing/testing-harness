@@ -1,0 +1,224 @@
+{
+ "description": {
+  "read": "2026-12-07",
+  "source": "https://api.mypurecloud.com/api/v2/docs/swagger"
+ },
+ "operations": {
+  "GET /api/v2/agentic/virtualagents": {
+   "permissions": [
+    "agentic:virtualAgent:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/agentic/virtualagents/{}": {
+   "permissions": [
+    "agentic:virtualAgent:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/agentic/virtualagents/{}/versions/{}": {
+   "permissions": [
+    "agentic:virtualAgentVersion:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/analytics/botflows/{}/reportingturns": {
+   "permissions": [
+    "analytics:botFlowReportingTurn:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/analytics/botflows/{}/sessions": {
+   "permissions": [
+    "analytics:botFlowSession:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/architect/ivrs": {
+   "permissions": [
+    "routing:callRoute:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/authorization/divisions": {
+   "permissions": []
+  },
+  "GET /api/v2/authorization/divisionspermitted/paged/me": {
+   "permissions": []
+  },
+  "GET /api/v2/authorization/subjects/me": {
+   "permissions": []
+  },
+  "GET /api/v2/flows": {
+   "permissions": [
+    "architect:flow:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/flows/instances/jobs/{}": {
+   "permissions": [
+    "architect:flowInstance:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/flows/instances/settings/executiondata": {
+   "permissions": [
+    "architect:flowinstanceexecutiondata:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/flows/instances/settings/loglevels/default": {
+   "permissions": [
+    "architect:flowLogLevelDefault:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/flows/instances/{}": {
+   "permissions": [
+    "architect:flowInstance:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/flows/{}/instances/settings/loglevels": {
+   "permissions": [
+    "architect:flowLogLevel:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/integrations/actions": {
+   "permissions": [
+    "bridge:actions:view",
+    "integrations:action:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/integrations/actions/{}": {
+   "permissions": [
+    "bridge:actions:view",
+    "integrations:action:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/integrations/actions/{}/schemas/{}": {
+   "permissions": [
+    "bridge:actions:view",
+    "integrations:action:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/knowledge/knowledgebases": {
+   "permissions": [
+    "knowledge:knowledgebase:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/knowledge/settings": {
+   "permissions": [
+    "knowledge:knowledgeSetting:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/knowledge/sources": {
+   "permissions": [
+    "knowledge:source:view"
+   ],
+   "type": "ALL"
+  },
+  "GET /api/v2/organizations/limits/namespaces/{}": {
+   "permissions": []
+  },
+  "GET /api/v2/organizations/limits/namespaces/{}/defaults": {
+   "permissions": []
+  },
+  "GET /api/v2/organizations/me": {
+   "permissions": []
+  },
+  "GET /api/v2/tokens/me": {
+   "permissions": []
+  },
+  "POST /api/v2/analytics/agenticvirtualagents/aggregates/query": {
+   "permissions": [
+    "analytics:agenticVirtualAgentAggregate:view"
+   ],
+   "type": "ANY"
+  },
+  "SEND genesys.observability.LiveObservabilityApi.download": {
+   "by": "a signed link",
+   "permissions": []
+  },
+  "SEND tools.calls.run_get_genesys_status": {
+   "by": "the public status page",
+   "permissions": []
+  }
+ },
+ "tools": {
+  "check_access": [
+   "GET /api/v2/authorization/divisions",
+   "GET /api/v2/authorization/divisionspermitted/paged/me",
+   "GET /api/v2/authorization/subjects/me",
+   "GET /api/v2/tokens/me"
+  ],
+  "get_ava": [
+   "GET /api/v2/agentic/virtualagents/{}"
+  ],
+  "get_ava_turn_peak": [
+   "POST /api/v2/analytics/agenticvirtualagents/aggregates/query"
+  ],
+  "get_ava_window_metrics": [
+   "POST /api/v2/analytics/agenticvirtualagents/aggregates/query"
+  ],
+  "get_data_action_schema": [
+   "GET /api/v2/integrations/actions/{}",
+   "GET /api/v2/integrations/actions/{}/schemas/{}"
+  ],
+  "get_execution_settings": [
+   "GET /api/v2/flows/instances/settings/executiondata",
+   "GET /api/v2/flows/instances/settings/loglevels/default",
+   "GET /api/v2/flows/{}/instances/settings/loglevels"
+  ],
+  "get_flow_execution": [
+   "GET /api/v2/flows/instances/jobs/{}",
+   "GET /api/v2/flows/instances/{}",
+   "SEND genesys.observability.LiveObservabilityApi.download"
+  ],
+  "get_genesys_status": [
+   "SEND tools.calls.run_get_genesys_status"
+  ],
+  "get_latest_published_version": [
+   "GET /api/v2/agentic/virtualagents/{}",
+   "GET /api/v2/agentic/virtualagents/{}/versions/{}"
+  ],
+  "get_latest_saved_version": [
+   "GET /api/v2/agentic/virtualagents/{}",
+   "GET /api/v2/agentic/virtualagents/{}/versions/{}"
+  ],
+  "get_limits": [
+   "GET /api/v2/organizations/limits/namespaces/{}",
+   "GET /api/v2/organizations/limits/namespaces/{}/defaults"
+  ],
+  "list_bot_flow_calls": [
+   "GET /api/v2/analytics/botflows/{}/reportingturns",
+   "GET /api/v2/analytics/botflows/{}/sessions"
+  ],
+  "list_bot_flows": [
+   "GET /api/v2/flows"
+  ],
+  "list_call_routes": [
+   "GET /api/v2/architect/ivrs"
+  ],
+  "list_flows": [
+   "GET /api/v2/flows"
+  ],
+  "list_required_permissions": [],
+  "list_resources": [
+   "GET /api/v2/agentic/virtualagents",
+   "GET /api/v2/integrations/actions",
+   "GET /api/v2/knowledge/knowledgebases",
+   "GET /api/v2/knowledge/settings",
+   "GET /api/v2/knowledge/sources"
+  ],
+  "whoami": [
+   "GET /api/v2/organizations/me"
+  ]
+ }
+}

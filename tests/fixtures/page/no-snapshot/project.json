@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "HARBOR-04",
+  "brand": "Harbor Lane Parcel",
+  "created": "2026-11-28T09:12:00Z",
+  "orgs": {
+    "main": {
+      "purpose": "production",
+      "orgId": "0f3b6c1e-52a7-4d0c-9a3e-7b1c2d4e5f60",
+      "region": "prod",
+      "name": "Harbor Lane Production"
+    }
+  },
+  "avas": {
+    "orders": "Orders and deliveries"
+  },
+  "facts": {
+    "costPerPersonCall": "6.50",
+    "costPerAvaCall": "0.40",
+    "costCurrency": "EUR"
+  },
+  "records": []
+}

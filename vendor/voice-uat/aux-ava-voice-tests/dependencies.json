@@ -1,0 +1,106 @@
+{
+  "description": "Every other skill aux-ava-voice-tests relies on. They must sit next to this skill's folder (commands run <SkillDir>/../<skill>/...). 'deps' and 'doctor' check them; workflow commands refuse to start while a required one is missing. tests/dependency-tests.js fails when a skill is mentioned in SKILL.md, references, templates or scripts but not declared here.",
+  "install_hint": "Copy each missing skill folder from the same Genesys AVA skills bundle this skill came from into the skills folder named in the message, next to aux-ava-voice-tests (or update outdated ones from that bundle), then run deps again.",
+  "skills": [
+    {
+      "skill": "gc-telephony",
+      "need": "required",
+      "phases": [
+        "provisioning",
+        "diagnostics",
+        "teardown"
+      ],
+      "files": [
+        "scripts/gc-telephony.js"
+      ],
+      "features": [
+        "sip-trunk-create",
+        "sip-trunk-update",
+        "trunk-properties",
+        "trunk-doctor",
+        "sip-search",
+        "number-plan",
+        "outbound-route",
+        "trunk-base",
+        "confirm-high-impact",
+        "did-pool"
+      ],
+      "used_for": "BYOC Cloud TLS inbound trunk for OpenAI GPT-Live dial-in, DID pool, SIP troubleshooting (sip-search, trunk-doctor), and teardown of trunk, routes and number plans"
+    },
+    {
+      "skill": "gc-call-routing",
+      "need": "required",
+      "phases": [
+        "provisioning",
+        "teardown"
+      ],
+      "files": [
+        "scripts/gc-call-routing.js"
+      ],
+      "features": [
+        "create-route",
+        "route-number",
+        "unroute-number",
+        "delete-route",
+        "who-routes"
+      ],
+      "used_for": "call routes mapping the OpenAI dial-in number to the inbound UAT flow (dialin-setup) and safe route teardown (unroute-number + delete-route)"
+    },
+    {
+      "skill": "gc-conversation-schemas",
+      "need": "required",
+      "phases": [
+        "provisioning",
+        "rounds",
+        "teardown"
+      ],
+      "files": [
+        "scripts/gc-conversation-schemas.js"
+      ],
+      "features": [
+        "validate",
+        "apply",
+        "record-put",
+        "record-get",
+        "record-search",
+        "allow-unstable",
+        "scan-saved"
+      ],
+      "used_for": "the Voice UAT Evaluation schema, writing/reading/searching evaluation records, and schema teardown"
+    },
+    {
+      "skill": "gc-architect",
+      "need": "required",
+      "phases": [
+        "provisioning",
+        "loop",
+        "teardown"
+      ],
+      "files": [
+        "scripts/gc-architect.js"
+      ],
+      "features": [
+        "flow-clone",
+        "flow-export",
+        "flow-import",
+        "flow-lint",
+        "flow-refs",
+        "flow-status"
+      ],
+      "used_for": "UAT bot and inbound call flows, production flow TTS voice and speech settings, and flow teardown with pre-delete backup"
+    },
+    {
+      "skill": "genesys-branding",
+      "need": "required",
+      "phases": [
+        "report"
+      ],
+      "files": [
+        "assets/logos/flagship-primary/Genesys Logo_Digital Vector-Full Color.svg",
+        "assets/logos/flagship-primary/Genesys Logo_Digital Vector-Full Color White.svg"
+      ],
+      "used_for": "Genesys logo, colours and fonts of the HTML report"
+    }
+  ],
+  "not_dependencies": []
+}

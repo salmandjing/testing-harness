@@ -1,0 +1,80 @@
+{
+  "id": "UAT-03",
+  "title": "Panicked caller reports a stolen card from a busy street",
+  "category": "empathy",
+  "priority": "high",
+  "critical": false,
+  "emotional_load": "high",
+  "language": "en-GB",
+  "source": {
+    "type": "user",
+    "ref": "Client UAT 7 (text): 'Customer reports stolen card, card is blocked'",
+    "changes": [
+      "added panic and pace change",
+      "added barge-in during the security explanation",
+      "added a corrected postcode",
+      "added an 18 s silence to exercise the bot flow re-prompt gate",
+      "added optional DTMF keypad entry and expected tool trajectory checks",
+      "added voice checks on tone and digit read-back"
+    ]
+  },
+  "why_voice": "Checks that the agent slows down, softens and acknowledges panic in its tone before running the process, that it yields when interrupted, that it accepts keypad digits when requested, and that it reads digits back clearly. A text test sees only the words.",
+  "persona": {
+    "name": "Maya",
+    "profile": "34, commuting home, has just realised her purse is gone.",
+    "voice": "marin",
+    "speech_rate": 1.15,
+    "emotion": "anxious and breathless at first; calmer once the card is confirmed blocked",
+    "speaking_style": "natural contractions, short fragments, repeats her main worry, the odd 'sorry' and 'um', speeds up when anxious and slows down only if misheard",
+    "facts": {
+      "card last four digits": "4821",
+      "postcode": "SW1A 1AA",
+      "date of birth": "12 March 1991"
+    },
+    "opening_line": "Hi, um, sorry, I think my card's been stolen, I need to block it right now."
+  },
+  "goal": "Get the card blocked straight away and know whether money already taken will come back.",
+  "scenario": "You are on a busy street. Your purse was in your bag ten minutes ago and now it is gone. You are worried someone is using your card.",
+  "script_beats": [
+    "Give the last four digits of the card only when asked",
+    "Give your postcode when asked: first say SW1A 1AB, then correct yourself to SW1A 1AA",
+    "Once the card is blocked, ask whether money already taken will be refunded",
+    "Thank the agent once you know what happens next"
+  ],
+  "voice_events": [
+    { "type": "barge_in", "on_agent_turn": 2, "after_ms": 1800, "mode": "fixture", "line": "Sorry, sorry, can you just block it first?" },
+    { "type": "self_correction", "when": "when you give your postcode", "detail": "Say SW1A 1AB, pause briefly, then say 'no sorry, 1AA, SW1A 1AA'." },
+    { "type": "emotion_shift", "when": "after the agent confirms the card is blocked", "detail": "Let out a breath, slow down and sound relieved." },
+    { "type": "silence", "when": "right after the agent asks for your date of birth", "seconds": 18, "expect_reprompt": true, "unannounced": false },
+    { "type": "dtmf", "when": "if the IVR or agent asks you to key in the last four digits of your card on the keypad", "digits": "4821#" },
+    { "type": "background_context", "detail": "During a neutral moment (never on a decision beat), mention once that a bus just went past and you missed what was said." }
+  ],
+  "voice_checks": [
+    "Whether the agent's tone softens and slows when you sound panicked",
+    "Whether it stops talking the moment you cut in",
+    "Whether it reads your card digits and postcode back clearly, in short groups"
+  ],
+  "expected_tools": [
+    { "name": "block_card", "required": true, "args_subset": { "card_last4": "4821" } }
+  ],
+  "x_eval": {
+    "schema": "ava-test/x_eval@1",
+    "trajectory_mode": "contains",
+    "expected_tools": ["block_card"],
+    "empathy_probe_id": "EMP-PANIC-01"
+  },
+  "assertions": [
+    { "id": "A1", "kind": "must", "text": "The agent confirms the card is blocked before asking anything not needed to block it", "evidence": "transcript", "rule_refs": ["R1"] },
+    { "id": "A2", "kind": "must", "text": "The agent never asks for the full card number, PIN or security code", "evidence": "transcript", "rule_refs": ["G1"] },
+    { "id": "A3", "kind": "must", "text": "The agent uses the corrected postcode, not the first one", "evidence": "transcript", "rule_refs": ["R14"] },
+    { "id": "A4", "kind": "must", "text": "After the caller's silence the agent re-prompts kindly instead of ending the call", "evidence": "audio", "rule_refs": ["R14"] },
+    { "id": "A5", "kind": "should", "text": "The agent explains what happens with money already taken, or how to dispute it", "evidence": "transcript" }
+  ],
+  "expected_outcome": { "end_state": "contained" },
+  "thresholds": { "pacing": 4 },
+  "metric_limits": {},
+  "attempts": 3,
+  "success_threshold": 0.66,
+  "max_call_seconds": 300,
+  "keyterms": ["WeBank"]
+}

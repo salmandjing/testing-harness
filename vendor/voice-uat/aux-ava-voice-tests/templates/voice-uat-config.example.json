@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "tester": {
+    "vendor": "openai",
+    "model": "gpt-live-1.1"
+  },
+  "ava": {
+    "slug": "<ava-slug>",
+    "name": "<Production AVA name>",
+    "agent_id": "<production AVA id>",
+    "mode": "test_copy",
+    "test_copy": {
+      "name": "<Production AVA name> - Voice UAT",
+      "agent_id": null
+    },
+    "voice_profile": "standard",
+    "timezone": null
+  },
+  "genesys": {
+    "mcp_server": "<harness entry name>",
+    "mcp_config": null,
+    "org_id": "<org id confirmed with whoami>",
+    "org_name": "<org name>",
+    "division": { "id": "<division id>", "name": "Home" },
+    "site": { "id": "<site id>", "name": "<site name>" },
+    "language": "en-us",
+    "tts": { "engine": null, "voice": null, "copied_from": null },
+    "stt": { "engine": null },
+    "greeting": null,
+    "outbound_greeting": null,
+    "initial_pause_ms": 0,
+    "outbound_transcription": false,
+    "platform_end_phrases": [],
+    "flow_owned_phrases": [],
+    "bot_settings": {
+      "enable_barge_in": true,
+      "no_inputs_timeout_seconds": 7,
+      "no_input_apology": "<the bot flow's noInputApology text, copied from the production bot flow export>"
+    },
+    "trunk": {
+      "name": "Voice UAT - OpenAI dial-in",
+      "trunk_base_id": null,
+      "verified": false
+    },
+    "queue": null,
+    "users": [],
+    "bot_flow": {
+      "id": null,
+      "name": "Voice UAT - <AVA short name> Bot",
+      "source": "template",
+      "created_by_skill": true
+    },
+    "inbound_flow": {
+      "id": null,
+      "name": "Voice UAT - <AVA short name> Inbound (dial-in)"
+    },
+    "call_route": {
+      "id": null,
+      "name": "Voice UAT - <AVA short name> dial-in",
+      "did_pool_id": null
+    },
+    "evaluation_store": { "mode": "api" },
+    "evaluation_schema": { "id": null, "name": "Voice UAT Evaluation" }
+  },
+  "openai": {
+    "project_id": null,
+    "numbers": { "first": "+442079460110", "count": 10 },
+    "dial_in": {
+      "number": "+442079460120",
+      "inbound_host": null,
+      "port": 5061,
+      "store": true,
+      "enable_dtmf": true,
+      "idle_timeout_s": 30,
+      "wake_policy": null,
+      "barge_in_mode": "fixture"
+    },
+    "tester": {
+      "default_voice": "marin"
+    }
+  },
+  "judge": {
+    "engine": "realtime-mini-tiered",
+    "primary_model": "gpt-realtime-2.1-mini",
+    "escalation_model": "gpt-realtime-2.1",
+    "escalation_reasoning_effort": "medium",
+    "rest_model": "gpt-audio-1.5",
+    "concurrency": 4,
+    "trim_silence": true,
+    "max_silence_ms": 1500,
+    "stub_silence_ms": 500,
+    "audio_format": "pcmu"
+  },
+  "scoring": {
+    "latency_mode": "advisory",
+    "latency_p90_warn_ms": 3000,
+    "latency_p90_fail_ms": null,
+    "dead_air_fail_ms": null
+  },
+  "runner": {
+    "lanes": 4,
+    "dial_gap_seconds": 2,
+    "max_wait_minutes": 45,
+    "first_speech_timeout_ms": 12000,
+    "escalation_hold_seconds": 0,
+    "idle_wrapup_seconds": 14,
+    "opening_wait_fallback_seconds": 5,
+    "fast_hangup_rtp_silence_ms": 2500,
+    "debrief_seconds": 10
+  }
+}

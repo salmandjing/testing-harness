@@ -1,0 +1,282 @@
+"""The bundled voice CLI's config.json as voice-enable fills and reads it. `init` writes the file
+with placeholders; `filled` sets what the dial-in path needs (the AVA, the org, the site and the
+test line's speech settings, and nothing else); the bundled dialin-setup then saves each org
+object's id in it as the object exists. object_ids and object_names read those six objects back
+from where the bundled code saves them (lib/dialin-setup.js). Pure: dicts in, new dicts out, no
+file, no org."""
+
+from __future__ import annotations
+
+import copy
+import re
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+
+from testing_harness.voice_cli import ENTRY
+
+TRUNK = "trunk"
+DID_POOL = "didPool"
+SCHEMA = "schema"
+BOT_FLOW = "botFlow"
+INBOUND_FLOW = "inboundFlow"
+CALL_ROUTE = "callRoute"
+OBJECTS = (TRUNK, DID_POOL, SCHEMA, BOT_FLOW, INBOUND_FLOW, CALL_ROUTE)
+LABELS = {
+    TRUNK: "BYOC trunk",
+    DID_POOL: "DID pool",
+    SCHEMA: "conversation schema",
+    BOT_FLOW: "bot flow",
+    INBOUND_FLOW: "inbound flow",
+    CALL_ROUTE: "call route",
+}
+# dialin-setup's own key for each object's step: the `step` of each step it prints (stepView).
+STEPS = {
+    "trunk": TRUNK,
+    "did_pool": DID_POOL,
+    "evaluation_schema": SCHEMA,
+    "bot_flow": BOT_FLOW,
+    "inbound_flow": INBOUND_FLOW,
+    "call_route": CALL_ROUTE,
+}
+# The bundled naming: the trunk is one per org (tester-config.js DIAL_IN_TRUNK_NAME), the schema
+# one per org (dialin-setup.js planSchema), and the number the first free one of ten fictional UK
+# drama numbers from +442079460120 (DEFAULT_DIAL_IN_NUMBER, SPARE_DIAL_IN_NUMBERS).
+TRUNK_NAME = "Voice UAT - OpenAI dial-in"
+SCHEMA_NAME = "Voice UAT Evaluation"
+NUMBER_RANGE = "a fictional number from +44 20 7946 012x"
+_SHORT_NAME = 40  # init cuts the AVA's name to this many characters for the flow and route names
+
+
+@dataclass(frozen=True)
+class LineSettings:
+    """How the test line sounds: its language, its text-to-speech engine and voice, its
+    speech-to-text engine, its greeting, whether a caller can interrupt, and how many seconds of
+    silence it waits before it prompts again. None where the platform's default applies."""
+
+    division: str | None
+    language: str
+    tts_engine: str | None
+    tts_voice: str | None
+    stt_engine: str | None
+    greeting: str | None
+    barge_in: bool
+    no_input_seconds: int
+
+
+# Where config.json holds each object's id and name (a real config after enabling).
+_ID_AT = {
+    TRUNK: ("genesys", "trunk", "trunk_base_id"),
+    DID_POOL: ("genesys", "call_route", "did_pool_id"),
+    SCHEMA: ("genesys", "evaluation_schema", "id"),
+    BOT_FLOW: ("genesys", "bot_flow", "id"),
+    INBOUND_FLOW: ("genesys", "inbound_flow", "id"),
+    CALL_ROUTE: ("genesys", "call_route", "id"),
+}
+_NAME_AT = {
+    TRUNK: ("genesys", "trunk", "name"),
+    DID_POOL: ("openai", "dial_in", "number"),
+    SCHEMA: ("genesys", "evaluation_schema", "name"),
+    BOT_FLOW: ("genesys", "bot_flow", "name"),
+    INBOUND_FLOW: ("genesys", "inbound_flow", "name"),
+    CALL_ROUTE: ("genesys", "call_route", "name"),
+}
+# The blocks the bundled teardown keeps when they say `reused: true` (teardown.js notOwned). It
+# never deletes the DID pool and, in direct mode, the bot flow, and cannot delete a BYOC Cloud
+# trunk (for_cleanup marks it kept): voice-cleanup deletes those three.
+_TORN_DOWN = {
+    TRUNK: ("genesys", "trunk"),
+    SCHEMA: ("genesys", "evaluation_schema"),
+    INBOUND_FLOW: ("genesys", "inbound_flow"),
+    CALL_ROUTE: ("genesys", "call_route"),
+}
+
+
+def filled(
+    config: dict,
+    *,
+    agent_id: str,
+    org_id: str,
+    org_name: str,
+    division: dict,
+    site: dict,
+    settings: LineSettings,
+    end_phrases: Sequence[str],
+) -> dict:
+    """The workspace config.json `init` wrote, with everything the bundled dialin-setup needs:
+    a new dict, the input untouched. The credentials path stays unset (each command gets a temp
+    file, so a saved path would go stale). The caller sets where the bot flow comes from
+    (voice_only.config: the bundled template)."""
+    base = copy.deepcopy(dict(config))
+    genesys = _block(base, "genesys")
+    return {
+        **base,
+        "ava": {
+            **_block(base, "ava"),
+            "agent_id": agent_id,
+            "mode": "direct",  # the published AVA itself, no test copy
+            "test_copy": {"name": None, "agent_id": None},
+        },
+        "genesys": {
+            **genesys,
+            "mcp_server": ENTRY,
+            "mcp_config": None,
+            "org_id": org_id,
+            "org_name": org_name,
+            "division": {"id": division["id"], "name": division["name"]},
+            "site": {"id": site["id"], "name": site["name"]},
+            **_speech(settings, end_phrases),
+            "queue": None,  # a transfer is announced ("Escalation reached"), not made
+            "bot_flow": {
+                "id": None,
+                "name": _block(genesys, "bot_flow").get("name"),
+                "source": "template",  # rendered by the bundled dialin-setup
+                "created_by_skill": True,
+            },
+        },
+    }
+
+
+def _speech(settings: LineSettings, end_phrases: Sequence[str]) -> dict:
+    """The genesys fields that set how the test line sounds, and that it ends as the AVA does."""
+    return {
+        "language": settings.language,
+        "tts": {
+            "engine": settings.tts_engine,
+            "voice": settings.tts_voice,
+            "copied_from": None,
+        },
+        "stt": {"engine": settings.stt_engine},
+        "greeting": None,
+        "outbound_greeting": settings.greeting,
+        "platform_end_phrases": list(end_phrases),
+        "bot_settings": {
+            "enable_barge_in": settings.barge_in,
+            "no_inputs_timeout_seconds": settings.no_input_seconds,
+            "no_input_apology": None,
+        },
+    }
+
+
+def object_ids(config: dict) -> dict[str, str | None]:
+    """The six org objects' ids as the bundled CLI saved them in config.json, keyed by OBJECTS:
+    None for one not saved yet (or a template placeholder)."""
+    return {key: _configured(_at(config, path)) for key, path in _ID_AT.items()}
+
+
+def object_names(config: dict) -> dict[str, str | None]:
+    """The six objects' names from config.json (the DID pool's is its number), keyed by OBJECTS:
+    None where the file holds none."""
+    return {key: _configured(_at(config, path)) for key, path in _NAME_AT.items()}
+
+
+def planned_names(ava_name: str) -> dict[str, str]:
+    """The six objects' names enabling gives for an AVA of this name, as init and dialin-setup
+    name them (the DID pool's is the fictional range its number comes from)."""
+    short = re.sub(r"\s+AVA\Z", "", ava_name, flags=re.IGNORECASE)[:_SHORT_NAME]
+    return {
+        TRUNK: TRUNK_NAME,
+        DID_POOL: NUMBER_RANGE,
+        SCHEMA: SCHEMA_NAME,
+        BOT_FLOW: f"Voice UAT - {short} Bot",
+        INBOUND_FLOW: f"Voice UAT - {short} Inbound (dial-in)",
+        CALL_ROUTE: f"Voice UAT - {short} dial-in",
+    }
+
+
+def for_teardown(config: dict, deletable: Collection[str]) -> dict:
+    """config.json as the bundled teardown must read it. Of the four objects it deletes (trunk,
+    schema, inbound flow, call route), only one whose id is in `deletable` (what the project's
+    records say this project created, and no other AVA of it still uses) stays deletable; every
+    other one is marked `reused: true`, which teardown keeps (teardown.js:74, `notOwned`). The bot
+    flow is marked `created_by_skill: false`, which teardown keeps too (teardown.js:104,
+    `botOwned`): voice-cleanup deletes it itself, after reading its live name. A new dict."""
+    out = copy.deepcopy(dict(config))
+    ids = object_ids(out)
+    for key, path in _TORN_DOWN.items():
+        block = _block_at(out, path)
+        if not ids[key]:
+            continue
+        if ids[key] in deletable:
+            kept = {name: value for name, value in block.items() if name != "reused"}
+            owned = {"created_by_skill": True} if block.get("created_by_skill") is False else {}
+            out = _with(out, path, {**kept, **owned})
+        else:
+            out = _with(out, path, {**block, "reused": True})
+    bot = _block_at(out, ("genesys", "bot_flow"))
+    if bot:
+        out = _with(out, ("genesys", "bot_flow"), {**bot, "created_by_skill": False})
+    return out
+
+
+def for_cleanup(config: dict, deletable: Collection[str]) -> dict:
+    """config.json as voice-cleanup's teardown runs read it: for_teardown's marks, and the trunk
+    marked `reused: true` whatever the records say, so teardown keeps it. A BYOC Cloud trunk's
+    own trunk instances count as references, and teardown's delete never sends --force, so it
+    can never delete one: voice-cleanup deletes it itself
+    (voice_deletes), when the records allow. A new dict."""
+    out = for_teardown(config, deletable)
+    if not object_ids(out)[TRUNK]:
+        return out
+    return _with(out, _TORN_DOWN[TRUNK], {**_block_at(out, _TORN_DOWN[TRUNK]), "reused": True})
+
+
+def rebuilt(
+    org_id: str, slug: str, found: Mapping[str, tuple[str, str]], deletable: Collection[str]
+) -> dict:
+    """A config.json made from the project's records alone, for one teardown when the workspace's
+    is gone: the org, and of the objects the records hold (`found`: OBJECTS key to (id, name)) the
+    ones teardown plans, marked as for_cleanup marks them. No DID pool, site, number plan or
+    AVA id, so teardown plans nothing else (teardown.js teardownTargets reads only these)."""
+    out: dict = {
+        "schema_version": 1,
+        "rebuilt": "by voice-cleanup from the project's records, for one teardown",
+        "ava": {"slug": slug, "mode": "direct"},
+        "genesys": {"org_id": org_id},
+    }
+    for key in (TRUNK, SCHEMA, INBOUND_FLOW, CALL_ROUTE, BOT_FLOW):
+        if key in found:
+            object_id, name = found[key]
+            out = _with(_with(out, _ID_AT[key], object_id), _NAME_AT[key], name)
+    return for_cleanup(out, deletable)
+
+
+def forgotten(config: dict, gone: Collection[str]) -> dict:
+    """config.json without the ids of the bot flow, the DID pool and the trunk once
+    voice-cleanup deleted them (`gone` holds ids), as teardown forgets what it deletes, so a later
+    setup never records an object that is not there. A new dict."""
+    out = copy.deepcopy(dict(config))
+    for key in (BOT_FLOW, DID_POOL, TRUNK):
+        if object_ids(out)[key] in gone:
+            out = _with(out, _ID_AT[key], None)
+    return out
+
+
+def _block(node: Mapping, key: str) -> dict:
+    value = node.get(key)
+    return dict(value) if isinstance(value, Mapping) else {}
+
+
+def _block_at(node: Mapping, path: tuple[str, ...]) -> dict:
+    value = _at(node, path)
+    return dict(value) if isinstance(value, Mapping) else {}
+
+
+def _at(node: object, path: tuple[str, ...]) -> object:
+    for key in path:
+        if not isinstance(node, Mapping):
+            return None
+        node = node.get(key)
+    return node
+
+
+def _with(node: Mapping, path: tuple[str, ...], value: object) -> dict:
+    """`node` with `value` at `path`, every dict along the path new."""
+    head, *rest = path
+    if not rest:
+        return {**node, head: value}
+    return {**node, head: _with(_block(node, head), tuple(rest), value)}
+
+
+def _configured(value: object) -> str | None:
+    """A value the bundled code reads as set: text that is not a "<...>" placeholder."""
+    return value if isinstance(value, str) and value and not value.startswith("<") else None

@@ -1,0 +1,55 @@
+{
+  "description": "Hand-maintained additions merged into the conversation-schemas subset by scripts/refresh-openapi.js. Genesys lists these operations as Unstable in the API explorer, but the public swagger (https://api.mypurecloud.com/api/v2/docs/swagger) does not publish them. Their shapes come from live probes, recorded in x-gc-verified. A public definition always wins over one here; refresh-openapi.js reports when the public spec starts to publish an operation or a definition from this file, so it can be dropped. The record search criteria that used to live here were published upstream on or before 2026-11-23 and were removed.",
+  "paths": {
+    "/api/v2/conversations/customattributes/schemas/search": {
+      "get": {
+        "operationId": "getConversationsCustomattributesSchemasSearch",
+        "summary": "Search conversation custom attribute schemas (lightweight listing with cursor paging)",
+        "tags": ["Conversations"],
+        "x-gc-unstable": true,
+        "x-gc-verified": "2026-10-14 eu_central_1: returns id, version, enabled, dateCreated, createdBy and jsonSchema.title only. pageSize limits the page and the response carries cursors.after. name, title, q, query, searchTerm and enabled were all ignored, so no filter is declared. A non-numeric pageSize returns 404. Disabled schemas are included; deleted ones are not.",
+        "x-inin-requires-permissions": { "type": "ANY", "permissions": ["conversation:customAttributes:schemaView"] },
+        "parameters": [
+          { "name": "pageSize", "in": "query", "required": false, "type": "integer", "format": "int32", "description": "Page size." },
+          { "name": "after", "in": "query", "required": false, "type": "string", "description": "Cursor from cursors.after of the previous page." }
+        ],
+        "responses": {
+          "200": { "description": "successful operation", "schema": { "$ref": "#/definitions/ConversationSchemaSearchListing" } }
+        }
+      }
+    },
+    "/api/v2/conversations/customattributes/schemas/{schemaId}": {
+      "delete": {
+        "operationId": "deleteConversationsCustomattributesSchema",
+        "summary": "Delete a conversation custom attribute schema",
+        "tags": ["Conversations"],
+        "x-gc-unstable": true,
+        "x-gc-verified": "2026-10-14 eu_central_1, two throwaway schemas: a soft delete. The schema leaves GET /schemas and /schemas/search, GET /schemas/{schemaId} still returns it (enabled false, version bumped, no deleted flag), PUT then returns 400 bad.request 'is deleted and can no longer be updated', dependency tracking returns 404 architect.dependency.object.not.found for it, and its title can be reused by a new schema. The admin UI cannot delete schemas, only disable them.",
+        "x-inin-requires-permissions": { "type": "ANY", "permissions": ["conversation:customAttributes:schemaDelete"] },
+        "parameters": [
+          { "name": "schemaId", "in": "path", "required": true, "type": "string", "description": "Schema ID" }
+        ],
+        "responses": {
+          "204": { "description": "Operation was successful" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ConversationSchemaSearchListing": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "format": "int32" },
+        "entities": { "type": "array", "items": { "$ref": "#/definitions/ConversationDataSchema" } },
+        "cursors": { "$ref": "#/definitions/ConversationSchemaSearchCursors" }
+      }
+    },
+    "ConversationSchemaSearchCursors": {
+      "type": "object",
+      "properties": {
+        "after": { "type": "string" }
+      }
+    }
+  },
+  "definitionPatches": {}
+}

@@ -1,0 +1,501 @@
+"""A voice test run as one HTML file to send (voice_report): the latest Voice test
+record of an AVA's lane, rendered from its evidence alone in voice_results' words, every value
+escaped, each call's recording embedded as a data: URI read from the round's visible folder, and
+nothing in the file that fetches or runs anything. The records are written as voice_results writes
+them; every recording is a few marker bytes, never a call."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "voice"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import base64
+import html
+import re
+from pathlib import Path
+
+import pytest
+from voice_kit import ACTOR, AT, TOOLS, _project
+
+from testing_harness import (
+    voice_report,
+    voice_report_look,
+    voice_results,
+    voice_scores,
+)
+from testing_harness.project import Project, Record
+from testing_harness.voice_ids import VOICE_TEST_STAGE
+
+AVA, ORG, ROUND = "orders", "test", "R01"
+FOLDER = f"voice/recordings/{AVA}/{ROUND}"
+MP3 = b"ID3\x04\x00\x00mp3 marker bytes" + bytes(range(256))
+WAV = b"RIFF\x24\x00\x00\x00WAVEwav marker bytes"
+CHECKED = "Response gap (p90): 4100 ms (limit 3000 ms) (conversation conv-uat-01-a1)"
+JUDGED = "Turn-taking 3 < 4 (conversation conv-uat-01-a2)"
+TIMING = {
+    "source": "genesys_recording",
+    "precisionMs": 150,
+    "responseGapMedianMs": 1790,
+    "responseGapP90Ms": 2260,
+    "firstWordsMs": 4664,
+    "longestAvaTurnMs": 12240,
+    "longestDeadAirMs": 2260,
+    "gapSplit": {"thinkingMs": 530, "voiceStartMs": 849, "turns": 2},
+}
+SCORES = {
+    "clarity": 4,
+    "listening": 4,
+    "turn_taking": 3,
+    "pacing": 4,
+    "naturalness": 3,
+    "brevity": 4,
+    "empathy_tone": 3,
+    "confidence": 4,
+}
+
+
+def _scenario(sid: str, status: str, *, attempts: int = 1, passed: int = 0, **over) -> dict:
+    """A scenario as voice_results.evidence writes it, each of its calls placed, timed, scored,
+    recorded and on a conversation of its own."""
+    calls = range(1, attempts + 1)
+    scenario = {
+        "id": sid,
+        "golden": f"s-{sid.lower()}",
+        "title": f"Golden scenario s-{sid.lower()}",
+        "extra": False,
+        "attempts": attempts,
+        "passed": passed,
+        "status": status,
+        "judgedOnly": False,
+        "conversations": [f"conv-{sid.lower()}-a{n}" for n in calls],
+        "findings": [],
+        "judged": [],
+        "audio": [f"{FOLDER}/{sid}-A{n}.mp3" for n in calls],
+        "timing": [{"attempt": n, **TIMING} for n in calls],
+        "scores": [{"attempt": n, **SCORES} for n in calls],
+    }
+    return {**scenario, **over}
+
+
+def _evidence(**over) -> dict:
+    """A Voice test record's evidence: a failed scenario of two calls with a checked and a judged
+    finding, a passed one of one call, and one dropped for the cap."""
+    scenarios = [
+        _scenario("UAT-01", "fail", attempts=2, passed=1, findings=[CHECKED], judged=[JUDGED]),
+        _scenario("UAT-02", "pass", passed=1),
+        _scenario(
+            "UAT-902", "not run", extra=True, conversations=[], audio=[], timing=[], scores=[]
+        ),
+    ]
+    evidence = {
+        "summary": (
+            "2 of 3 calls passed, 1 scenario dropped for the cap; 1.42 USD of a 3.00 USD cap"
+        ),
+        "version": "3.0",
+        "round": ROUND,
+        "caller": "gpt-live-1.1",
+        "attempts": 1,
+        "calls": {"planned": 4, "placed": 3, "judged": 3, "passed": 2},
+        "scenarios": scenarios,
+        "timing": {"calls": 3, **TIMING},
+        "scoreMeans": {"calls": 3, **SCORES, "turn_taking": 3.33},
+        "cost": {
+            "estimateUsd": 1.4,
+            "capUsd": 3.0,
+            "actualUsd": 1.42,
+            "callSeconds": 584,
+            "judgeUsd": 0.94,
+            "pricesAsOf": "2026-12-03",
+            "callSecondsLimit": 180,
+        },
+        "dropped": ["UAT-902"],
+        "unjudged": [],
+        "report": "voice/report.html",
+        "recordings": FOLDER,
+        "setEdited": False,
+    }
+    return {**evidence, **over}
+
+
+def _with(project: Project, evidence: dict, status: str = "fail") -> Project:
+    """`project` with a Voice test record on AVA orders' lane in the test org."""
+    record = Record(
+        seq=len(project.records) + 1,
+        at=AT,
+        stage=VOICE_TEST_STAGE,
+        status=status,
+        ava=AVA,
+        org=ORG,
+        actor=ACTOR,
+        tools=TOOLS,
+        evidence=evidence,
+    )
+    data = project.to_dict()
+    return Project.from_dict({**data, "records": [*data["records"], record.to_dict()]})
+
+
+def _render(evidence: dict, audio: dict[str, Path] | None = None) -> str:
+    return voice_report.render(
+        evidence,
+        ava_name="Orders",
+        org_name="Acme test",
+        recorded_at=AT,
+        status="fail",
+        audio=audio or {},
+    )
+
+
+def _folder(tmp_path: Path) -> tuple[Path, Path]:
+    """A project folder and its round's visible recordings folder, made."""
+    project = tmp_path / "ACME-2026-01"
+    folder = project.joinpath(*FOLDER.split("/"))
+    folder.mkdir(parents=True)
+    return project, folder
+
+
+def _write(project_dir: Path, evidence: dict | None = None, **kw) -> tuple[Path, list[str]]:
+    project = _with(_project(), evidence or _evidence())
+    return voice_report.write(
+        project, AVA, ORG, project_dir=project_dir, ava_name="Orders", org_name="Acme", **kw
+    )
+
+
+def _embedded(page: str, mime: str) -> list[bytes]:
+    found = re.findall(rf'src="data:{re.escape(mime)};base64,([A-Za-z0-9+/=]+)"', page)
+    return [base64.b64decode(data) for data in found]
+
+
+# --- the record ---------------------------------------------------------------------------------
+
+
+def test_latest_picks_the_newest_record_of_a_round_and_the_newest_of_the_lane():
+    # Arrange
+    m = _with(_project(), _evidence(summary="first run of R01"))
+    m = _with(m, _evidence(summary="voice-judge of R01", judgingOnly=["UAT-01-A2"]))
+    later = {"round": "R02", "recordings": f"voice/recordings/{AVA}/R02"}
+    m = _with(m, _evidence(summary="the run of R02", **later))
+
+    # Act
+    of_round = voice_report.latest(m, AVA, ORG, ROUND)
+    of_lane = voice_report.latest(m, AVA, ORG)
+
+    # Assert
+    assert of_round.evidence["summary"] == "voice-judge of R01"
+    assert of_lane.evidence["summary"] == "the run of R02"
+
+
+@pytest.mark.parametrize("round_id", [None, "R09"])
+def test_latest_refuses_in_a_sentence_when_there_is_no_record(round_id):
+    # Arrange
+    m = _with(_project(), _evidence()) if round_id else _project()
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="no Voice test record"):
+        voice_report.latest(m, AVA, ORG, round_id)
+
+
+# --- the page -----------------------------------------------------------------------------------
+
+
+def test_hostile_text_in_a_title_a_finding_and_the_names_comes_out_escaped():
+    # Arrange
+    hostile = _scenario(
+        "UAT-01",
+        "fail",
+        title="<script>alert(1)</script>",
+        findings=['<img src=x onerror="alert(2)"> (call UAT-01-A1)'],
+    )
+    evidence = _evidence(scenarios=[hostile])
+
+    # Act
+    page = voice_report.render(
+        evidence,
+        ava_name="<b>Orders</b>",
+        org_name='"><svg onload=alert(3)>',
+        recorded_at=AT,
+        status="fail",
+        audio={},
+    )
+
+    # Assert
+    # the page's own script (the player) and drawings (a scenario's mark) are the only
+    # ones: nothing the evidence or the names hold became an element
+    assert "<script>alert" not in page and "<img" not in page and "<svg onload" not in page
+    assert page.count("<script") == 1 and "<b>Orders</b>" not in page
+    assert html.escape("<script>alert(1)</script>") in page
+    assert html.escape('<img src=x onerror="alert(2)">') in page
+    assert "&lt;b&gt;Orders&lt;/b&gt;" in page
+
+
+def test_a_recording_is_embedded_as_a_data_uri_whose_bytes_are_the_file_s(tmp_path):
+    # Arrange
+    _, folder = _folder(tmp_path)
+    (folder / "UAT-01-A1.mp3").write_bytes(MP3)
+
+    # Act
+    page = _render(_evidence(), {"UAT-01-A1": folder / "UAT-01-A1.mp3"})
+
+    # Assert
+    assert _embedded(page, "audio/mpeg") == [MP3]
+    assert page.count("<audio ") == 1
+
+
+def test_the_page_says_the_run_in_voice_results_words_and_figures():
+    # Arrange
+    evidence = _evidence(
+        reason="judging stopped at the cap",
+        unjudged=["UAT-01-A2"],
+        unjudgedWhy={"UAT-01-A2": "judge_no_evaluation"},
+        calls={"planned": 4, "placed": 3, "judged": 2, "passed": 2},
+    )
+    wanted = ("stopped early", "dropped for the cap", "2 of 3 calls judged")
+    said = [
+        line.strip()
+        for line in voice_results.lines(evidence, "fail")
+        if line.strip().startswith(wanted)
+    ]
+
+    # Act
+    page = _render(evidence)
+
+    # Assert
+    assert len(said) == 3
+    assert html.escape(evidence["summary"]) in page
+    for line in said:
+        assert html.escape(line) in page
+    # the round's timing: voice_timing's figures and words, one cell each
+    assert "medians of 3 calls, from the recording, to about 150 ms" in page
+    for figure in ("1.8 s", "2.3 s", "4.7 s", "12.2 s"):
+        assert f"<dd>{figure}</dd>" in page
+    assert "1.42 USD" in page and "1.40 USD" in page and "3.00 USD" in page
+    assert "584 s of calls, 0.94 USD judging; prices as of 2026-12-03" in page
+    assert "3.33" in page  # the recorded mean, as it is
+
+
+def test_checked_findings_come_first_then_judged_ones_under_their_heading_then_each_call():
+    # Act
+    page = _render(_evidence())
+
+    # Assert
+    order = [
+        voice_report.CHECKED,
+        "Response gap (p90): 4100 ms (limit 3000 ms)",
+        html.escape(voice_scores.JUDGED_HEADING),
+        html.escape("Turn-taking 3 < 4"),
+        "Call 1 <code>UAT-01-A1</code>",
+        "Call 2 <code>UAT-01-A2</code>",
+    ]
+    at = [page.index(text, page.index("Golden scenario s-uat-01")) for text in order]
+    assert at == sorted(at)
+
+
+def test_a_scenario_failed_on_judged_scores_only_says_so():
+    # Arrange
+    only = _scenario("UAT-01", "fail", judged=[JUDGED], judgedOnly=True)
+
+    # Act
+    page = _render(_evidence(scenarios=[only]))
+
+    # Assert
+    assert "0 of 1 passed (on judged scores only)" in page
+
+
+def test_a_conversation_is_named_beside_a_call_only_when_every_call_of_its_scenario_had_one():
+    # Arrange: two calls, only the second had a conversation, so it cannot be told whose it is
+    partial = _scenario("UAT-01", "fail", attempts=2, conversations=["conv-only-one"])
+
+    # Act
+    tied = _render(_evidence())
+    untied = _render(_evidence(scenarios=[partial]))
+
+    # Assert
+    assert 'Call 1 <code>UAT-01-A1</code></h3><p class="conversation">conversation ' in tied
+    assert '<p class="conversation">conversation <code>conv-only-one</code></p>' in untied
+    assert untied.index("conv-only-one") < untied.index("Call 1 <code>UAT-01-A1</code>")
+
+
+def test_the_document_fetches_nothing_and_its_one_script_is_the_player(tmp_path):
+    # Arrange
+    _, folder = _folder(tmp_path)
+    (folder / "UAT-01-A1.mp3").write_bytes(MP3)
+
+    # Act
+    page = _render(_evidence(), {"UAT-01-A1": folder / "UAT-01-A1.mp3"}).lower()
+
+    # Assert
+    for banned in ("http://", "https://", "<link", "<iframe", "@import", "<script src", "xmlns"):
+        assert banned not in page
+    # the one script is the player's own file, inline; a font is the only url(), and it is inline
+    assert page.count("<script") == 1 and voice_report_look.script().lower() in page
+    assert all(found.startswith("data:") for found in re.findall(r"url\(([^)]{0,5})", page))
+    assert "fetch(audio.src)" in voice_report_look.script()  # the recording already in the page
+    assert re.search(r"\son[a-z]+\s*=", page) is None  # no event handler attribute
+    assert chr(0x2014) not in page  # no em dash
+
+
+# --- the file -----------------------------------------------------------------------------------
+
+
+def test_write_uses_the_default_path_and_says_where_how_large_and_how_many_inside(tmp_path):
+    # Arrange
+    project, folder = _folder(tmp_path)
+    for slot in ("UAT-01-A1", "UAT-01-A2", "UAT-02-A1"):
+        (folder / f"{slot}.mp3").write_bytes(MP3)
+
+    # Act
+    path, lines = _write(project)
+
+    # Assert
+    size = f"{path.stat().st_size / (1024 * 1024):.2f} MB"
+    assert path == project / "voice" / "reports" / f"{AVA}-{ROUND}.html"
+    assert lines == [f"Voice test report: {path} ({size}, 3 recordings inside)"]
+    assert _embedded(path.read_text(encoding="utf-8"), "audio/mpeg") == [MP3, MP3, MP3]
+
+
+def test_a_missing_recording_shows_no_player_and_write_names_it(tmp_path):
+    # Arrange
+    project, folder = _folder(tmp_path)
+    (folder / "UAT-01-A1.mp3").write_bytes(MP3)
+
+    # Act
+    path, lines = _write(project)
+    page = path.read_text(encoding="utf-8")
+
+    # Assert
+    assert "1 recording inside" in lines[0]
+    assert lines[1:] == [
+        f"  no recording of UAT-01-A2 found in {FOLDER}",
+        f"  no recording of UAT-02-A1 found in {FOLDER}",
+    ]
+    assert page.count("<audio ") == 1
+    assert page.count(f'<p class="no-recording">{voice_report.NO_RECORDING}</p>') == 2
+
+
+def test_an_mp3_wins_over_a_wav_and_a_wav_alone_is_embedded_as_one(tmp_path):
+    # Arrange
+    project, folder = _folder(tmp_path)
+    (folder / "UAT-01-A1.mp3").write_bytes(MP3)
+    (folder / "UAT-01-A1.wav").write_bytes(WAV)
+    (folder / "UAT-01-A2.wav").write_bytes(WAV)
+
+    # Act
+    path, _ = _write(project)
+    page = path.read_text(encoding="utf-8")
+
+    # Assert
+    assert _embedded(page, "audio/mpeg") == [MP3]
+    assert _embedded(page, "audio/wav") == [WAV]
+
+
+@pytest.mark.parametrize(
+    ("kind", "why"),
+    [
+        ("oversize", "it is larger than"),
+        ("link", "it is not a regular file"),
+        ("folder", "it is not a regular file"),
+    ],
+)
+def test_an_oversize_or_non_regular_recording_is_left_out_and_named(
+    tmp_path, monkeypatch, kind, why
+):
+    # Arrange
+    project, folder = _folder(tmp_path)
+    target = folder / "UAT-01-A1.mp3"
+    if kind == "oversize":
+        monkeypatch.setattr(voice_report, "MAX_RECORDING_BYTES", len(MP3) - 1)
+        target.write_bytes(MP3)
+    elif kind == "link":
+        outside = tmp_path / "elsewhere.mp3"
+        outside.write_bytes(MP3)
+        target.symlink_to(outside)
+    else:
+        target.mkdir()
+
+    # Act
+    path, lines = _write(project)
+    page = path.read_text(encoding="utf-8")
+
+    # Assert
+    assert "0 recordings inside" in lines[0]
+    assert f"  UAT-01-A1's recording left out of the file: {why}" in "\n".join(lines)
+    assert "<audio " not in page
+
+
+def test_write_overwrites_an_earlier_report_of_the_same_name(tmp_path):
+    # Arrange
+    project, _ = _folder(tmp_path)
+    first, _ = _write(project, _evidence(summary="the first"))
+
+    # Act
+    again, _ = _write(project, _evidence(summary="the second"))
+
+    # Assert
+    assert again == first
+    assert "the second" in again.read_text(encoding="utf-8")
+    assert [p.name for p in again.parent.iterdir()] == [again.name]
+
+
+def test_write_refuses_a_folder_in_place_of_the_report_and_a_linked_folder(tmp_path):
+    # Arrange
+    project, _ = _folder(tmp_path)
+    (project / "voice" / "reports" / f"{AVA}-{ROUND}.html").mkdir(parents=True)
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "linked").symlink_to(real)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="is a folder"):
+        _write(project)
+    with pytest.raises(ValueError, match="is a link"):
+        _write(project, out=tmp_path / "linked" / "report.html")
+    assert list(real.iterdir()) == []
+
+
+def test_the_recorded_time_reads_as_a_day_and_a_minute_in_utc():
+    page = voice_report.render(
+        _evidence(),
+        ava_name="Orders",
+        org_name="Acme test org",
+        recorded_at="2026-12-10T11:48:35-05:00",
+        status="pass",
+        audio={},
+    )
+
+    assert ">2026-12-10 16:48 UTC</time>" in page
+    assert 'datetime="2026-12-10T11:48:35-05:00"' in page
+    assert voice_report._when("yesterday") == "yesterday"
+
+
+def test_the_report_wears_the_project_pages_look_and_keeps_the_browsers_player_without_script(
+    tmp_path,
+):
+    # Arrange
+    _, folder = _folder(tmp_path)
+    (folder / "UAT-01-A1.mp3").write_bytes(MP3)
+
+    # Act
+    page = _render(_evidence(), {"UAT-01-A1": folder / "UAT-01-A1.mp3"})
+
+    # Assert: the page's fonts, inlined; the result dock with a bead for each scenario
+    assert 'font-family:"Roboto"' in page and "data:font/woff2;base64," in page
+    assert 'class="logo"' not in page  # no logo: this is not an official Genesys product
+    assert page.count('class="bead ') == len(_evidence()["scenarios"])
+    assert 'href="#scenario-1"' in page and 'id="scenario-1"' in page
+    # without the script each recording is still the browser's own player
+    assert "<audio controls" in page
+
+
+def test_a_copy_without_the_fonts_falls_back_to_system_fonts(monkeypatch, tmp_path):
+    # Arrange
+    monkeypatch.setattr(voice_report_look, "_OWN", tmp_path / "nowhere")
+    voice_report_look.fonts.cache_clear()
+
+    # Act
+    try:
+        found = voice_report_look.fonts()
+    finally:
+        voice_report_look.fonts.cache_clear()
+
+    # Assert
+    assert found == ""
