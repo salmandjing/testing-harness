@@ -68,7 +68,9 @@ class Context:
     def held(self) -> Project:
         """The project, or a refusal when the file does not exist yet."""
         if self.project is None:
-            raise Refused(f"no project at {self.path}: start one with `th <ID> start`")
+            raise Refused(
+                f"no project at {self.path}: start one with `uv run th <ID> start --brand ...`"
+            )
         return self.project
 
     def org_key(self) -> str:

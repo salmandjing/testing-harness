@@ -57,7 +57,7 @@ def _start(ctx: Context) -> int:
         raise Refused("--brand is empty: say who the callers think they phone")
     ctx.save(project)
     print(f"started project {project.id} for {project.brand}: {ctx.path}")
-    print(f"next: th {project.id} org --add main --purpose <test|production>")
+    print(f"next: uv run th {project.id} org --add main --purpose <test|production>")
     return EXIT_OK
 
 
@@ -104,8 +104,8 @@ def _org(ctx: Context) -> int:
             f"{org_id} ({name}): use another key for another org. Nothing was changed."
         )
     ctx.save(project.with_org(key, Org(purpose=purpose, org_id=org_id, region=region, name=name)))
-    print(f"org {key}: {name} ({org_id}), region {region}, purpose {purpose}")
-    print(f"next: th {project.id} avas   (lists the org's AVAs and their ids)")
+    print(f"org {key}: {name} ({org_id}), purpose {purpose}")
+    print(f"next: uv run th {project.id} avas   (lists the org's AVAs and their ids)")
     return EXIT_OK
 
 
@@ -140,8 +140,9 @@ def _avas(ctx: Context) -> int:
     if len(shown) > _IN_FULL:
         print(f"  (versions shown for the first {_IN_FULL}: narrow the list with --name)")
     print("Name the one you mean by its id, never by its name alone:")
-    print(f"  th {ctx.held().id} monitor-target --ava <key> --agent-id <id>   (to monitor it)")
-    print(f"  th {ctx.held().id} voice-target --ava <key> --agent-id <id>     (to voice test it)")
+    run = f"  uv run th {ctx.held().id}"
+    print(f"{run} monitor-target --ava <key> --agent-id <id>   (to monitor it)")
+    print(f"{run} voice-target --ava <key> --agent-id <id>     (to voice test it)")
     return EXIT_OK
 
 
@@ -160,7 +161,7 @@ def _status(ctx: Context) -> int:
     project = ctx.held()
     print(f"project {project.id}: {project.brand}")
     if not project.orgs:
-        print(f"  no org yet: th {project.id} org --add main --purpose <test|production>")
+        print(f"  no org yet: uv run th {project.id} org --add main --purpose <test|production>")
         return EXIT_OK
     for key, org in project.orgs.items():
         print(f"  org {key}: {org.name or '(not connected)'} ({org.org_id}), {org.purpose}")
@@ -169,9 +170,9 @@ def _status(ctx: Context) -> int:
             if stages:
                 print(f"    {ava}: {name}. Recorded: {', '.join(stages)}")
     if not project.avas:
-        print(f"  no AVA named yet: th {project.id} avas")
+        print(f"  no AVA named yet: uv run th {project.id} avas")
     snapshot = _latest_snapshot(ctx.folder)
-    print(f"  Monitor: {snapshot or 'no snapshot yet (th ' + project.id + ' monitor)'}")
+    print(f"  Monitor: {snapshot or 'no snapshot yet (uv run th ' + project.id + ' monitor)'}")
     return EXIT_OK
 
 

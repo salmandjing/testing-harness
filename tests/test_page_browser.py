@@ -237,7 +237,7 @@ def test_before_the_first_snapshot_the_page_says_how_to_take_it(pages):
     dom, _ = pages["no-snapshot"]
     assert 'class="mon-hud"' not in dom
     first = by_class(dom, "mon-first")[0]
-    assert first.startswith("No snapshot yet Take the first one: th HARBOR-04 monitor")
+    assert first.startswith("No snapshot yet Take the first one: uv run th HARBOR-04 monitor")
     assert "th HARBOR-04 view opens it with a Refresh button." in first
     assert "Snapshot none yet" in by_class(dom, "docline")[0]
 
@@ -246,7 +246,7 @@ def test_opened_from_its_file_the_page_has_no_refresh_button_and_says_how_to_get
     dom, _ = pages["healthy"]
     assert 'class="mon-refresh"' not in dom
     assert by_class(dom, "mon-nofresh") == [
-        "For a Refresh button open this page with th HARBOR-01 view"
+        "For a Refresh button open this page with uv run th HARBOR-01 view"
     ]
 
 

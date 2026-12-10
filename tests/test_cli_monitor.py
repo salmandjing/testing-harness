@@ -77,7 +77,7 @@ def test_monitor_target_records_the_ava_and_its_named_flow_and_writes_nothing_to
         "version": "7.0",
         "flows": [{"id": "flow-2", "name": "Billing line"}],
         "orgId": ORG_ID,
-        "since": NOW,
+        "since": "2026-12-03T00:00:00Z",
     }
     assert {tool for tool, _ in org.asked} == {
         "whoami",
@@ -88,7 +88,7 @@ def test_monitor_target_records_the_ava_and_its_named_flow_and_writes_nothing_to
     out = capsys.readouterr().out
     assert f"Monitor target: orders in test is Acme Orders ({AGENT}), published version 7.0" in out
     assert "  bot flow: Billing line (flow-2)" in out
-    assert f"  calls are read from {NOW}" in out
+    assert "  calls are read from 2026-12-03T00:00:00Z" in out
     assert "read only: nothing in the org was changed" in out
     lane = monitor_target.lane_of(project, "test")
     assert (lane.flows, lane.agents, lane.since) == (("flow-2",), {AGENT: "orders"}, NOW)
@@ -146,7 +146,7 @@ def test_targeting_a_key_again_replaces_its_target_and_keeps_its_name(tmp_path, 
         "orders": "Acme Orders"
     }
     lane = monitor_target.lane_of(project, "test")
-    assert lane.flows == ("flow-2", "flow-3") and lane.since == "2026-12-11T10:00:00Z"
+    assert lane.flows == ("flow-2", "flow-3") and lane.since == "2026-12-04T00:00:00Z"
 
 
 def test_a_second_ava_in_the_org_joins_the_lane(tmp_path, monkeypatch):
@@ -375,10 +375,10 @@ def test_moving_a_target_earlier_forgets_the_read_points_so_the_span_is_read(
     assert monitor_calls.read_state(tmp_path, lane)["to"] == NOW
     again = ["monitor-target", "--ava", "orders", "--agent-id", AGENT, "--flow", "flow-1"]
 
-    assert _run(path, *again, "--since", "2026-12-05") == 0
+    assert _run(path, *again, "--since", "2026-12-01") == 0
 
     moved = monitor_target.lane_of(load(path), "test")
-    assert moved.since.startswith("2026-12-05")
+    assert moved.since.startswith("2026-12-01")
     assert monitor_calls.read_state(tmp_path, moved).get("to") != NOW
     assert "reads these flows again" in capsys.readouterr().out
 

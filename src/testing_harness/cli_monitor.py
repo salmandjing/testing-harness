@@ -170,7 +170,7 @@ def _monitor_target(ctx: Context) -> int:
                     "the Monitor now starts earlier: the next snapshot reads these flows again "
                     "from then (Genesys keeps 10 days of calls)"
                 )
-    print(f"next: th {project.id} monitor   (takes a snapshot)")
+    print(f"next: uv run th {project.id} monitor   (takes a snapshot)")
     return EXIT_OK
 
 
@@ -182,13 +182,13 @@ def _lane(project: Project, org: str) -> NumberLane:
     lane = monitor_target.lane_of(project, org)
     if lane is None:
         raise Refused(
-            f"no Monitor target in org {org}: name the AVA to monitor with `th {project.id} "
+            f"no Monitor target in org {org}: name the AVA to monitor with `uv run th {project.id} "
             "monitor-target --ava <key> --agent-id <id>` (`avas` lists the org's AVAs and their "
             "ids)"
         )
     if not lane.flows:
         raise Refused(
-            f"the Monitor targets in org {org} name no bot flow: run `th {project.id} "
+            f"the Monitor targets in org {org} name no bot flow: run `uv run th {project.id} "
             "monitor-target` again for the AVA, with --flow <id or name>"
         )
     return lane

@@ -133,7 +133,7 @@ def listing(path: Path) -> list[str]:
         when = f"the snapshot of {snap['takenAt']}" if snap else "no snapshot yet"
         lines = [f"Rules, as {when} read them:", *(_rule_line(r, judged) for r in rules)]
     else:
-        add = f'th {path.parent.name} alerts --add "contained < 70" --window 24h'
+        add = f'uv run th {path.parent.name} alerts --add "contained < 70" --window 24h'
         lines = ["No rules yet. Add one:", f"  {add}"]
     lines.append(f"Built in: {monitor_alerts.STATUS_CONDITION} is an alert.")
     return [*lines, *_latest(monitor_alert_log.read(folder))]

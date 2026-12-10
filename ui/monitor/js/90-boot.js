@@ -163,7 +163,7 @@ function boot() {
   const app = document.getElementById("app");
   if (!PAGE.made) {
     app.append(h("div", { class: "empty" }, h("h1", null, "No page data"),
-      h("p", { class: "muted" }, "This file is the page's template. Make the page with th <ID> view.")));
+      h("p", { class: "muted" }, "This file is the page's template. Make the page with uv run th <ID> view.")));
     document.body.dataset.rendered = "empty";
     return;
   }

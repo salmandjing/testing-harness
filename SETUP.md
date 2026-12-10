@@ -101,8 +101,8 @@ uv run th ACME-01 monitor-target --ava appointments --agent-id <the AVA's id>
 
 It finds the bot flows that carry the AVA's calls by looking at the last 7 days of calls on each
 bot flow. If your org has many bot flows, or the AVA had no call this week, name the flow
-yourself: `--flow "<the bot flow's name or id>"` (repeat it for several). Add
-`--since 2026-12-01` to count calls from an earlier day (Genesys Cloud keeps 10 days).
+yourself: `--flow "<the bot flow's name or id>"` (repeat it for several). Calls are counted
+from seven days back; `--since 2026-12-01` names another day (Genesys Cloud keeps 10 days).
 
 ## 5. Take a snapshot and open the dashboard
 

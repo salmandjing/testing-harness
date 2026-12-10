@@ -28,7 +28,8 @@ come from `/setup`.
    and ask whether those are the flows their callers come through.
    - No flow found, or the scan stops at its cap: ask which bot flow calls the AVA and add
      `--flow "<name or id>"` (repeatable).
-   - To count calls from an earlier day: `--since YYYY-MM-DD`. Genesys Cloud keeps 10 days.
+   - Calls are counted from seven days back. Another day: `--since YYYY-MM-DD`. Genesys Cloud
+     keeps 10 days.
 3. **A snapshot.**
    ```bash
    uv run th <ID> monitor

@@ -228,8 +228,8 @@ def test_an_ava_the_org_does_not_have_is_refused():
         monitor_target.read_ava(_Org(FLOWS), "orders")
 
 
-def test_a_target_begins_now_or_on_the_day_given_at_midnight_utc():
-    assert monitor_target.since_of(None, NOW) == NOW
+def test_a_target_begins_a_week_back_or_on_the_day_given_at_midnight_utc():
+    assert monitor_target.since_of(None, NOW) == "2026-12-03T00:00:00Z"
     assert monitor_target.since_of("2026-12-03", NOW) == "2026-12-03T00:00:00Z"
     assert monitor_target.since_of("2026-12-10", NOW) == "2026-12-10T00:00:00Z"
     with pytest.raises(TargetRefused, match="YYYY-MM-DD"):

@@ -85,10 +85,13 @@ def earlier(one: str, other: str) -> bool:
 
 
 def since_of(given: str | None, now: str) -> str:
-    """When a target begins: `--since` (a day, YYYY-MM-DD) at 00:00 UTC, else the time of the
-    command. TargetRefused for a day that is no day, or one after now."""
+    """When a target begins: `--since` (a day, YYYY-MM-DD) at 00:00 UTC, else 00:00 UTC seven
+    days before the command (DISCOVERY_SPAN, the span the flows were found in), so the first
+    snapshot shows the week that led here and not an empty page. TargetRefused for a day that is
+    no day, or one after now."""
     if given is None:
-        return now
+        start = (_when(now) - DISCOVERY_SPAN).date()
+        return f"{start.isoformat()}T00:00:00Z"
     try:
         day = date.fromisoformat(given.strip())
     except ValueError:

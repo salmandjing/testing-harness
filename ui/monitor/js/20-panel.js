@@ -101,7 +101,7 @@ function monToken() {
   return (meta && meta.getAttribute("content")) || "";
 }
 
-function monCommand(verb) { return "th " + (PAGE.project.id || "<ID>") + " " + verb; }
+function monCommand(verb) { return "uv run th " + (PAGE.project.id || "<ID>") + " " + verb; }
 
 function monRefresh() {
   const token = monToken();
