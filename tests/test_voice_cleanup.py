@@ -19,6 +19,14 @@ import json
 from pathlib import Path
 
 import pytest
+from voice_flow_kit import (
+    EXISTING_CREATED,
+    EXISTING_FLOW_IDS,
+    EXISTING_IDS,
+    EXISTING_LINE,
+    EXISTING_NAMES,
+    _on_existing,
+)
 from voice_kit import (
     BOT_FLOW,
     CALL_ROUTE,
@@ -56,7 +64,7 @@ from voice_kit import (
 )
 from voice_org_kit import LABELS
 
-from testing_harness import voice_config, voice_setup
+from testing_harness import voice_config, voice_setup, voice_state
 from testing_harness.voice_cli import MAIN, VoiceCliError, VoiceRefused
 
 FOREIGN = "ffffffff-0000-4000-8000-0000000000aa"  # a Voice UAT trunk this project never made
@@ -689,6 +697,30 @@ def test_cleaning_the_ava_that_found_the_shared_objects_leaves_them_to_their_own
 
 
 # --- secrets ----------------------------------------------------------------------------------
+
+
+# --- a line through flows already in the org: what the records own -----------------------------
+
+
+def test_an_existing_flows_id_is_never_owned_whatever_a_record_says():
+    # a record that wrongly lists both flows as created: their ids are still not this project's
+    wrong = _set_up(
+        _project(),
+        created=(*EXISTING_CREATED, BOT_FLOW, INBOUND_FLOW),
+        objects=EXISTING_IDS,
+        names=EXISTING_NAMES,
+        line=EXISTING_LINE,
+    )
+    assert voice_state.owned(wrong, "test") == {IDS[key] for key in EXISTING_CREATED}
+    assert voice_state.existing_flows(wrong, "test") == EXISTING_FLOW_IDS
+    assert voice_state.existing_flows(_set_up(_project()), "test") == set()
+
+
+def test_the_line_a_key_is_set_up_on_is_read_from_its_records():
+    assert voice_state.line(_project(), "orders", "test") is None
+    assert voice_state.line(_set_up(_project()), "orders", "test") == {"existing": False}
+    assert voice_state.line(_on_existing(), "orders", "test") == EXISTING_LINE
+    assert voice_state.line(_cleaned(_on_existing()), "orders", "test") is None
 
 
 def test_no_command_prints_the_orgs_secret_or_the_openai_key(

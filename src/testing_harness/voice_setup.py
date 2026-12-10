@@ -9,6 +9,12 @@ id, and which of them this run created: a step the dry run planned to create who
 holds afterwards, however the run ended (an object the dry run found in the org never is). What
 it found is marked for the bundled teardown to keep.
 
+With `inbound_flow`, the test number is pointed at an inbound call flow that is already in the
+org instead: config.json names that flow and its bot flow by id, so the same bundled dialin-setup
+keeps both as they are and creates only the trunk, the number, the schema and the route (through
+config.json alone: nothing else drives it). Its dry run must plan both flows as kept, by the ids
+named, or nothing is applied; the record holds the `line` and never lists either flow as created.
+
 Voice testing is per AVA and org: a second AVA of the project can be enabled in the same org, and
 finds the shared trunk and schema there. This module also re-exports the scan (voice_scan.scan),
 the removal entry points (voice_teardown.remaining, cleanup, DELETE_FLAGS) and the record queries
@@ -29,6 +35,7 @@ from testing_harness.session import Session
 from testing_harness.voice_answers import said
 from testing_harness.voice_cli import MAIN, VoiceCliError, VoiceRefused, VoiceRunner
 from testing_harness.voice_config import (
+    BOT_FLOW,
     CALL_ROUTE,
     DID_POOL,
     INBOUND_FLOW,
@@ -66,6 +73,9 @@ __all__ = [
 MAX_APPLIES = 4  # dialin-setup --confirm-apply runs per enable, counting the runs again below
 APPLY_TIMEOUT = 900  # seconds: dialin-setup waits up to 90 s for each new flow to be listed
 MODEL = "gpt-live-1.1"
+# dialin-setup's step for each flow of a line through flows already in the org
+_FLOW_STEPS = {"bot_flow": BOT_FLOW, "inbound_flow": INBOUND_FLOW}
+_YOURS = "your existing flow, used as it is: voice-cleanup never deletes it"
 
 
 @dataclass(frozen=True)
@@ -96,24 +106,32 @@ def enable(
     site: str | None,
     at: str,
     sleep: Callable[[float], object] = time.sleep,
+    inbound_flow: str | None = None,
+    bot_flow: str | None = None,
 ) -> tuple[Project, list[str]]:
-    """Turn voice testing on for `ava` in the session's org and record it. A refusal before the
-    dry run writes nothing to the org or the project file."""
+    """Turn voice testing on for `ava` in the session's org and record it: on a template test
+    line, or with `inbound_flow` through that inbound call flow of the org (and `bot_flow`, the
+    bot flow that carries the AVA's turns), both used as they are. A refusal before the dry run
+    writes nothing to the org or the project file."""
     org = session.org
     refuse_production(project, org)
+    voice_only.refuse_switch(project, ava, org, existing=inbound_flow is not None)
     if enabled(project, ava, org) is not None:
         raise VoiceRefused(
             f"voice testing is already on for AVA {ava} in {org}: voice-cleanup --org {org} "
             f"--ava {ava} turns it off"
         )
     _refuse_elsewhere(project, ava, org)
-    ready, lines, facts = scan(project, ava, session, cli, root=root, site=site)
+    ready, lines, facts = scan(
+        project, ava, session, cli, root=root, site=site, inbound_flow=inbound_flow,
+        bot_flow=bot_flow,
+    )  # fmt: skip
     if not ready:
         missing = "\n".join(line for line in lines if line.startswith("missing:"))
         raise VoiceRefused(f"voice-enable needs these first:\n{missing}")
     folder = voice_state.suite_dir(workspace, ava)
     division = _prepare(ava, session, cli, folder, facts)
-    outcome = _provision(cli, ava, folder, division["id"] or "", sleep)
+    outcome = _provision(cli, ava, folder, division["id"] or "", sleep, facts.get("line"))
     after, lines = _record(project, ava, session, at, folder, facts, outcome)
     if outcome.stopped is not None:  # recorded with what it created: the command writes it
         then = f"voice-cleanup --org {org} --ava {ava} lists what it created"
@@ -136,8 +154,9 @@ def _refuse_elsewhere(project: Project, ava: str, org: str) -> None:
 
 def _prepare(ava: str, session, cli, folder: Path, facts: dict) -> dict:
     """The workspace ready for dialin-setup: init once, then config.json filled for a test line
-    to the AVA you named, made from the bundled template (dialin-setup renders its bot flow).
-    Nothing is written to the org. Returns the division the flows go in."""
+    to the AVA you named, made from the bundled template (dialin-setup renders its bot flow), or
+    for a line through the flows of the org the scan found (`facts["line"]`). Nothing is written
+    to the org. Returns the division the flows go in."""
     aimed = facts["target"]
     if not (folder / "config.json").exists():
         made = cli.run(
@@ -147,7 +166,8 @@ def _prepare(ava: str, session, cli, folder: Path, facts: dict) -> dict:
         if not made.get("ok") or not (folder / "config.json").is_file():
             raise VoiceRefused(f"the bundled init made no voice workspace for {ava}: {said(made)}")
     config = voice_state.read_config(folder)
-    voice_state.write_config(folder, voice_only.config(config, facts, session))
+    fill = voice_only.existing_config if facts.get("line") else voice_only.config
+    voice_state.write_config(folder, fill(config, facts, session))
     return voice_only.division()
 
 
@@ -161,15 +181,18 @@ def _export(cli: VoiceRunner, folder: Path, flow_id, kind: str) -> tuple[str, di
     return out.read_text(encoding="utf-8"), division if division["id"] else None
 
 
-def _provision(cli, slug: str, folder: Path, division_id: str, sleep) -> _Outcome:
+def _provision(
+    cli, slug: str, folder: Path, division_id: str, sleep, line: dict | None = None
+) -> _Outcome:
     """dialin-setup's dry run, then the apply and gc-check. A refusal of the dry run (a blocked
-    step, a failed check) writes nothing to the org and is a fail. What this run created comes
+    step, a failed check, or for a `line` through flows of the org a plan that would not keep
+    both as they are) writes nothing to the org and is a fail. What this run created comes
     from the dry run's plan and config.json read again after the apply, however it ended: a crash
     after the bundled code saved an id still counts that object, and so does an interrupt (a
     terminate and a hang-up are interrupts too) or a fault that stops the apply or its check,
     which is kept as the outcome's `stopped` (no org is read after it)."""
     planned = cli.run(MAIN, "dialin-setup", "--slug", slug)
-    refused = _plan_refused(planned)
+    refused = _plan_refused(planned) or _flows_not_kept(planned, line)
     if refused is not None:
         return _Outcome(refused, frozenset())
     actions = _actions(planned)
@@ -226,6 +249,26 @@ def _plan_refused(planned: dict) -> str | None:
         if isinstance(check, dict) and check.get("ok") is False
     ]
     return "; ".join(failed) or f"dialin-setup's dry run refused: {said(planned)}"
+
+
+def _flows_not_kept(planned: dict, line: dict | None) -> str | None:
+    """For a line through flows already in the org: why the dry run's plan may not be applied
+    (None: it keeps both flows as they are, by the ids named). dialin-setup plans a flow it
+    cannot read by its id as a create (dialin-setup.js planFlow), which would import the bundled
+    template under your flow's name: that plan is never applied."""
+    flows = voice_state.flows_of(line)
+    steps = {s.get("step"): s for s in planned.get("steps") or [] if isinstance(s, dict)}
+    for step_key, key in _FLOW_STEPS.items() if flows else ():
+        step = steps.get(step_key) or {}
+        if step.get("action") == "ok" and step.get("id") == flows[key]:
+            continue
+        planned_as = f"{step.get('action') or 'plan nothing for'} {step.get('id') or 'a new one'}"
+        return (
+            f"dialin-setup's dry run would {planned_as} as the {LABELS[key]} instead of keeping "
+            f"your flow {flows[key]} as it is, so nothing was applied: check that the flow is "
+            "still in the org and published, then run voice-enable again"
+        )
+    return None
 
 
 def _apply(cli, slug: str, folder: Path, division_id: str, sleep, done: _Applied) -> str | None:
@@ -339,18 +382,28 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
     """The Voice setup record, from config.json as the bundled setup left it, and the lines."""
     config = _config_now(folder)
     ids = voice_config.object_ids(config)
+    line = facts.get("line")
+    yours = voice_state.flows_of(line)  # the flows of the org this line runs through, never ours
     # What this run made, and what an earlier run made but could not find, found now by its id.
     earlier = {key for key in voice_state.unfound(project, ava, session.org) if ids[key]}
-    mine = outcome.created | earlier
+    mine = {key for key in outcome.created | earlier if ids[key] != yours.get(key, "")}
+    # A flow config.json now names in place of yours is one the apply made (_strayed).
+    mine |= {key for key, flow_id in yours.items() if ids[key] and ids[key] != flow_id}
     ours = voice_state.owned(project, session.org) | {ids[k] for k in mine if ids[k]}
+    ours -= set(yours.values())
     reused = {key for key in OBJECTS if ids[key] and ids[key] not in ours}
     if config:
         voice_state.write_config(folder, voice_config.for_teardown(config, ours))
     number = voice_config.object_names(config)[DID_POOL] if ids[DID_POOL] else None
     names = {**voice_config.object_names(config), DID_POOL: number}
     site = facts["site"]["name"]
-    summary = outcome.reason or (
-        f"Voice testing on for {ava} in {session.org}: 6 objects, number {number}, site {site}"
+    reason = outcome.reason or _strayed(yours, ids)
+    on = f"Voice testing on for {ava} in {session.org}"
+    summary = reason or (
+        f"{on} through the existing inbound flow {line['inboundFlowName']}: number {number}, "
+        f"site {site}"
+        if yours
+        else f"{on}: 6 objects, number {number}, site {site}"
     )
     evidence = {
         "summary": summary,
@@ -360,7 +413,8 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         "objects": ids,
         "names": names,
         "created": [key for key in OBJECTS if key in mine],
-        **({"reason": outcome.reason} if outcome.reason else {}),
+        **({"line": dict(line)} if yours else {}),
+        **({"reason": reason} if reason else {}),
     }
     after, attempt = voice_state.append(
         project,
@@ -368,15 +422,29 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         session,
         at=at,
         stage=VOICE_SETUP_STAGE,
-        passed=outcome.reason is None,
+        passed=reason is None,
         evidence=evidence,
     )
     return after, _lines(ava, session.org, attempt, evidence, reused, mine)
 
 
+def _strayed(yours: dict[str, str], ids: dict[str, str | None]) -> str | None:
+    """Why a setup through flows of the org fails although the apply went through: config.json
+    now names another flow than yours, so the bundled setup made or took one in its place (yours
+    was gone when it applied). What it made is recorded as created, for voice-cleanup."""
+    for key, flow_id in yours.items():
+        if ids[key] and ids[key] != flow_id:
+            return (
+                f"dialin-setup did not keep your {LABELS[key]} {flow_id}: config.json now names "
+                f"{ids[key]} in its place, so the test number does not run through your flow"
+            )
+    return None
+
+
 def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
     passed = "reason" not in evidence
     ids, names = evidence["objects"], evidence["names"]
+    yours = set(voice_state.flows_of(evidence.get("line")).values())
     head = f"Voice setup attempt {attempt} for {ava} in {org}: {'pass' if passed else 'fail'}"
     lines = [f"{head} (number {evidence['number']}, site {evidence['site']})" if passed else head]
     if not passed:
@@ -385,6 +453,7 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
         name = names.get(key) or "(no name yet)"
         if ids[key]:
             note = "; already in the org: voice-cleanup leaves it" if key in reused else ""
+            note = f"; {_YOURS}" if ids[key] in yours else note
             lines.append(f"  {LABELS[key]}: {name} ({ids[key]}{note})")
         elif key in created:
             lines.append(
@@ -393,11 +462,12 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
             )
     if passed:
         return [*lines, f"  voice testing is on for {ava} in {org}: it spends nothing by itself."]
-    if any(ids.values()) or created:
+    if any(ids[key] for key in OBJECTS if ids[key] not in yours) or created:
+        same = " (with the same --inbound-flow)" if yours else ""
         return [
             *lines,
             f"  voice-cleanup --org {org} --ava {ava} lists what voice-enable created, and "
             "with --confirm-delete removes it; or fix the cause and run voice-enable again: it "
-            "resumes",
+            f"resumes{same}",
         ]
     return [*lines, f"  nothing was created in {org}"]

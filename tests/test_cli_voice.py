@@ -15,6 +15,7 @@ import json
 from datetime import date
 
 import pytest
+from voice_flow_kit import ENABLE_ARGV, ENABLE_EXISTING, _org
 from voice_kit import (
     AGENTS,
     AVA_NAME,
@@ -186,6 +187,34 @@ def test_there_is_no_flag_that_lets_a_voice_command_into_a_production_org():
         options = {flag for a in commands.choices[name]._actions for flag in a.option_strings}
         assert not [flag for flag in options if "prod" in flag or "force" in flag], name
         assert "--org" in options
+
+
+# --- a line through an existing flow (voice-enable --inbound-flow) ------------------------------
+
+
+@pytest.mark.parametrize("confirm", [(), ("--confirm-apply",)])
+def test_bot_flow_without_inbound_flow_is_refused_before_anything_runs(
+    tmp_path, folder, root, monkeypatch, capsys, confirm
+):
+    fake = _fake(folder)
+    org = _org()
+    argv = ("voice-enable", "--ava", "orders", "--org", "test", "--bot-flow", "x", *confirm)
+    assert _cli(monkeypatch, tmp_path, folder, root, _project(), fake, *argv, org=org) == 2
+    assert fake.calls == [] and org.asked == []
+    assert "--bot-flow names the bot flow of an existing inbound flow" in _out(capsys)
+
+
+@pytest.mark.parametrize("confirm", [(), ("--confirm-apply",)])
+def test_a_production_org_is_refused_with_an_existing_flow_too(
+    tmp_path, folder, root, monkeypatch, capsys, confirm
+):
+    fake = _fake(folder, ENABLE_EXISTING)
+    org = _org()
+    project = _project(purpose="production")
+    argv = (*ENABLE_ARGV, *confirm)
+    assert _cli(monkeypatch, tmp_path, folder, root, project, fake, *argv, org=org) == 2
+    assert fake.calls == [] and org.asked == []
+    assert "voice testing runs in a test org only" in _out(capsys)
 
 
 # --- an AVA not named yet -----------------------------------------------------------------------

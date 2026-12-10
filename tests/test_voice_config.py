@@ -288,3 +288,75 @@ def test_forgotten_clears_the_ids_of_what_voice_cleanup_deleted_itself():
     trunk = voice_config.object_ids(voice_config.forgotten(ENABLED, {"trunk-1"}))[TRUNK]
     assert trunk is None
     assert voice_config.forgotten(ENABLED, {"schema-1"}) == ENABLED  # teardown forgets that one
+
+
+# --- a line through flows that are already in the org -------------------------------------------
+
+YOUR_BOT, YOUR_LINE = "cccccccc-0000-4000-8000-0000000000f2", "cccccccc-0000-4000-8000-0000000000f1"
+
+
+def test_hidden_drops_only_the_named_flow_ids_and_shown_puts_them_back():
+    config = {
+        "genesys": {
+            "bot_flow": {"id": YOUR_BOT, "name": "b"},
+            "inbound_flow": {"id": YOUR_LINE, "name": "i"},
+            "call_route": {"id": "route-1"},
+        }
+    }
+    hidden = voice_config.hidden(config, {YOUR_BOT, YOUR_LINE})
+    assert hidden["genesys"]["bot_flow"] == {"id": None, "name": "b"}
+    assert hidden["genesys"]["inbound_flow"] == {"id": None, "name": "i"}
+    assert hidden["genesys"]["call_route"] == {"id": "route-1"}
+    assert config["genesys"]["bot_flow"]["id"] == YOUR_BOT  # a new dict
+    assert voice_config.hidden(config, {"another-id"}) == config
+    flows = {BOT_FLOW: YOUR_BOT, INBOUND_FLOW: YOUR_LINE}
+    assert voice_config.shown(hidden, flows) == config
+    taken = {"genesys": {"bot_flow": {"id": "someone-else"}, "inbound_flow": {"id": None}}}
+    shown = voice_config.shown(taken, flows)["genesys"]
+    assert shown["bot_flow"]["id"] == "someone-else"  # an id config.json holds is never replaced
+    assert shown["inbound_flow"]["id"] == YOUR_LINE
+    assert voice_config.shown({"genesys": {}}, flows) == {"genesys": {}}  # no block: none added
+
+
+def test_a_line_on_existing_flows_names_both_by_id_and_marks_them_as_not_this_tools():
+    held = copy.deepcopy(INIT)
+    route = voice_config.existing_route_name("Acme Orders AVA")
+    assert route == "Voice UAT (existing flow) - Acme Orders dial-in"
+    inbound, bot = {"id": YOUR_LINE, "name": "Main Line"}, {"id": YOUR_BOT, "name": "Orders Bot"}
+
+    config = voice_config.on_existing(held, inbound=inbound, bot=bot, route_name=route)
+
+    genesys = config["genesys"]
+    assert genesys["inbound_flow"] == {**inbound, "reused": True, "created_by_skill": False}
+    assert genesys["bot_flow"] == {**bot, "source": "existing", "created_by_skill": False}
+    assert genesys["call_route"]["name"] == route and genesys["call_route"]["id"] is None
+    assert held == INIT  # a new dict
+    # a setup that resumes on the same flow keeps the route it made; another flow gets a new one
+    made = copy.deepcopy(config)
+    made["genesys"]["call_route"]["id"] = "route-1"
+    again = voice_config.on_existing(made, inbound=inbound, bot=bot, route_name=route)
+    assert again["genesys"]["call_route"]["id"] == "route-1"
+    other = {"id": "another-flow", "name": "After Hours"}
+    moved = voice_config.on_existing(made, inbound=other, bot=bot, route_name=route)
+    assert moved["genesys"]["call_route"]["id"] is None
+
+
+def test_a_template_line_after_existing_flows_gets_the_templates_own_names_back():
+    names = voice_config.planned_names("Acme Orders")
+    inbound, bot = {"id": YOUR_LINE, "name": "Main Line"}, {"id": YOUR_BOT, "name": "Orders Bot"}
+    held = voice_config.on_existing(
+        copy.deepcopy(INIT), inbound=inbound, bot=bot, route_name="Voice UAT (existing flow) - x"
+    )
+
+    back = voice_config.off_existing(held, names)["genesys"]
+
+    assert back["bot_flow"] == {
+        "id": None,
+        "name": names[BOT_FLOW],
+        "source": "template",
+        "created_by_skill": True,
+    }
+    assert back["inbound_flow"] == {"id": None, "name": names[INBOUND_FLOW]}
+    assert back["call_route"] == {"id": None, "name": names[CALL_ROUTE], "did_pool_id": None}
+    untouched = copy.deepcopy(INIT)
+    assert voice_config.off_existing(untouched, names) is untouched  # a template config: as it is

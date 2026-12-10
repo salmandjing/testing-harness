@@ -16,6 +16,7 @@ from testing_harness.voice_config import LABELS, OBJECTS, SCHEMA
 from testing_harness.voice_state import VOICE_CLEANUP_STAGE
 
 NOT_OURS = "voice-enable found it in the org and did not create it, so voice-cleanup leaves it"
+YOURS = "your existing flow, used as it is: voice-cleanup never deletes or changes it"
 KEPT = "Kept: the local round files and recordings in the project's voice folder"
 SCORES_GONE = "the scores saved on the conversations went with the conversation schema."
 SCORES_KEPT = "the scores saved on the conversations stay while the conversation schema is there."
@@ -24,18 +25,22 @@ SCORES_KEPT = "the scores saved on the conversations stay while the conversation
 @dataclass(frozen=True)
 class Plan:
     """What one cleanup may touch: the lanes it removes, the ids the records say the project
-    owns in the org, those this cleanup may delete, and the owned ids an AVA not being cleaned
-    still uses (with those AVAs)."""
+    owns in the org, those this cleanup may delete, the owned ids an AVA not being cleaned
+    still uses (with those AVAs), and the flows of the org a line runs through (`existing`:
+    yours, never deletable)."""
 
     org: str
     lanes: dict[str, list[Record]]
     owned: frozenset[str]
     deletable: frozenset[str]
     users: dict[str, tuple[str, ...]]
+    existing: frozenset[str] = frozenset()
 
 
 def kept_why(plan: Plan, object_id: str) -> str | None:
     """Why this cleanup leaves a recorded object, None when it may delete it."""
+    if object_id in plan.existing:
+        return YOURS
     if object_id in plan.deletable:
         return None
     if object_id not in plan.owned:

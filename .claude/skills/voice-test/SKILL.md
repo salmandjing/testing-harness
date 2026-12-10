@@ -77,6 +77,10 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
      the tool, or they say which of the AVA's tools (step 2) an expected action is.
      `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript;
      `{"transfers": true}` means the call ends with a person.
+   - A step where the caller presses keys instead of speaking is `{"keys": "40217736#"}` in the
+     `caller` list (digits, `*`, `#`). Use it only where the set says the caller keys the value
+     in, or to get through a menu on the user's own flow (step 4). The listing shows it as
+     "caller presses".
    - Never add a scenario, an expectation or a value the set does not hold. A value the caller
      says (an id, a date, a number) is one the set or the user gave. Never a real card or
      account number: the tool refuses a card number or an IBAN.
@@ -91,6 +95,15 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    this is the test set. A change goes in the file, then step 3 again.
 
 ## 4. Turning it on
+
+**Which line.** By default the test line is made from a template: the number goes straight to
+the AVA. Only when the user asks to test through their own call flow (its menu, its greeting,
+its speech settings), add `--inbound-flow "<name or id>"` and `--bot-flow "<name or id>"` to the
+scan and to the command in 3 below, with the names they give: never pick a flow yourself. Then
+the scan prints both flows, that they are used as they are and never changed, and its warnings:
+read every one back. Enabling then creates only the test number and its call route (plus the
+shared trunk and schema when the org has none), so the question in 2 names those, not six
+objects. Every scenario must get the caller through any menu before the AVA.
 
 1. **The scan.** It writes nothing:
    ```bash

@@ -14,6 +14,12 @@ consumer deleted a moment before. Then the bot flow, the DID pool and the trunk 
 here (voice_deletes), in that order. Each AVA cleaned gets a Voice cleanup record naming what is
 gone by id (voice_cleaned, which also holds the plan read from the records).
 
+A line through an inbound flow that is already in the org (voice-enable --inbound-flow) names
+two flows that are yours. They are never deletable here, whatever a record or config.json says,
+and the bundled teardown cannot reach them: while it runs, config.json does not hold their ids
+(voice_config.hidden; it plans only what holds an id), and a config.json rebuilt from the records
+leaves them out. Their ids are put back once teardown is done, however the cleanup ends.
+
 A trunk or schema shared by two AVAs of the project stays while an AVA not being cleaned still
 uses it. Known limit: when this project created the shared trunk and another project has reused
 it since, this project's cleanup removes it; that project's next voice test is refused before
@@ -114,6 +120,7 @@ def cleanup(
             fate = _verified(cli, slugs, fate)
     finally:
         _drop(rebuilt)
+        _show(workspace, [slug for slug in slugs if slug not in rebuilt], plan)
     gone = {object_id for object_id, why in fate.items() if why is None}
     for slug in (s for s in slugs if s not in rebuilt):
         folder = voice_state.suite_dir(workspace, slug)
@@ -140,14 +147,17 @@ def _plan(project: Project, session: Session, ava: str | None) -> Plan:
                     f"is now {session.org_id}): nothing was deleted"
                 )
     owned = voice_state.owned(project, session.org)
+    existing = voice_state.existing_flows(project, session.org)  # yours: never deletable
     users: dict[str, list[str]] = {}
     for other, setups in lanes.items():
         for object_id, _ in voice_state.recorded(setups).values() if other not in scope else ():
             users.setdefault(object_id, []).append(other)
     mine = {object_id for s in scope.values() for object_id, _ in voice_state.recorded(s).values()}
-    deletable = (mine & owned) - set(users)
+    deletable = (mine & owned) - set(users) - existing
     shared = {object_id: tuple(avas) for object_id, avas in users.items()}
-    return Plan(session.org, scope, frozenset(owned), frozenset(deletable), shared)
+    return Plan(
+        session.org, scope, frozenset(owned), frozenset(deletable), shared, frozenset(existing)
+    )
 
 
 def _own(plan: Plan, fate: dict) -> list[Own]:
@@ -175,7 +185,8 @@ def _own(plan: Plan, fate: dict) -> list[Own]:
 def _ready(workspace: Path, plan: Plan, org_id: str) -> tuple[list[str], dict[str, Path]]:
     """Each AVA's config.json re-marked from the records for teardown, or rebuilt from them when
     it is gone: the slugs teardown runs on, and what to remove after (the rebuilt files). Refused
-    first, with nothing written, when a config.json names another org."""
+    first, with nothing written, when a config.json names another org. Either way the file holds
+    no id of a flow of the org a line runs through (plan.existing), until _show."""
     configs = {}
     for ava in sorted(plan.lanes):
         folder = voice_state.suite_dir(workspace, ava)
@@ -191,16 +202,23 @@ def _ready(workspace: Path, plan: Plan, org_id: str) -> tuple[list[str], dict[st
     slugs, rebuilt = [], {}
     for ava in sorted(plan.lanes):
         folder = voice_state.suite_dir(workspace, ava)
-        found = voice_state.recorded(plan.lanes[ava])
+        found = _made(plan, ava)
         if ava in configs:
             marked = voice_config.for_cleanup(configs[ava], plan.deletable)
-            voice_state.write_config(folder, marked)
+            voice_state.write_config(folder, voice_config.hidden(marked, plan.existing))
         elif any(key in found for key in _TORN_DOWN):
             rebuilt[ava] = _rebuild(folder, org_id, ava, found, plan.deletable)
         else:
             continue  # nothing recorded that only teardown deletes
         slugs.append(ava)
     return slugs, rebuilt
+
+
+def _made(plan: Plan, ava: str) -> dict[str, tuple[str, str]]:
+    """What an AVA's setups recorded, by OBJECTS key, less the flows of the org its line runs
+    through: all that a config.json rebuilt from the records may name."""
+    found = voice_state.recorded(plan.lanes[ava])
+    return {key: held for key, held in found.items() if held[0] not in plan.existing}
 
 
 def _rebuild(folder: Path, org_id: str, ava: str, found: dict, deletable: frozenset) -> Path:
@@ -211,6 +229,21 @@ def _rebuild(folder: Path, org_id: str, ava: str, found: dict, deletable: frozen
     folder.mkdir(parents=True, exist_ok=True)
     voice_state.write_config(folder, voice_config.rebuilt(org_id, ava, found, deletable))
     return made or folder / "config.json"
+
+
+def _show(workspace: Path, slugs: list[str], plan: Plan) -> None:
+    """config.json with the ids _ready hid put back, for each AVA whose line runs through flows
+    of the org: a cleanup that refused or failed leaves the file as a voice test reads it."""
+    for slug in slugs:
+        flows = voice_state.flows_of(voice_state.line_of(plan.lanes[slug]))
+        folder = voice_state.suite_dir(workspace, slug)
+        if not flows:
+            continue
+        try:
+            config = voice_state.read_config(folder)
+        except (OSError, ValueError):
+            continue  # gone or unreadable since: nothing to put back
+        voice_state.write_config(folder, voice_config.shown(config, flows))
 
 
 def _drop(rebuilt: dict[str, Path]) -> None:
@@ -239,7 +272,7 @@ def _config_lines(cli: VoiceRunner, workspace: Path, plan: Plan, org_id: str) ->
             )
         elif (folder / "config.json").is_file():
             slugs.append(ava)
-        elif any(key in voice_state.recorded(plan.lanes[ava]) for key in _TORN_DOWN):
+        elif any(key in _made(plan, ava) for key in _TORN_DOWN):
             lines.append(
                 f"  config.json for AVA {ava} is gone: teardown runs on one rebuilt from "
                 "the records"

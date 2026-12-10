@@ -2,7 +2,12 @@
 testing needs, `ok:` or `missing:` with its fix, every check run whatever the ones before it said
 (so you fix several things in one pass), then what enabling would create in the org, by name. It
 reads only: the bundled CLI's read commands, the project file and openai.env's state; nothing in
-the project folder or the org changes."""
+the project folder or the org changes.
+
+With --inbound-flow the test number is pointed at an inbound call flow that is already in the org:
+the scan finds that flow and its bot flow by a read of the org, names both by name and id as used
+as they are, lists only what enabling creates (no flow), and says in plain words what running your
+own flow in a test means."""
 
 from __future__ import annotations
 
@@ -14,7 +19,16 @@ from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
 from testing_harness.voice_cli import MAIN, VoiceCliError, VoiceRefused, VoiceRunner
-from testing_harness.voice_config import BOT_FLOW, DID_POOL, LABELS, OBJECTS, SCHEMA, TRUNK
+from testing_harness.voice_config import (
+    BOT_FLOW,
+    CALL_ROUTE,
+    DID_POOL,
+    INBOUND_FLOW,
+    LABELS,
+    OBJECTS,
+    SCHEMA,
+    TRUNK,
+)
 from testing_harness.voice_state import refuse_production
 
 RECORDED = "Both sides of every test call are recorded in this org."
@@ -34,6 +48,26 @@ _NOTES = {
     SCHEMA: "one per org, reused when it is there",
     BOT_FLOW: voice_only.BOT_NOTE,
 }
+# What a line through your own flow means, said before anything is created; {inbound} and {bot}
+# are the two flows' names.
+EXISTING_WARNINGS = (
+    "Every test call runs {inbound} for real, including its menus, its data actions and its "
+    "transfers.",
+    "A call the flow transfers to a queue waits there until the call's time limit unless "
+    "something answers.",
+    "The flow's own speech settings apply (its voice, its language, when a caller can "
+    "interrupt): that is the point of testing through it.",
+    "A scenario must get the caller through any menu before the AVA: a spoken choice, or a "
+    'keypad step ({{"keys": "1"}} in the test set).',
+    "A call ends when the flow hangs up or the AVA says its last words. A flow that keeps the "
+    "line open after the AVA runs each call to its time limit.",
+    'A {{"transfers": true}} check passes when the call reaches a queue or a person in this '
+    "org. Another kind of transfer may not be seen as one.",
+    "What the flow says before the AVA (a greeting, a menu) is heard and judged with the AVA's "
+    "own words.",
+    "Tool-call checks and timing are read from {bot}: a call that never reaches it, or reaches "
+    "another bot flow first, has none.",
+)
 
 _Check = tuple[bool, str, dict]
 
@@ -54,28 +88,45 @@ def scan(
     *,
     root: Path,
     site: str | None,
+    inbound_flow: str | None = None,
+    bot_flow: str | None = None,
 ) -> tuple[bool, list[str], dict]:
     """(ready, lines to print, facts). Reads only: nothing in the project folder or the org changes.
     Every check runs, whatever the ones before it said, so you fix all of it in one pass;
-    `facts` carries what enable needs (the org's name, the AVA to call, the site)."""
+    `facts` carries what enable needs (the org's name, the AVA to call, the site, and with
+    `inbound_flow` the `line`: that flow and its bot flow, as found in the org). A key set up on
+    one kind of line is refused the other before anything is read (voice_only.refuse_switch)."""
     refuse_production(project, session.org)
     blockers: list[str] = []  # what stops every bundled command (Node, the bundle)
-    org = session.org
+    org, existing = session.org, inbound_flow is not None
+    voice_only.refuse_switch(project, ava, org, existing=existing)
     checks: list[Callable[[], _Check]] = [
         lambda: _node(blockers),
         lambda: _bundle(root, blockers),
         lambda: _key(root, cli, blockers),
         lambda: _org(session, cli, blockers),
-        lambda: voice_only.line_check(project, ava, org),
-        lambda: _byoc(org, cli, blockers),
-        lambda: _site(org, cli, site, blockers),
+        lambda: voice_only.line_check(project, ava, org, existing=existing),
     ]
+    if inbound_flow is not None:
+        checks += [
+            lambda: voice_only.inbound_check(project, session, inbound_flow),
+            lambda: voice_only.bot_check(project, ava, session, bot_flow),
+        ]
+    checks += [lambda: _byoc(org, cli, blockers), lambda: _site(org, cli, site, blockers)]
     ready, lines, facts = True, [], {}
     for check in checks:
         passed, line, found = check()
         ready, facts = ready and passed, {**facts, **found}
         lines.append(line)
-    return ready, lines + _would_create(project, ava, org, facts.get("orgName")), facts
+    if not existing:
+        return ready, lines + _would_create(project, ava, org, facts.get("orgName")), facts
+    line = voice_only.line_of(facts)
+    if line is None:  # a flow is missing: its line above says how to name it
+        return ready, lines, facts
+    voice_only.refuse_switch(project, ava, org, existing=True, line=line)
+    lines += _called_by(cli, blockers, line)
+    lines += _would_create_existing(project, ava, org, facts.get("orgName"), line)
+    return ready, lines, {**facts, "line": line}
 
 
 def _ask(cli: VoiceRunner, blockers: list[str], skill: str, *args: str) -> tuple[dict, str | None]:
@@ -182,3 +233,52 @@ def _would_create(project: Project, ava: str, org: str, org_name: str | None) ->
         note = f" ({_NOTES[key]})" if key in _NOTES else ""
         lines.append(f"  {LABELS[key]}: {names[key]}{note}")
     return [*lines, "The AVA and its own line are not changed.", RECORDED]
+
+
+def _called_by(cli: VoiceRunner, blockers: list[str], line: dict) -> list[str]:
+    """A note, never a refusal, when the org does not list the inbound flow among the flows that
+    call the bot flow: the calls may still reach it through another flow, and only a call that
+    reaches it has tool calls and timing to read. One read (gc-architect flow-dependencies)."""
+    inbound, bot = line["inboundFlowName"], line["botFlowName"]
+    answer, error = _ask(
+        cli, blockers, "gc-architect", "flow-dependencies", "--flow-id", line["botFlowId"],
+        "--direction", "consumers",
+    )  # fmt: skip
+    listed = answer.get("consumers") if isinstance(answer.get("consumers"), dict) else {}
+    rows = listed.get("entities")
+    if error is not None or not answer.get("ok") or not isinstance(rows, list):
+        why = error or said(answer)
+        return [f"note: what calls {bot} could not be read ({why}): check that {inbound} does"]
+    callers = [row for row in rows if isinstance(row, dict) and row.get("deleted") is not True]
+    if any(row.get("id") == line["inboundFlowId"] for row in callers):
+        return []
+    names = ", ".join(str(row.get("name")) for row in callers[:5]) or "no flow"
+    return [
+        f"note: {inbound} does not call {bot} itself (the org lists {names} as calling it). If "
+        "the test calls reach it another way, go on; if they never reach it, every tool-call "
+        "check fails and no timing is read"
+    ]
+
+
+def _would_create_existing(
+    project: Project, ava: str, org: str, org_name: str | None, line: dict
+) -> list[str]:
+    """What enabling a line through your own flow creates (no flow), the two flows it uses as
+    they are, by name and id, and what running them in a test means."""
+    aimed = voice_only.target(project, ava, org)
+    if aimed is None:
+        return []
+    inbound, bot = line["inboundFlowName"], line["botFlowName"]
+    names = voice_only.existing_names(aimed.evidence["agentName"])
+    notes = {**_NOTES, CALL_ROUTE: f"from that number to {inbound}"}
+    where = f"{org} ({org_name})" if org_name else org
+    lines = [f"Enabling would create in {where}:"]
+    lines += [f"  {LABELS[key]}: {names[key]} ({notes[key]})" for key in OBJECTS if key in names]
+    lines += [
+        "Used as they are, never changed, published or deleted:",
+        f"  {LABELS[INBOUND_FLOW]}: {inbound} ({line['inboundFlowId']})",
+        f"  {LABELS[BOT_FLOW]}: {bot} ({line['botFlowId']})",
+        "Before you turn it on:",
+    ]
+    lines += [f"  {text.format(inbound=inbound, bot=bot)}" for text in EXISTING_WARNINGS]
+    return [*lines, "The AVA and the two flows are not changed.", RECORDED]

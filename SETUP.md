@@ -160,7 +160,8 @@ uv run th ACME-01 voice-cleanup --ava appointments           # a listing: delete
 uv run th ACME-01 voice-cleanup --ava appointments --confirm-delete
 ```
 
-The test set's format is in the README.
+The test set's format is in the README, with two options: a caller step that presses keys, and
+running the test calls through your own inbound call flow instead of the template line.
 
 ## If something goes wrong
 

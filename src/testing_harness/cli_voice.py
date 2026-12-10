@@ -8,6 +8,7 @@ order you run them:
     voice-target    name the AVA to call, by its id (reads the org, writes nothing there)
     voice-golden    check and keep your golden test set (free, no org)
     voice-enable    the scan (writes nothing); with --confirm-apply, the test line in the org
+                    (--inbound-flow: through an inbound flow of the org, used as it is)
     voice-estimate  what a test would play and cost (free, no org)
     voice-test      the calls and their judging, under --max-usd
     voice-judge     judge the calls a round left unjudged, under --max-usd (no call placed)
@@ -99,6 +100,18 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
     )
     enabled.add_argument("--ava", required=True, help="the AVA's key in the project")
     enabled.add_argument("--site", help="the org's site that takes the test calls, by name")
+    enabled.add_argument(
+        "--inbound-flow",
+        metavar="NAME_OR_ID",
+        help="run the test calls through this inbound call flow that is already in the org, "
+        "instead of a template test line: it is used as it is, never changed or deleted",
+    )
+    enabled.add_argument(
+        "--bot-flow",
+        metavar="NAME_OR_ID",
+        help="with --inbound-flow: the bot flow that carries the AVA's turns (default: the one "
+        "flow of the AVA's Monitor target)",
+    )
     enabled.add_argument(
         "--confirm-apply", action="store_true", help="create the org objects the scan names"
     )
@@ -387,12 +400,21 @@ def _golden(ctx: Context) -> int:
 @_refusing
 def _enable(ctx: Context) -> int:
     """voice-enable: without --confirm-apply the scan, which writes nothing (0 when ready, 1
-    when something is missing); with it, the test line in the org and its Voice setup record."""
+    when something is missing); with it, the test line in the org and its Voice setup record.
+    With --inbound-flow the line runs through that inbound call flow of the org, used as it is:
+    only the number and its call route are made (and the shared trunk and schema, when new)."""
     org = _org(ctx)
+    line = _line(ctx, org)
     if not ctx.args.confirm_apply:
         session = _session(ctx, org)
         ready, lines, _ = voice_setup.scan(
-            ctx.held(), ctx.args.ava, session, _runner(ctx, session), root=ROOT, site=ctx.args.site
+            ctx.held(),
+            ctx.args.ava,
+            session,
+            _runner(ctx, session),
+            root=ROOT,
+            site=ctx.args.site,
+            **line,
         )
         print("\n".join(lines))
         return EXIT_OK if ready else EXIT_FAILED
@@ -408,11 +430,29 @@ def _enable(ctx: Context) -> int:
             workspace=_workspace(ctx),
             site=ctx.args.site,
             at=ctx.now(),
+            **line,
         )
         print("\n".join(lines))
         return after
 
     return _writing(ctx, org, work, "--confirm-apply", org_write=True)
+
+
+def _line(ctx: Context, org: str) -> dict[str, str | None]:
+    """voice-enable's line options, checked before anything reaches the org: --bot-flow only
+    with --inbound-flow, neither empty, and a key set up on one kind of line is not moved to the
+    other (voice_only.refuse_switch: voice-cleanup first)."""
+    inbound, bot = ctx.args.inbound_flow, ctx.args.bot_flow
+    if inbound is None and bot is not None:
+        raise Refused(
+            "--bot-flow names the bot flow of an existing inbound flow: pass it with "
+            '--inbound-flow "<name or id>", or leave it out for a template test line'
+        )
+    for flag, value in (("--inbound-flow", inbound), ("--bot-flow", bot)):
+        if value is not None and not value.strip():
+            raise Refused(f"{flag} is empty: give a flow's name or its id")
+    voice_only.refuse_switch(ctx.held(), ctx.args.ava, org, existing=inbound is not None)
+    return {"inbound_flow": inbound, "bot_flow": bot}
 
 
 @_refusing

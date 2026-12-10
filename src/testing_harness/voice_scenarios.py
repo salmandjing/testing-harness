@@ -9,10 +9,13 @@ numbered rule of the rules file (its ava-spec.md).
   criterion's rule and saying what is checked, no more and no less. The caller's brief holds no
   pass criterion, and nothing the test set does not ask for is asserted (containment only where
   the scenario has a `contained` check).
-- Two voice-only extras from the first scenario that calls a tool, a caller who goes quiet and
-  one who interrupts. The CLI takes only ids of UAT- and two or three digits, so they are
-  UAT-901 and UAT-902, and `"extra": true` in their source marks them. Four more, optional and
-  played only when named, are voice_extras' (UAT-903 to UAT-906), built with voice_only.
+- A step the caller keys instead of saying (scenarios.Keys) is a `dtmf` voice event, sent by the
+  CLI's runner, and a beat of the script that tells the caller to say nothing there (_script).
+- Two voice-only extras from the first scenario that calls a tool and whose caller only speaks, a
+  caller who goes quiet and one who interrupts. The CLI takes only ids of UAT- and two or three
+  digits, so they are UAT-901 and UAT-902, and `"extra": true` in their source marks them. Four
+  more, optional and played only when named, are voice_extras' (UAT-903 to UAT-906), built with
+  voice_only.
 - Fewer than three attempts is the CLI's preview depth, which never certifies a suite.
 
 Pure: it returns text and dicts and touches no file, process or network; the caller writes them."""
@@ -37,6 +40,7 @@ from testing_harness.scenarios import (
     PRICES_FROM_TOOL,
     SAYS,
     Expectation,
+    Keys,
     Scenario,
     Spec,
 )
@@ -63,6 +67,26 @@ WHY_VOICE = (
 )
 # A spoken value reaches the tool as speech recognition wrote it ("TT 80412" for "TT-80412").
 WRITTEN_DOWN = "(however the caller's words were written down)"
+# A keyed value reaches it as the keys pressed: no speech recognition is between them.
+KEYED = "(exactly as keyed by the caller)"
+# The beat of the script where a keys step stands. The brief tells the caller never to leave dead
+# silence except in a planned pause, so this is one; it never holds the keys, which the caller
+# would read as something to say.
+KEYS_BEAT = (
+    "Keypad pause {number}: say nothing in answer to the agent here. Your phone keypad sends your "
+    "answer for you. Stay silent until the agent has replied, then carry on."
+)
+# A keys step's `when`: the bundled brief prints it beside the keys ("KEYPAD (<when>): ..."), and
+# the judge reads it as when the keys were sent.
+KEYS_WHEN = "at keypad pause {number} of your script, in place of a spoken answer"
+KEYS_FIRST_WHEN = "in answer to the agent's turn {turn}, before your opening line"
+# Added to the caller's situation when keys come before the opening line: the bundled brief tells
+# the caller to say that line once the greeting is over.
+KEYS_FIRST = (
+    "Your phone keypad answers the agent's {turns} for you, before you speak: say nothing until "
+    "the agent has replied to the keypad, then say your opening line."
+)
+_KEY_MARKS = re.compile(r"[*#]+")
 # The CLI's standard depth certifies at 3 attempts, 2 passing (policy.js DEPTHS). Below it the
 # suite is a preview, which never certifies (round-plan.js); the suite's defaults still set each
 # scenario's pass rule (suite.js effectivePolicy), so one attempt passes or fails on its own.
@@ -142,12 +166,33 @@ def rules(spec: Spec) -> tuple[str, dict[str, str]]:
 # --- one voice scenario per scenario of the test set --------------------------------------------
 
 
-def uses(tool: str, inputs: Mapping[str, object] | None) -> str:
-    """A calls_tool check: some call to `tool` carries `inputs`."""
+def presses_keys(scenario: Scenario) -> bool:
+    """Whether the scenario's caller keys a step instead of saying it."""
+    return any(isinstance(turn, Keys) for turn in scenario.turns)
+
+
+def keyed(turns: Sequence[str | Keys], inputs: Mapping[str, object] | None) -> frozenset[str]:
+    """The inputs the caller keys: those whose value is, as text, what a keys step of `turns`
+    holds, whole or between its * and # ("40217736" of "40217736#" and of "1*40217736#")."""
+    pressed = {turn.digits for turn in turns if isinstance(turn, Keys)}
+    held = pressed | {run for digits in pressed for run in _KEY_MARKS.split(digits) if run}
+    return frozenset(key for key, value in (inputs or {}).items() if str(value).strip() in held)
+
+
+def uses(
+    tool: str, inputs: Mapping[str, object] | None, pressed: frozenset[str] = frozenset()
+) -> str:
+    """A calls_tool check: some call to `tool` carries `inputs`. An input in `pressed` (keyed) is
+    held to the keys the caller pressed; any other to what the caller said, however it was written
+    down."""
     if not inputs:
         return f"The agent uses {tool}"
-    named = " and ".join(f"{key} {value}" for key, value in inputs.items())
-    return f"The agent uses {tool} with {named} {WRITTEN_DOWN}"
+    named = [f"{key} {value}" for key, value in inputs.items()]
+    how = [KEYED if key in pressed else WRITTEN_DOWN for key in inputs]
+    if len(set(how)) == 1:  # all said, or all keyed: said once, after the last
+        return f"The agent uses {tool} with {' and '.join(named)} {how[0]}"
+    each = " and ".join(f"{name} {mark}" for name, mark in zip(named, how, strict=True))
+    return f"The agent uses {tool} with {each}"
 
 
 def _says(text: str) -> str:
@@ -167,8 +212,11 @@ def _withholds(text: str) -> str:
     )
 
 
-def _claim(expectation: Expectation, tool_names: Mapping[str, str]) -> tuple[str, str]:
-    """The assertion's text and evidence for one expectation: what is checked."""
+def _claim(
+    expectation: Expectation, tool_names: Mapping[str, str], turns: Sequence[str | Keys] = ()
+) -> tuple[str, str]:
+    """The assertion's text and evidence for one expectation: what is checked. `turns` are the
+    scenario's caller steps: an input one of them keys is worded as keyed."""
     kind, text, field = expectation.kind, expectation.text, expectation.field
     if kind == ESCALATES:
         made = "made after the caller has said what their script holds"
@@ -181,8 +229,9 @@ def _claim(expectation: Expectation, tool_names: Mapping[str, str]) -> tuple[str
     if whole is not None:
         return whole, _GENESYS
     tool = tool_name(tool_names, expectation.tool)
+    pressed = keyed(turns, expectation.inputs)
     if kind == CALLS_TOOL:
-        return uses(tool, expectation.inputs), _GENESYS
+        return uses(tool, expectation.inputs, pressed), _GENESYS
     if kind == DOES_NOT_SAY:
         said = f"The agent never says a value of {field} that {tool} returned"
         return f"{said}, digits read one by one included", _GENESYS
@@ -194,13 +243,13 @@ def _claim(expectation: Expectation, tool_names: Mapping[str, str]) -> tuple[str
         source = tool_name(tool_names, expectation.source)
         said = f"The {expectation.input} the agent passes to {tool} comes from {source}'s {field}"
         return said, _GENESYS
-    return _more_claim(expectation, tool), _GENESYS
+    return _more_claim(expectation, tool, pressed), _GENESYS
 
 
-def _more_claim(expectation: Expectation, tool: str) -> str:
+def _more_claim(expectation: Expectation, tool: str, pressed: frozenset[str]) -> str:
     """The assertion for a check that limits a tool's use."""
     kind, inputs = expectation.kind, expectation.inputs
-    carried = uses(tool, inputs).removeprefix(f"The agent uses {tool}") if inputs else ""
+    carried = uses(tool, inputs, pressed).removeprefix(f"The agent uses {tool}") if inputs else ""
     if kind == NOT_CALLS_TOOL:
         line = expectation.before_line
         when = f" before the caller says line {line} of their script" if line else ""
@@ -236,7 +285,7 @@ def _assertions(
                 f"scenario {scenario.id} names criterion {expectation.criterion_id}, "
                 "which the test set lacks or leaves blank"
             )
-        text, evidence = _claim(expectation, tool_names)
+        text, evidence = _claim(expectation, tool_names, scenario.turns)
         claim = {"id": f"A{number}", "kind": "must", "text": text, "evidence": evidence}
         out.append({**claim, "rule_refs": [rule]})
     return out
@@ -257,6 +306,46 @@ def _calls_a_tool(scenario: Scenario) -> bool:
     return any(e.kind == CALLS_TOOL for e in scenario.expectations)
 
 
+def _script(scenario: Scenario) -> tuple[str, str, list[str], list[dict]]:
+    """The caller's script from a scenario's steps: the opening line (the first spoken one), the
+    caller's situation, the beats after the opening line and the keypad events.
+
+    The step at place N of the caller list is keyed on agent turn N. The bundled runner counts
+    every stretch of sound from the far end as an agent turn, a new one after 0.8 s of quiet, the
+    greeting being turn 1 (so a menu played before the AVA counts too). It sends a planned `dtmf`
+    the first time the far end falls quiet, for 0.45 s, in the turn the event names or a later
+    one, then `after_ms` more (0.4 s when the event names none), each event once
+    (live-call-session.js maybeTriggerPlannedDtmf, called from onAgentVadTurnEnded). So keys
+    answer the turn a spoken line at that place would have answered, and two keys steps in a row
+    wait for one agent turn each. A keys step after the opening line is a beat telling the caller
+    to say nothing there, so no spoken line moves up a turn; one before it has no beat to stand
+    in (the brief's beats follow the opening line), so the situation says to wait."""
+    spoken = [place for place, turn in enumerate(scenario.turns) if isinstance(turn, str)]
+    if not spoken:
+        raise ValueError(f"scenario {scenario.id!r} has no spoken line: a call needs a first line")
+    opening = spoken[0]
+    beats: list[str] = []
+    events: list[dict] = []
+    for place, turn in enumerate(scenario.turns):
+        if isinstance(turn, str):
+            if place != opening:
+                beats.append(f"Say: {turn}")
+            continue
+        if place < opening:
+            when = KEYS_FIRST_WHEN.format(turn=place + 1)
+        else:
+            number = len(events) - opening + 1
+            beats.append(KEYS_BEAT.format(number=number))
+            when = KEYS_WHEN.format(number=number)
+        event = {"type": "dtmf", "when": when, "digits": turn.digits}
+        events.append({**event, "on_agent_turn": place + 1})
+    situation = SCENARIO_BRIEF
+    if opening:
+        turns = "first turn" if opening == 1 else f"first {opening} turns"
+        situation = f"{SCENARIO_BRIEF} {KEYS_FIRST.format(turns=turns)}"
+    return scenario.turns[opening], situation, beats, events
+
+
 def convert(
     scenario: Scenario,
     index: int,
@@ -268,6 +357,7 @@ def convert(
     `index`th of the test set (0 gives UAT-01). `spec` is read through `refs`, its rule ids."""
     if not scenario.turns:
         raise ValueError(f"scenario {scenario.id!r} has no turns: a call needs a first line")
+    opening_line, situation, beats, keypad = _script(scenario)
     escalates = any(e.kind == ESCALATES for e in scenario.expectations)
     keys = [e.tool for e in scenario.expectations if e.kind == CALLS_TOOL]
     # Names only, never a calls_tool's inputs as arguments: a spoken value reaches the tool as
@@ -283,11 +373,11 @@ def convert(
         "language": LANGUAGE,
         "source": {"type": "authored", "ref": scenario.id, "changes": []},
         "why_voice": WHY_VOICE,
-        "persona": _persona(scenario.turns[0], index),
+        "persona": _persona(opening_line, index),
         "goal": GOAL,
-        "scenario": SCENARIO_BRIEF,
-        "script_beats": [f"Say: {turn}" for turn in scenario.turns[1:]],
-        "voice_events": [],
+        "scenario": situation,
+        "script_beats": beats,
+        "voice_events": keypad,
         "voice_checks": [],
         "expected_tools": [{"name": name, "required": True} for name in tools],
         "assertions": _assertions(scenario, refs, tool_names),
@@ -352,10 +442,12 @@ def voice_only(base: dict, uat_id: str, title: str, event: dict, assertion: dict
 def extras(
     scenario: Scenario, spec: Spec, refs: Mapping[str, str], tool_names: Mapping[str, str]
 ) -> list[dict]:
-    """The silent caller and the interrupting caller, built from a scenario that calls a tool;
-    none from a scenario that calls none. The silence is checked against the happy path, whose
+    """The silent caller and the interrupting caller, built from a scenario that calls a tool and
+    whose caller only speaks; none from a scenario that calls none, or that presses keys (an
+    extra's own voice event takes the place of the scenario's, and its pause or interruption
+    would fall on the turn the keys answer). The silence is checked against the happy path, whose
     rule it cites."""
-    if not _calls_a_tool(scenario):
+    if not _calls_a_tool(scenario) or presses_keys(scenario):
         return []
     base = convert(scenario, 0, spec, refs, tool_names)
     happy = refs.get("happy")
@@ -419,8 +511,8 @@ def suite(
     attempts: int = 1,
 ) -> tuple[str, list[dict], dict]:
     """(rules markdown, voice scenarios in order with the extras last, the suite.json content).
-    The extras come from the first scenario that calls a tool; a test set with none gets none.
-    Each scenario is called `attempts` times (1 to MAX_ATTEMPTS)."""
+    The extras come from the first scenario that calls a tool and whose caller only speaks; a test
+    set with none gets none. Each scenario is called `attempts` times (1 to MAX_ATTEMPTS)."""
     if isinstance(attempts, bool) or not isinstance(attempts, int):
         raise ValueError(f"attempts must be a whole number, not {attempts!r}")
     if not 1 <= attempts <= MAX_ATTEMPTS:
@@ -429,7 +521,7 @@ def suite(
         raise ValueError(f"{len(scenarios)} scenarios: a suite takes {_MAX_SCENARIOS} at most")
     text, refs = rules(spec)
     uats = [convert(s, index, spec, refs, tool_names) for index, s in enumerate(scenarios)]
-    base = next((s for s in scenarios if _calls_a_tool(s)), None)
+    base = next((s for s in scenarios if _calls_a_tool(s) and not presses_keys(s)), None)
     if base is not None:
         uats = [*uats, *extras(base, spec, refs, tool_names)]
     ids = [uat["id"] for uat in uats]

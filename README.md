@@ -153,7 +153,36 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   AVA holds.
 - `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript.
 - `{"transfers": true}` means the call ends with a person.
+- A caller step can press keys instead of speaking: `{"keys": "40217736#"}` in the `caller`
+  list (digits, `*` and `#`). The keys go out just after the agent finishes the turn they
+  answer, so they suit a prompt that asks for digits and then waits. A prompt with a long pause
+  in the middle can receive them early.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
+
+### Testing through your own call flow
+
+By default the test line is a plain one made from a template: the number goes straight to the
+AVA. To test what your callers go through first (a menu, a greeting, your own speech settings),
+point the test number at an inbound call flow that already exists in the test org:
+
+```bash
+uv run th ACME-01 voice-enable --ava appointments --inbound-flow "Main line" --bot-flow "Appointments bot"
+```
+
+The scan prints both flows and what it would create: only the test number and a call route to
+your flow. Your flows are used as they are and are never changed, published or deleted;
+`voice-cleanup` removes only the number and the route. Know before you use it:
+
+- **Every test call runs that flow for real:** its menus, its data actions and its transfers.
+  A call the flow transfers to a queue waits there until the call's time limit unless something
+  answers.
+- **A scenario must get the caller through any menu** before the AVA: a spoken choice, or a
+  keys step such as `{"keys": "1"}`.
+- **Whatever the flow says before the AVA is part of the recording** and is judged with it.
+- **Tool and timing checks read the bot flow you name** with `--bot-flow`. If another bot flow
+  runs first in the call, they come back empty.
+- A transfer to an outside phone number is not seen as a transfer.
+- Switching an AVA between the template line and your own flow needs `voice-cleanup` first.
 
 ### The result
 

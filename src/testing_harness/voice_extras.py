@@ -22,6 +22,10 @@ and one added `must` assertion, with the trigger that makes it apply, citing a r
 file. Whether the caller model really pauses, corrects itself or spells as told is shown only by a
 real call.
 
+All four are built from spoken lines, so they come from the scenarios whose caller only speaks: a
+scenario with a step the caller keys (scenarios.Keys) is passed over, as it is for UAT-901 and
+UAT-902.
+
 Pure, as voice_scenarios is: it returns text and dicts and touches no file, process or network."""
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from testing_harness.scenarios import CALLS_TOOL, Expectation, Scenario, Spec
 from testing_harness.voice_scenarios import (
     WRITTEN_DOWN,
     convert,
+    presses_keys,
     tool_name,
     uses,
     voice_only,
@@ -351,7 +356,9 @@ def optional(
 ) -> list[dict]:
     """The optional extras the test set offers, in id order: 903 to 905 from the first scenario
     whose tool call carries an input the caller says, 906 from two scenarios with different
-    opening lines. Each is left out when the test set lacks what it needs."""
+    opening lines. Each is left out when the test set lacks what it needs. A scenario whose caller
+    presses keys offers none: these extras retell spoken lines."""
+    scenarios = [scenario for scenario in scenarios if not presses_keys(scenario)]
     found = next(((s, said) for s in scenarios if (said := _said(s)) is not None), None)
     built = [] if found is None else _from_said(*found, spec, refs, tool_names)
     built = [*built, _two_asks(scenarios, spec, refs, tool_names)]

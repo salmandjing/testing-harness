@@ -7,7 +7,11 @@ reaches an org.
 
 Voice testing is per AVA and org: each AVA has its own bot flow, inbound flow, call route and
 number in the org, and only the trunk and the conversation schema are shared, owned by the setup
-that created them until a cleanup records them gone."""
+that created them until a cleanup records them gone.
+
+A setup can also run through an inbound flow that is already in the org: its record then holds a
+`line` ({"existing": true, "inboundFlowId", "inboundFlowName", "botFlowId", "botFlowName"}). The two
+flows it names are yours: their ids are never owned here, whatever any record's `created` says."""
 
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ from pathlib import Path
 from testing_harness.project import STATUS_PASS, Project, Record
 from testing_harness.session import Session
 from testing_harness.voice_cli import VoiceRefused
-from testing_harness.voice_config import OBJECTS
+from testing_harness.voice_config import BOT_FLOW, INBOUND_FLOW, OBJECTS
 
 VOICE_SETUP_STAGE = "Voice setup"
 VOICE_CLEANUP_STAGE = "Voice cleanup"
@@ -25,6 +29,8 @@ PRODUCTION = (
     "voice testing runs in a test org only, because it adds objects to the org and its calls "
     "run the AVA's tools for real. The Monitor works in a production org."
 )
+TEMPLATE_LINE = {"existing": False}  # a setup record with no `line`: the bundled template's flows
+_LINE_FLOWS = {INBOUND_FLOW: "inboundFlowId", BOT_FLOW: "botFlowId"}
 _LIFECYCLE = ".ava-lifecycle"  # the bundled CLI's folder of suites in a workspace
 _SUITE = "voice-uat"
 
@@ -100,9 +106,45 @@ def recorded(setups: list[Record]) -> dict[str, tuple[str, str]]:
     return found
 
 
+def flows_of(line: object) -> dict[str, str]:
+    """The flows a line on an existing inbound flow names, by OBJECTS key (INBOUND_FLOW,
+    BOT_FLOW) to id; none for a template line."""
+    if not isinstance(line, dict) or line.get("existing") is not True:
+        return {}
+    return {key: str(line[field]) for key, field in _LINE_FLOWS.items() if line.get(field)}
+
+
+def line(project: Project, ava: str, org: str) -> dict | None:
+    """The line this AVA's voice testing is set up on in `org` since its last passing cleanup:
+    the `line` of its latest setup record that runs through an existing flow, TEMPLATE_LINE when
+    none does, None when nothing is set up (a failed setup counts: it may have made objects)."""
+    setups = set_up(project, org).get(ava)
+    return line_of(setups) if setups else None
+
+
+def line_of(setups: list[Record]) -> dict:
+    """The line these setup records of one AVA are on: the latest `line` through an existing
+    flow, else TEMPLATE_LINE."""
+    held = [record.evidence.get("line") for record in setups]
+    existing = [dict(found) for found in held if flows_of(found)]
+    return existing[-1] if existing else dict(TEMPLATE_LINE)
+
+
+def existing_flows(project: Project, org: str) -> set[str]:
+    """The ids of the flows already in `org` that any setup record there, cleaned up since or
+    not, names as the line it runs through: yours, never created and never deleted by this tool."""
+    return {
+        flow_id
+        for record in project.records
+        if record.org == org and record.stage == VOICE_SETUP_STAGE
+        for flow_id in flows_of(record.evidence.get("line")).values()
+    }
+
+
 def owned(project: Project, org: str) -> set[str]:
     """The ids of what this project created in `org`, as its setup records say (`created`), less
-    what its cleanup records confirmed gone (`deletedIds`): never what a setup found there. A
+    what its cleanup records confirmed gone (`deletedIds`): never what a setup found there, and
+    never a flow a setup names as the existing line it runs through (existing_flows). A
     shared trunk one AVA's setup created stays owned while another AVA of the project uses it."""
     made: set[str] = set()
     gone: set[str] = set()
@@ -115,7 +157,7 @@ def owned(project: Project, org: str) -> set[str]:
             made |= {str(objects[key]) for key in created if objects.get(key)}
         elif record.stage == VOICE_CLEANUP_STAGE:
             gone |= {str(object_id) for object_id in record.evidence.get("deletedIds") or []}
-    return made - gone
+    return made - gone - existing_flows(project, org)
 
 
 def unfound(project: Project, ava: str, org: str) -> set[str]:

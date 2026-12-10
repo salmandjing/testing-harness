@@ -1,5 +1,5 @@
-"""What a test scenario is made of, as the voice test reads it: what the caller says, in order,
-the checks over the call, and the numbered sentences (rules) each check cites.
+"""What a test scenario is made of, as the voice test reads it: what the caller says or keys, in
+order, the checks over the call, and the numbered sentences (rules) each check cites.
 
 A golden test set (voice_golden) is turned into these, and voice_scenarios writes the bundled
 voice CLI's files from them. Nothing here runs or judges anything: these are plain values.
@@ -7,6 +7,7 @@ voice CLI's files from them. Nothing here runs or judges anything: these are pla
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -38,8 +39,29 @@ KINDS = (
 )
 
 
+MAX_KEYS = 32  # the most keys one step presses (the bundled CLI sends no more in one go)
+_KEYS = re.compile(rf"[0-9*#]{{1,{MAX_KEYS}}}")
+
+
 def _is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def is_keys(value: object) -> bool:
+    """Whether `value` is what a keys step presses: text of 1 to MAX_KEYS of the keypad's keys,
+    0 to 9, * and #, with nothing between them."""
+    return isinstance(value, str) and _KEYS.fullmatch(value) is not None
+
+
+@dataclass(frozen=True)
+class Keys:
+    """A caller step that presses keys on the phone's keypad (DTMF) instead of speaking."""
+
+    digits: str
+
+    def __post_init__(self) -> None:
+        if not is_keys(self.digits):
+            raise ValueError(f"keys is 1 to {MAX_KEYS} of the keypad's keys: 0 to 9, * and #")
 
 
 @dataclass(frozen=True)
@@ -66,10 +88,11 @@ class Expectation:
 
 @dataclass(frozen=True)
 class Scenario:
-    """A scenario: what the caller says, in order, and the expectations over the call."""
+    """A scenario: what the caller says or keys (Keys), in order, and the expectations over the
+    call."""
 
     id: str
-    turns: tuple[str, ...]
+    turns: tuple[str | Keys, ...]
     expectations: tuple[Expectation, ...]
 
 

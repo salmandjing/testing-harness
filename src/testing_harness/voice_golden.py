@@ -2,8 +2,9 @@
 project folder, and the voice suite written from it by rule.
 
 The test set says who the caller thinks they are phoning and what the AVA is for, then each
-scenario with what the caller says, in order, and what must happen. Each thing that must happen is
-one of:
+scenario with what the caller says, in order, and what must happen. A step of `caller` is a line
+of text, or `{"keys": "2468"}`: at that point the caller presses those keys on the phone's keypad
+(0 to 9, * and #) instead of speaking. Each thing that must happen is one of:
 
 - a sentence, judged from the call by the model that listens to it;
 - `{"tool": "<name>", "inputs": {...}}`: the AVA uses that tool (a tool the AVA holds, by the
@@ -16,8 +17,8 @@ voice_extras.suite's (one caller per scenario, two voice-only extras from the fi
 uses a tool, the optional extras), with the judged sentences put back in their place.
 
 A test set never holds a real payment card number or bank account number (an IBAN): the callers
-are made up, and what a caller says is sent to OpenAI and recorded in the org. One that does is
-refused, naming where (_real_numbers).
+are made up, and what a caller says or keys is sent to OpenAI and recorded in the org. One that
+does is refused, naming where (_real_numbers).
 
 Pure: it reads one file and returns text and dicts; the caller writes them."""
 
@@ -34,11 +35,14 @@ from testing_harness.scenarios import (
     CALLS_TOOL,
     DOES_NOT_SAY,
     ESCALATES,
+    MAX_KEYS,
     SAYS,
     Expectation,
+    Keys,
     Scenario,
     Spec,
     SuccessCriterion,
+    is_keys,
 )
 from testing_harness.voice_cli import VoiceRefused
 
@@ -74,10 +78,11 @@ class Expect:
     tool: str = ""
     inputs: Mapping[str, object] = field(default_factory=dict)
 
-    def sentence(self) -> str:
-        """The rule this expectation is, as the rules file and the listing word it."""
+    def sentence(self, pressed: frozenset[str] = frozenset()) -> str:
+        """The rule this expectation is, as the rules file and the listing word it. `pressed`
+        names the inputs the scenario's caller keys (voice_scenarios.keyed)."""
         if self.kind == CALLS_TOOL:
-            return voice_scenarios.uses(self.tool, self.inputs)
+            return voice_scenarios.uses(self.tool, self.inputs, pressed)
         if self.kind == SAYS:
             return f'The agent says: "{self.text}"'
         if self.kind == DOES_NOT_SAY:
@@ -91,7 +96,7 @@ class Expect:
 class GoldenScenario:
     id: str
     title: str
-    caller: tuple[str, ...]
+    caller: tuple[str | Keys, ...]  # each step in order: a line said, or keys pressed
     expect: tuple[Expect, ...]
 
 
@@ -169,17 +174,41 @@ def _scenario(item: object, number: int, problems: list[str]) -> GoldenScenario:
         key = ""
     where = f"scenario {key or number}"
     title = item.get("title") if isinstance(item.get("title"), str) else ""
-    said = item.get("caller")
-    lines = [s for s in said if isinstance(s, str) and s.strip()] if isinstance(said, list) else []
-    if not lines or (isinstance(said, list) and len(lines) != len(said)):
-        problems.append(f"{where}: caller is what the caller says, in order: text, one line each")
+    caller = _caller(item.get("caller"), where, problems)
     raw = item.get("expect")
     if not isinstance(raw, list) or not raw:
         problems.append(f"{where}: expect names at least one thing that must happen")
         raw = []
     found = [_expect(entry, f"{where}, expect {n}", problems) for n, entry in enumerate(raw, 1)]
-    caller = tuple(" ".join(line.split()) for line in lines)
     return GoldenScenario(key, " ".join(title.split()), caller, tuple(e for e in found if e))
+
+
+def _caller(said: object, where: str, problems: list[str]) -> tuple[str | Keys, ...]:
+    """A scenario's caller steps: each a line said, or the keys of a {"keys": ...} step. A keys
+    value that is not keypad keys is a problem naming its step, never the value."""
+    steps: list[str | Keys] = []
+    unread = not isinstance(said, list) or not said
+    for number, step in enumerate(said if isinstance(said, list) else [], 1):
+        if isinstance(step, str) and step.strip():
+            steps.append(" ".join(step.split()))
+        elif isinstance(step, dict) and set(step) == {"keys"}:
+            if is_keys(step["keys"]):
+                steps.append(Keys(step["keys"]))
+            else:
+                problems.append(
+                    f"{where}, caller step {number}: keys is 1 to {MAX_KEYS} of the keypad's "
+                    'keys, 0 to 9, * and #, as text with nothing between them ("2468#")'
+                )
+        else:
+            unread = True
+    if unread:
+        problems.append(
+            f"{where}: caller is what the caller says, in order: text, one line each, or "
+            '{"keys": "2468"} where the caller presses keys instead'
+        )
+    elif steps and not any(isinstance(step, str) for step in steps):
+        problems.append(f"{where}: caller needs at least one spoken line: a call opens with one")
+    return tuple(steps)
 
 
 def _expect(entry: object, where: str, problems: list[str]) -> Expect | None:
@@ -263,9 +292,13 @@ def looks_real(text: str) -> str | None:
 
 
 def _spoken(scenario: GoldenScenario) -> Iterator[tuple[str, str]]:
-    """Every text of a scenario a call would carry, with where it is."""
-    for number, line in enumerate(scenario.caller, 1):
-        yield f"caller line {number}", line
+    """Every text of a scenario a call would carry, with where it is. Keys are read with a space
+    for each * and #, so a card number keyed in groups reads as one."""
+    for number, step in enumerate(scenario.caller, 1):
+        if isinstance(step, Keys):
+            yield f"caller step {number} (keys)", step.digits.replace("*", " ").replace("#", " ")
+        else:
+            yield f"caller line {number}", step
     for number, expect in enumerate(scenario.expect, 1):
         yield f"expect {number}", expect.text
         for key, value in expect.inputs.items():
@@ -312,7 +345,10 @@ def _as_spec(golden: Golden) -> tuple[Spec, list[Scenario]]:
     """The sentences the rules file is numbered from (what the AVA is for, then one criterion
     for each thing that must happen) and the scenarios with their checked expectations."""
     criteria = [
-        SuccessCriterion(id=_criterion(scenario, number), text=expect.sentence())
+        SuccessCriterion(
+            id=_criterion(scenario, number),
+            text=expect.sentence(voice_scenarios.keyed(scenario.caller, expect.inputs)),
+        )
         for scenario in golden.scenarios
         for number, expect in enumerate(scenario.expect, 1)
     ]
@@ -385,10 +421,17 @@ def _as_checked(golden: Golden, tools: Sequence[str]) -> dict[str, list[str]]:
     return {uat["source"]["ref"]: [claim["text"] for claim in uat["assertions"]] for uat in own}
 
 
+def _step_line(step: str | Keys) -> str:
+    """A caller step as the listing shows it: the line said, or the very keys pressed."""
+    if isinstance(step, Keys):
+        return f"    caller presses: {step.digits}"
+    return f'    caller: "{step}"'
+
+
 def listing(golden: Golden, tools: Sequence[str]) -> list[str]:
     """The test set as you read it back before any call: each scenario, what the caller
-    says, and each thing that must happen, worded as the test checks it, with how it is checked.
-    `tools` are the AVA's tools by name."""
+    says and the keys the caller presses, in order, and each thing that must happen, worded as the
+    test checks it, with how it is checked. `tools` are the AVA's tools by name."""
     count = len(golden.scenarios)
     checked = _as_checked(golden, tools)
     lines = [
@@ -398,7 +441,7 @@ def listing(golden: Golden, tools: Sequence[str]) -> list[str]:
     ]
     for scenario in golden.scenarios:
         lines.append(f"  {scenario.id}" + (f": {scenario.title}" if scenario.title else ""))
-        lines += [f'    caller: "{line}"' for line in scenario.caller]
+        lines += [_step_line(step) for step in scenario.caller]
         for expect, text in zip(scenario.expect, checked[scenario.id], strict=True):
             how = "judged from the call" if expect.kind == JUDGED else "checked"
             lines.append(f"    {how}: {text}")

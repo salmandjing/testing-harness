@@ -3,7 +3,12 @@ with placeholders; `filled` sets what the dial-in path needs (the AVA, the org, 
 test line's speech settings, and nothing else); the bundled dialin-setup then saves each org
 object's id in it as the object exists. object_ids and object_names read those six objects back
 from where the bundled code saves them (lib/dialin-setup.js). Pure: dicts in, new dicts out, no
-file, no org."""
+file, no org.
+
+A line can also run through an inbound flow that is already in the org (`on_existing`): config.json
+then names that flow and its bot flow by id, marked as not this tool's, so the bundled dialin-setup
+keeps both as they are and creates only the rest. `hidden` takes their ids out of the config.json
+the bundled teardown reads, so it cannot reach them; `shown` puts them back."""
 
 from __future__ import annotations
 
@@ -45,6 +50,11 @@ TRUNK_NAME = "Voice UAT - OpenAI dial-in"
 SCHEMA_NAME = "Voice UAT Evaluation"
 NUMBER_RANGE = "a fictional number from +44 20 7946 012x"
 _SHORT_NAME = 40  # init cuts the AVA's name to this many characters for the flow and route names
+# A line on a flow that is already in the org: what its bot flow's `source` says in config.json,
+# and how its call route is named, apart from a template line's ("Voice UAT (standalone) - ...").
+# The name starts "Voice UAT", which the bundled teardown asks of what it deletes (teardown.js:10).
+EXISTING = "existing"
+_EXISTING_PREFIX = "Voice UAT (existing flow) - "
 
 
 @dataclass(frozen=True)
@@ -60,7 +70,7 @@ class LineSettings:
     stt_engine: str | None
     greeting: str | None
     barge_in: bool
-    no_input_seconds: int
+    no_input_seconds: int | None
 
 
 # Where config.json holds each object's id and name (a real config after enabling).
@@ -172,7 +182,7 @@ def object_names(config: dict) -> dict[str, str | None]:
 def planned_names(ava_name: str) -> dict[str, str]:
     """The six objects' names enabling gives for an AVA of this name, as init and dialin-setup
     name them (the DID pool's is the fictional range its number comes from)."""
-    short = re.sub(r"\s+AVA\Z", "", ava_name, flags=re.IGNORECASE)[:_SHORT_NAME]
+    short = _short(ava_name)
     return {
         TRUNK: TRUNK_NAME,
         DID_POOL: NUMBER_RANGE,
@@ -181,6 +191,101 @@ def planned_names(ava_name: str) -> dict[str, str]:
         INBOUND_FLOW: f"Voice UAT - {short} Inbound (dial-in)",
         CALL_ROUTE: f"Voice UAT - {short} dial-in",
     }
+
+
+def existing_route_name(ava_name: str) -> str:
+    """The call route's name for a line on a flow that is already in the org."""
+    return f"{_EXISTING_PREFIX}{_short(ava_name)} dial-in"
+
+
+def on_existing(config: dict, *, inbound: Mapping, bot: Mapping, route_name: str) -> dict:
+    """config.json for a line through flows that are already in the org (`inbound`, `bot`: each
+    {"id", "name"}). Both are named by id, so the bundled dialin-setup plans each as there and
+    writes neither (dialin-setup.js planFlow), and marked as not this tool's, so the bundled
+    teardown keeps both (teardown.js:74 `notOwned`; the bot flow by `created_by_skill: false`).
+    The call route keeps its id only when config.json was already on this inbound flow (a setup
+    that resumes); else it is a new route under `route_name`. A new dict."""
+    genesys = _block(config, "genesys")
+    route = _block(genesys, "call_route")
+    resumed = (
+        _block(genesys, "bot_flow").get("source") == EXISTING
+        and _block(genesys, "inbound_flow").get("id") == inbound["id"]
+    )
+    if not resumed:
+        route = {**route, "id": None, "name": route_name}
+    return {
+        **copy.deepcopy(dict(config)),
+        "genesys": {
+            **copy.deepcopy(genesys),
+            "bot_flow": {
+                "id": bot["id"],
+                "name": bot["name"],
+                "source": EXISTING,
+                "created_by_skill": False,
+            },
+            "inbound_flow": {
+                "id": inbound["id"],
+                "name": inbound["name"],
+                "reused": True,
+                "created_by_skill": False,
+            },
+            "call_route": route,
+        },
+    }
+
+
+def off_existing(config: dict, names: Mapping[str, str]) -> dict:
+    """config.json for a template line when it was last on flows already in the org: the two flows
+    and the route as `init` writes them, under `names` and with no id, so the bundled setup never
+    takes your flows for the template's. Any other config.json is returned as it is."""
+    genesys = _block(config, "genesys")
+    if _block(genesys, "bot_flow").get("source") != EXISTING:
+        return config
+    route = _block(genesys, "call_route")
+    return {
+        **config,
+        "genesys": {
+            **genesys,
+            "bot_flow": {
+                "id": None,
+                "name": names[BOT_FLOW],
+                "source": "template",
+                "created_by_skill": True,
+            },
+            "inbound_flow": {"id": None, "name": names[INBOUND_FLOW]},
+            "call_route": {
+                "id": None,
+                "name": names[CALL_ROUTE],
+                "did_pool_id": route.get("did_pool_id"),
+            },
+        },
+    }
+
+
+def hidden(config: dict, ids: Collection[str]) -> dict:
+    """config.json without the id of a bot flow or an inbound flow in `ids`: the bundled teardown
+    plans only an object whose id config.json holds (teardown.js:83), so it cannot read, list or
+    delete a flow hidden here, whatever the rest of the file says. A new dict."""
+    out = copy.deepcopy(dict(config))
+    for key in (BOT_FLOW, INBOUND_FLOW):
+        if object_ids(out)[key] in ids:
+            out = _with(out, _ID_AT[key], None)
+    return out
+
+
+def shown(config: dict, flows: Mapping[str, str]) -> dict:
+    """config.json with the ids `hidden` took out put back (`flows`: BOT_FLOW and INBOUND_FLOW to
+    their ids), only where it holds none now. A new dict."""
+    out = copy.deepcopy(dict(config))
+    for key in (BOT_FLOW, INBOUND_FLOW):
+        if key in flows and _at(out, _ID_AT[key]) is None and _block_at(out, _ID_AT[key][:-1]):
+            out = _with(out, _ID_AT[key], flows[key])
+    return out
+
+
+def _short(ava_name: str) -> str:
+    """The AVA's name as init and dialin-setup shorten it for a flow's or a route's name."""
+    return re.sub(r"\s+AVA\Z", "", ava_name, flags=re.IGNORECASE)[:_SHORT_NAME]
 
 
 def for_teardown(config: dict, deletable: Collection[str]) -> dict:

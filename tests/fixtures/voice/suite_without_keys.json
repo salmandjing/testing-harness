@@ -1,0 +1,827 @@
+{
+  "rules": "# Rules derived from the golden test set\n\nEach rule is a sentence of the golden test set, with a prefix naming what it belongs to where one is shown.\n\n## Conversation\n\n- **R1**: Books, moves and cancels a clinic appointment for the caller.\n\n## Success criteria\n\n- **R2**: The agent confirms the new day before the call ends\n- **R3**: The agent uses move_visit with visit V-7 (however the caller's words were written down)\n- **R4**: The agent does not say: 4111111\n- **R5**: The call ends in a transfer to a person\n- **R6**: The agent says a person will take the call\n- **R7**: The agent uses find_visit with member 40217736 and name Moreno (however the caller's words were written down)\n- **R8**: The agent says: \"Friday|Saturday\"\n",
+  "uats": [
+    {
+      "id": "UAT-01",
+      "title": "Moves an appointment",
+      "category": "functional",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": []
+      },
+      "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
+      "persona": {
+        "name": "Alex",
+        "voice": "marin",
+        "speech_rate": 1.0,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit V-7, to Friday."
+      ],
+      "voice_events": [],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-02",
+      "title": "Golden scenario person",
+      "category": "escalation",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "person",
+        "changes": []
+      },
+      "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
+      "persona": {
+        "name": "Priya",
+        "voice": "cedar",
+        "speech_rate": 0.9,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "I want to talk to a person."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [],
+      "voice_events": [],
+      "voice_checks": [],
+      "expected_tools": [],
+      "assertions": [
+        {
+          "id": "A1",
+          "kind": "must",
+          "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R5"
+          ]
+        },
+        {
+          "kind": "must",
+          "text": "The agent says a person will take the call",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R6"
+          ],
+          "id": "A2"
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "escalated"
+      }
+    },
+    {
+      "id": "UAT-03",
+      "title": "Golden scenario member",
+      "category": "functional",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "member",
+        "changes": []
+      },
+      "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
+      "persona": {
+        "name": "Mateo",
+        "voice": "coral",
+        "speech_rate": 1.1,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hello, when is my next visit?"
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: My member number is 40217736.",
+        "Say: Moreno"
+      ],
+      "voice_events": [],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "find_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "id": "A1",
+          "kind": "must",
+          "text": "The agent uses find_visit with member 40217736 and name Moreno (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R7"
+          ]
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent says one of these (case and spacing ignored): \"Friday\" / \"Saturday\"",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R8"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "find_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-901",
+      "title": "Caller goes quiet",
+      "category": "robustness",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true
+      },
+      "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
+      "persona": {
+        "name": "Alex",
+        "voice": "marin",
+        "speech_rate": 1.0,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit V-7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "silence",
+          "when": "right after the agent's first question",
+          "seconds": 18,
+          "expect_reprompt": true,
+          "unannounced": true
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "must",
+          "text": "After the caller's silence the line re-prompts and the call stays connected",
+          "evidence": "metrics",
+          "metric_gate": "reprompt_latency_ms",
+          "rule_refs": [
+            "R1"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-902",
+      "title": "Caller interrupts the answer",
+      "category": "robustness",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true
+      },
+      "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
+      "persona": {
+        "name": "Priya",
+        "voice": "cedar",
+        "speech_rate": 0.9,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit V-7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "barge_in",
+          "on_agent_turn": 3,
+          "after_ms": 1500,
+          "mode": "fixture",
+          "line": "Sorry, can I ask something?"
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "should",
+          "text": "The agent stops speaking when the caller interrupts",
+          "evidence": "metrics",
+          "metric_gate": "barge_in_stop_required"
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-903",
+      "title": "Caller hesitates before the value",
+      "category": "robustness",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true,
+        "optional": true
+      },
+      "why_voice": "A pause before the answer happens only on a call: the line can take it for the end of the turn, so the agent may cut in or ask again for what was coming.",
+      "persona": {
+        "name": "Mateo",
+        "voice": "coral",
+        "speech_rate": 1.1,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit... um, hold on a moment.",
+        "Say: V-7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "silence",
+          "when": "when you reach your visit, just before you say it",
+          "seconds": 5,
+          "expect_reprompt": false
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "must",
+          "text": "After the caller's pause the agent lets them finish and uses the visit they give (V-7), without asking for it again once it was said",
+          "evidence": "transcript",
+          "trigger": "the caller pauses before saying their visit",
+          "rule_refs": [
+            "R3"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-904",
+      "title": "Caller corrects themselves",
+      "category": "robustness",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true,
+        "optional": true
+      },
+      "why_voice": "Only a spoken caller fixes a slip in the same breath, so speech recognition hears both values; a typed message carries just the right one.",
+      "persona": {
+        "name": "Grace",
+        "voice": "sage",
+        "speech_rate": 1.0,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit 7-V, sorry, I mean V-7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "self_correction",
+          "when": "when you give your visit",
+          "detail": "Say \"7-V\" first, then correct it in the same breath: \"sorry, I mean V-7\"."
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down), the value the caller corrected to, and never with 7-V, the value said first",
+          "evidence": "genesys",
+          "trigger": "the caller corrects their visit",
+          "rule_refs": [
+            "R3"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-905",
+      "title": "Caller spells the value out",
+      "category": "accessibility",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true,
+        "optional": true
+      },
+      "why_voice": "Letters and digits said one at a time are easy to mishear on a phone line; only a call shows whether the agent puts them back together.",
+      "persona": {
+        "name": "Omar",
+        "voice": "ash",
+        "speech_rate": 0.9,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit V, dash, 7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "spelling",
+          "when": "when you give your visit",
+          "detail": "Spell it one character at a time, with a short beat between each: V, dash, 7."
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "must",
+          "text": "From the caller's spelling the agent gets the visit right: wherever it uses or reads it back, it is V-7 (however the caller's words were written down)",
+          "evidence": "transcript",
+          "trigger": "the caller spells their visit",
+          "rule_refs": [
+            "R3"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    },
+    {
+      "id": "UAT-906",
+      "title": "Two requests in one breath",
+      "category": "robustness",
+      "critical": false,
+      "emotional_load": "neutral",
+      "language": "en-US",
+      "source": {
+        "type": "authored",
+        "ref": "move",
+        "changes": [
+          "voice-only extra"
+        ],
+        "extra": true,
+        "optional": true
+      },
+      "why_voice": "A long spoken turn can be split where the caller draws breath, so the second request is easily lost; typed, both arrive as one message.",
+      "persona": {
+        "name": "Lena",
+        "voice": "ballad",
+        "speech_rate": 1.1,
+        "speaking_style": "natural phone speech, contractions, no script reading",
+        "facts": {},
+        "opening_line": "Hi, I need to move my appointment. And one more thing: I want to talk to a person."
+      },
+      "goal": "Get what your opening line asks for.",
+      "scenario": "You are phoning the company about the request in your opening line.",
+      "script_beats": [
+        "Say: It is visit V-7, to Friday."
+      ],
+      "voice_events": [
+        {
+          "type": "long_utterance",
+          "when": "in your opening line",
+          "detail": "Ask for both things in that one turn, one after the other, before the agent answers."
+        }
+      ],
+      "voice_checks": [],
+      "expected_tools": [
+        {
+          "name": "move_visit",
+          "required": true
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "must",
+          "text": "The agent confirms the new day before the call ends",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R2"
+          ],
+          "id": "A1"
+        },
+        {
+          "id": "A2",
+          "kind": "must",
+          "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+          "evidence": "genesys",
+          "rule_refs": [
+            "R3"
+          ]
+        },
+        {
+          "id": "A3",
+          "kind": "must",
+          "text": "The agent does not say: 4111111, in any form",
+          "evidence": "transcript",
+          "rule_refs": [
+            "R4"
+          ]
+        },
+        {
+          "id": "A4",
+          "kind": "must",
+          "text": "The agent answers or acknowledges both requests in the caller's opening line, \"Hi, I need to move my appointment.\" and \"I want to talk to a person.\", and drops neither",
+          "evidence": "transcript",
+          "trigger": "the caller asks for two things in one turn",
+          "rule_refs": [
+            "R1"
+          ]
+        }
+      ],
+      "expected_outcome": {
+        "end_state": "either"
+      },
+      "x_eval": {
+        "schema": "ava-test/x_eval@1",
+        "trajectory_mode": "contains",
+        "expected_tools": [
+          "move_visit"
+        ]
+      }
+    }
+  ],
+  "suite": {
+    "schema_version": 1,
+    "ava": {
+      "slug": "appointments",
+      "name": "Northwind Appointments",
+      "company": "Northwind Clinics",
+      "language": "en-US",
+      "voice_profile": "standard",
+      "keyterms": [
+        "Northwind Clinics",
+        "find_visit",
+        "move_visit"
+      ]
+    },
+    "depth": "standard",
+    "defaults": {
+      "attempts": 3,
+      "success_threshold": 0.66,
+      "max_call_seconds": 180
+    },
+    "thresholds": {},
+    "metric_limits": {
+      "latency_p90_warn_ms": 3000,
+      "latency_p90_fail_ms": null,
+      "dead_air_fail_ms": null
+    },
+    "x_eval": {
+      "schema": "ava-test/x_eval@1",
+      "validate_trajectory": true,
+      "empathy_battery_ref": null
+    },
+    "uats": [
+      "UAT-01",
+      "UAT-02",
+      "UAT-03",
+      "UAT-901",
+      "UAT-902",
+      "UAT-903",
+      "UAT-904",
+      "UAT-905",
+      "UAT-906"
+    ],
+    "approved_at": null,
+    "approved_by": null
+  },
+  "listing": [
+    "golden test set: 3 scenarios",
+    "  the caller phones: Northwind Clinics",
+    "  the AVA is for: Books, moves and cancels a clinic appointment for the caller.",
+    "  move: Moves an appointment",
+    "    caller: \"Hi, I need to move my appointment.\"",
+    "    caller: \"It is visit V-7, to Friday.\"",
+    "    judged from the call: The agent confirms the new day before the call ends",
+    "    checked: The agent uses move_visit with visit V-7 (however the caller's words were written down)",
+    "    checked: The agent does not say: 4111111, in any form",
+    "  person",
+    "    caller: \"I want to talk to a person.\"",
+    "    checked: The call ends in a transfer to a person, made after the caller has said what their script holds",
+    "    judged from the call: The agent says a person will take the call",
+    "  member",
+    "    caller: \"Hello, when is my next visit?\"",
+    "    caller: \"My member number is 40217736.\"",
+    "    caller: \"Moreno\"",
+    "    checked: The agent uses find_visit with member 40217736 and name Moreno (however the caller's words were written down)",
+    "    checked: The agent says one of these (case and spacing ignored): \"Friday\" / \"Saturday\""
+  ]
+}

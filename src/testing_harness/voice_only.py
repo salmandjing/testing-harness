@@ -10,16 +10,22 @@ You name the AVA (`voice-target`), by its id, never by its name, and hand in a g
   speech settings. Its three objects carry "(standalone)" in their names, so they never share a
   name with voice objects another tool made for the same AVA.
 
+- or a line through an inbound call flow that is already in the org (voice-enable
+  --inbound-flow): that flow and the bot flow that carries the AVA's turns, each found by a read of
+  the org (its exact id, else its exact name) and used as it is. Neither is created, changed,
+  published or deleted, and a key stays on one kind of line until voice-cleanup.
+
 Everything after the target (the scan, the setup, the cap, the calls, the judging, the cleanup by
 recorded id) reads the target from here."""
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
-from testing_harness import voice_config, voice_golden, voice_state
-from testing_harness.harness.client import McpHarnessReader
+from testing_harness import monitor_target, voice_config, voice_golden, voice_state
+from testing_harness.harness.client import HarnessError, McpHarnessReader
 from testing_harness.project import Project, Record
 from testing_harness.session import FLOW_DIVISION_ENV, Session
 from testing_harness.voice_cli import VoiceRefused
@@ -47,6 +53,24 @@ TEMPLATE = LineSettings(
     barge_in=True,
     no_input_seconds=7,
 )
+
+
+# A line through flows already in the org: the flows' own settings apply, and none is known here.
+# The language stays the bundled default; no re-prompt time is claimed (the template's is its own).
+EXISTING = LineSettings(
+    division=None,
+    language="en-us",
+    tts_engine=None,
+    tts_voice=None,
+    stt_engine=None,
+    greeting=None,
+    barge_in=True,
+    no_input_seconds=None,
+)
+_EXISTING_NOTE = "the test calls reach it through an inbound flow that is already in the org"
+_INBOUND_TYPE, _BOT_TYPE = "inboundcall", "bot"  # the Architect flow types a phone call runs
+_LISTED = 20  # the most flows a missing line lists
+_Check = tuple[bool, str, dict]
 
 
 def target(project: Project, ava: str, org: str) -> Record | None:
@@ -151,17 +175,18 @@ def _named_lines(ava: str, org: str, evidence: dict) -> list[str]:
 # --- the test line ------------------------------------------------------------------------------
 
 
-def line_check(project: Project, ava: str, org: str) -> tuple[bool, str, dict]:
+def line_check(project: Project, ava: str, org: str, *, existing: bool = False) -> _Check:
     """The scan's line check. The facts hold what enabling reads: the AVA to call and that its
-    line is made from the bundled template."""
+    line is made from the bundled template (or, `existing`, runs through a flow in the org)."""
     found = target(project, ava, org)
     if found is None:
         fix = f"voice-target --ava {ava} --org {org} --agent-id <id>"
         return False, f"missing: an AVA to call for {ava} in {org} ({fix})", {}
     held = found.evidence
+    line = _EXISTING_NOTE if existing else "the test line is made for it from the bundled template"
     text = (
         f"{ava} calls {held['agentName']} ({held['agentId']}), ProductionReady version "
-        f"{held['version']}: the test line is made for it from the bundled template"
+        f"{held['version']}: {line}"
     )
     return True, f"ok: {text}", {"target": dict(held)}
 
@@ -191,6 +216,8 @@ def config(held: dict, facts: dict, session: Session) -> dict:
     (no copy), the template's speech settings, the AVA's own last words, the three own objects
     renamed. A new dict; nothing is written."""
     aimed = facts["target"]
+    # a config.json last on flows already in the org gets the template's own names back first
+    held = voice_config.off_existing(held, voice_config.planned_names(aimed["agentName"]))
     filled = voice_config.filled(
         held,
         agent_id=aimed["agentId"],
@@ -208,6 +235,234 @@ def config(held: dict, facts: dict, session: Session) -> dict:
     genesys["bot_flow"] = {**genesys["bot_flow"], "source": "template"}
     genesys["tts"] = {**genesys["tts"], "copied_from": None}
     return {**filled, "genesys": genesys}
+
+
+# --- a line through a flow that is already in the org --------------------------------------------
+
+
+def refuse_switch(
+    project: Project, ava: str, org: str, *, existing: bool, line: dict | None = None
+) -> None:
+    """Refuse to move a key from one kind of line to another (a template line, or a line through
+    an existing flow; with `line`, another existing flow than the one it is set up on) while
+    anything of its voice setup is still recorded: the objects made for the first would be read
+    as the second's. voice-cleanup first."""
+    held = voice_state.line(project, ava, org)
+    if held is None:
+        return
+    was, wanted = voice_state.flows_of(held), voice_state.flows_of(line)
+    if bool(was) == existing and (not was or line is None or was == wanted):
+        return
+    clean = f"voice-cleanup --org {org} --ava {ava} --confirm-delete first"
+    if not was:
+        raise VoiceRefused(
+            f"voice testing for {ava} in {org} is set up on a template test line, and "
+            f"--inbound-flow would move it to a flow of your own: {clean}, then voice-enable "
+            "with --inbound-flow. Nothing was changed."
+        )
+    raise VoiceRefused(
+        f"voice testing for {ava} in {org} runs through the existing inbound flow "
+        f"{held.get('inboundFlowName')} ({held.get('inboundFlowId')}) with the bot flow "
+        f"{held.get('botFlowName')} ({held.get('botFlowId')}). To move it to another line, "
+        f"{clean}, then voice-enable again; to go on with this one, pass --inbound-flow "
+        f"{held.get('inboundFlowId')} --bot-flow {held.get('botFlowId')}. Nothing was changed."
+    )
+
+
+def inbound_check(project: Project, session: Session, named: str) -> _Check:
+    """The scan's check of --inbound-flow: the one published inbound call flow of the org with
+    exactly this id, else exactly this name (case does not matter). One read of the org; none,
+    or several, is a missing line that lists what was found."""
+    org, wanted = session.org, named.strip()
+    asked = f'inbound flow "{wanted}"'
+    try:
+        got = session.invoke(
+            "list_flows", {"flowType": _INBOUND_TYPE, "pageSize": 100, "fetchAll": True}
+        )
+    except HarnessError as exc:
+        return _missing(asked, f"the inbound call flows of {org} could not be read: {exc}")
+    flows = _flows(got.get("items"))
+    found = _matches(flows, wanted)
+    again = "Rerun with --inbound-flow"
+    if not found:
+        cut = " (the listing was cut short)" if got.get("truncated") else ""
+        listed = _listing(flows, "Its inbound call flows: ", f"{org} lists no inbound call flow")
+        return _missing(
+            asked,
+            f"no inbound call flow of {org} has that id or that name{cut}. {listed}. "
+            f'{again} "<name or id>"',
+        )
+    if len(found) > 1:
+        return _missing(
+            asked,
+            f"{len(found)} inbound call flows of {org} have that name: {_named(found)}. {again} "
+            "<the id of the one you mean>",
+        )
+    flow = found[0]
+    shown = f"{flow.get('name')} ({flow['id']})"
+    if flow["id"] in voice_state.owned(project, org):
+        return _missing(
+            "an inbound flow of your own",
+            f"{shown} is a test line flow this project's voice-enable created: name the flow "
+            "your callers reach",
+        )
+    if not flow.get("publishedVersion"):
+        return _missing(
+            f"a published version of inbound flow {shown}",
+            "a call route only sends calls to a published flow: its owner publishes it, this "
+            "tool never does",
+        )
+    said = f"ok: inbound flow {shown} is published in {org}: it is used as it is"
+    return True, said, {"inboundFlow": {"id": str(flow["id"]), "name": str(flow.get("name"))}}
+
+
+def bot_check(project: Project, ava: str, session: Session, named: str | None) -> _Check:
+    """The scan's check of the bot flow that carries the AVA's turns, which the pipeline reads
+    each call's tool calls and timing from: the one --bot-flow names (its exact id, else its
+    exact name), else the one flow of this AVA's Monitor target in the org. It must be in the
+    org, of the type a phone call runs, and published. One read of the org."""
+    org = session.org
+    aimed = target(project, ava, org)
+    whose = f"the bot flow that carries {aimed.evidence['agentName'] if aimed else ava}'s turns"
+    again = 'rerun with --bot-flow "<name or id>"'
+    wanted, source = (named or "").strip(), "named with --bot-flow"
+    if not wanted:
+        wanted, why = _monitored(project, ava, org, aimed)
+        if wanted is None:
+            return _missing(whose, f"{why}: {again}")
+        source = f"taken from the Monitor target of {ava}, which holds this one flow"
+    try:
+        flows, cut = monitor_target.bot_flows(session.invoke)
+    except HarnessError as exc:
+        return _missing(whose, f"the bot flows of {org} could not be read: {exc}")
+    found = _matches(flows, wanted)
+    if not found and cut:  # the listing was cut short: ask for the flows named like it
+        try:
+            flows = monitor_target.bot_flows(session.invoke, wanted)[0]
+        except HarnessError as exc:
+            return _missing(whose, f"the bot flows of {org} could not be read: {exc}")
+        found = _matches(flows, wanted)
+    if len(found) != 1:
+        lead = f'no bot flow of {org} has the id or the name "{wanted}"'
+        if found:
+            lead = f'{len(found)} bot flows of {org} are named "{wanted}": {_named(found)}'
+        elif flows or cut:
+            lead += f". {_listing(flows, 'Its bot flows: ', 'the listing was cut short')}"
+        return _missing(whose, f"{lead}: {again}")
+    flow = found[0]
+    shown = f"{flow.get('name')} ({flow['id']})"
+    if flow["id"] in voice_state.owned(project, org):
+        return _missing(
+            "a bot flow of your own",
+            f"{shown} is a test line flow this project's voice-enable created: {again}",
+        )
+    if str(flow.get("type") or "").lower() != _BOT_TYPE:
+        return _missing(
+            "a bot flow for phone calls",
+            f"{shown} is a {flow.get('type')} flow, and a call runs a flow of type {_BOT_TYPE}: "
+            f"{again}",
+        )
+    if not flow.get("publishedVersion"):
+        return _missing(
+            f"a published version of bot flow {shown}",
+            "its owner publishes it, this tool never does",
+        )
+    said = f"ok: bot flow {shown} carries the AVA's turns ({source})"
+    return True, said, {"botFlow": {"id": str(flow["id"]), "name": str(flow.get("name"))}}
+
+
+def _monitored(
+    project: Project, ava: str, org: str, aimed: Record | None
+) -> tuple[str | None, str]:
+    """The id of the one bot flow this AVA's Monitor target in the org holds, or None and why
+    there is not exactly one to take."""
+    held = monitor_target.targets(project, org).get(ava)
+    if held is None:
+        return None, f"{ava} has no Monitor target in {org}"
+    agent = held.evidence.get("agentId")
+    if aimed is not None and agent != aimed.evidence.get("agentId"):
+        return None, f"the Monitor target of {ava} is for another AVA ({agent})"
+    flows = _flows(held.evidence.get("flows"))
+    if len(flows) != 1:
+        listed = f": {_named(flows)}" if flows else ""
+        return None, f"the Monitor target of {ava} holds {len(flows)} bot flows{listed}"
+    return str(flows[0]["id"]), ""
+
+
+def line_of(facts: Mapping) -> dict | None:
+    """The line through existing flows a scan found, as a setup record holds it (`line`); None
+    until both of its flows are found."""
+    inbound, bot = facts.get("inboundFlow"), facts.get("botFlow")
+    if not inbound or not bot:
+        return None
+    return {
+        "existing": True,
+        "inboundFlowId": inbound["id"],
+        "inboundFlowName": inbound["name"],
+        "botFlowId": bot["id"],
+        "botFlowName": bot["name"],
+    }
+
+
+def existing_names(agent_name: str) -> dict[str, str]:
+    """The names of what enabling creates for a line through an existing flow: the org's shared
+    trunk, number range and schema, and a call route named apart from a template line's."""
+    names = voice_config.planned_names(agent_name)
+    route = voice_config.existing_route_name(agent_name)
+    return {**{k: v for k, v in names.items() if k not in _OWN}, CALL_ROUTE: route}
+
+
+def existing_config(held: dict, facts: dict, session: Session) -> dict:
+    """config.json as `init` wrote it, filled for a line through the flows the scan found: the
+    AVA itself, its own last words (they still end a call), both flows by id and marked as not
+    this tool's, and the call route's own name. A new dict; nothing is written."""
+    aimed, line = facts["target"], facts["line"]
+    filled = voice_config.filled(
+        held,
+        agent_id=aimed["agentId"],
+        org_id=session.org_id,
+        org_name=facts["orgName"],
+        division=division(),
+        site=facts["site"],
+        settings=EXISTING,
+        end_phrases=list(aimed.get("endPhrases") or []),
+    )
+    return voice_config.on_existing(
+        filled,
+        inbound={"id": line["inboundFlowId"], "name": line["inboundFlowName"]},
+        bot={"id": line["botFlowId"], "name": line["botFlowName"]},
+        route_name=voice_config.existing_route_name(aimed["agentName"]),
+    )
+
+
+def _missing(what: str, fix: str) -> _Check:
+    return False, f"missing: {what} ({fix})", {}
+
+
+def _flows(listed: object) -> list[dict]:
+    rows = listed if isinstance(listed, list) else []
+    return [dict(flow) for flow in rows if isinstance(flow, Mapping) and flow.get("id")]
+
+
+def _matches(flows: list[dict], wanted: str) -> list[dict]:
+    """The flow with exactly this id; else every flow with exactly this name, whatever its case."""
+    by_id = [flow for flow in flows if flow["id"] == wanted]
+    if by_id:
+        return by_id[:1]
+    name = wanted.casefold()
+    return [flow for flow in flows if str(flow.get("name") or "").casefold() == name]
+
+
+def _named(flows: list[dict]) -> str:
+    return ", ".join(f"{flow.get('name')} ({flow['id']})" for flow in flows)
+
+
+def _listing(flows: list[dict], lead: str, none: str) -> str:
+    """The flows a missing line names, _LISTED at most."""
+    if not flows:
+        return none
+    more = f", and {len(flows) - _LISTED} more" if len(flows) > _LISTED else ""
+    return f"{lead}{_named(flows[:_LISTED])}{more}"
 
 
 def source(

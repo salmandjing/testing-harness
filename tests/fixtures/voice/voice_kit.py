@@ -428,13 +428,30 @@ def _crash_after_saving(*steps: str) -> Callable:
 
 
 class Org_:
-    """The org's two reads of an AVA: the AVA, then its ProductionReady version."""
+    """The org's two reads of an AVA: the AVA, then its ProductionReady version. With `flows`
+    (the org's flows, each {id, name, type, publishedVersion}), its two flow listings too, as the
+    org read tools answer them (org/tools/flows.py); without, a flow read fails the test."""
 
-    def __init__(self, *, live: str | None = VERSION, tools=TOOL_NAMES, name=AVA_NAME) -> None:
+    def __init__(
+        self, *, live: str | None = VERSION, tools=TOOL_NAMES, name=AVA_NAME, flows=None
+    ) -> None:
         self.live, self.tools, self.name, self.calls = live, tools, name, []
+        self.flows = None if flows is None else [dict(flow) for flow in flows]
+        self.asked: list[tuple[str, dict]] = []
+
+    def _listed(self, tool: str, args: dict) -> dict:
+        if tool == "list_flows":
+            kind = args.get("flowType")
+            items = [flow for flow in self.flows if kind is None or flow["type"] == kind]
+            return {"count": len(items), "total": len(items), "truncated": False, "items": items}
+        flows = [flow for flow in self.flows if flow["type"] in ("bot", "digitalbot")]
+        return {"flows": flows, "truncated": False}
 
     def __call__(self, tool: str, args: dict) -> dict:
         self.calls.append(tool)
+        self.asked.append((tool, dict(args)))
+        if self.flows is not None and tool in ("list_flows", "list_bot_flows"):
+            return self._listed(tool, args)
         pointer = {"version": self.live} if self.live else None
         if tool == "get_ava":
             return {
@@ -526,8 +543,9 @@ def _set_up(
     ava="orders",
     names=None,
     org_id=ORG_ID,
+    **more,
 ) -> Project:
-    """A Voice setup record, as enable writes one."""
+    """A Voice setup record, as enable writes one (`more`: further evidence, as `line`)."""
     names = dict(NAMES if names is None else names)
     return _record(
         project,
@@ -541,6 +559,7 @@ def _set_up(
         objects=dict(IDS if objects is None else objects),
         names=names,
         created=list(created),
+        **more,
     )
 
 
@@ -718,13 +737,14 @@ def _run_fake(folder, round_script=None, **answers) -> FakeVoiceCli:
     return _fake(folder, keyed, round_script=round_script)
 
 
-def _scan(project, fake, root, tmp_path, site=None):
-    session = _session(Org_(), tmp_path)
-    return voice_setup.scan(project, "orders", session, fake, root=root, site=site)
+def _scan(project, fake, root, tmp_path, site=None, *, org=None, **line):
+    """The scan; `line` holds the existing flow options (inbound_flow, bot_flow), when any."""
+    session = _session(org if org is not None else Org_(), tmp_path)
+    return voice_setup.scan(project, "orders", session, fake, root=root, site=site, **line)
 
 
-def _enable(project, fake, root, folder, tmp_path, waits=None, *, ava="orders"):
-    session = _session(Org_(), tmp_path)
+def _enable(project, fake, root, folder, tmp_path, waits=None, *, ava="orders", org=None, **line):
+    session = _session(org if org is not None else Org_(), tmp_path)
     sleep = (waits if waits is not None else []).append
     return voice_setup.enable(
         project,
@@ -736,6 +756,7 @@ def _enable(project, fake, root, folder, tmp_path, waits=None, *, ava="orders"):
         site=None,
         at=AT,
         sleep=sleep,
+        **line,
     )
 
 

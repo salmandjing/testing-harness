@@ -13,6 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import json
 
 import pytest
+from voice_flow_kit import (
+    EXISTING_ROUTE,
+    MAIN_LINE,
+    OWN_BOT,
+    _bundled_setup_plan,
+    _config,
+    _enabled,
+)
 from voice_kit import (
     AGENTS,
     AVA_NAME,
@@ -60,6 +68,7 @@ from voice_kit import (
     _scan,
     _set_up,
     _written,
+    node_ready,
 )
 
 from testing_harness import cli_voice, voice_cli, voice_setup, voice_state, voice_stops
@@ -747,3 +756,31 @@ def test_the_command_writes_the_interrupted_setup_then_exits_2(
         [TRUNK],
     )
     assert "stopped: the voice setup was interrupted after it asked the org" in _out(capsys)
+
+
+# --- a line through flows already in the org, as the bundled setup itself plans it -------------
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_the_bundled_setup_itself_writes_neither_flow_and_routes_the_number_to_yours(
+    tmp_path, folder, root
+):
+    _enabled(folder, root, tmp_path)
+    config = _config(folder)
+    for block in ("trunk", "evaluation_schema", "call_route"):  # as before anything was made
+        config["genesys"][block] = {**config["genesys"][block], "id": None, "trunk_base_id": None}
+    body = {"type": "inboundcall", "publishedVersion": {"id": "12.0"}}
+    live = {
+        MAIN_LINE["id"]: {**MAIN_LINE, **body},
+        OWN_BOT["id"]: {**OWN_BOT, **body, "type": "bot"},
+    }
+
+    plan = _bundled_setup_plan(config, live)
+
+    assert (plan["bot_flow"]["action"], plan["bot_flow"]["write"]) == ("ok", None)
+    assert (plan["inbound_flow"]["action"], plan["inbound_flow"]["write"]) == ("ok", None)
+    route = plan["call_route"]["write"]
+    assert route[:5] == ["create-route", "--name", EXISTING_ROUTE, "--flow-id", MAIN_LINE["id"]]
+    # a flow that is gone is planned as a create under its name: what voice-enable never applies
+    gone = _bundled_setup_plan(config, {OWN_BOT["id"]: live[OWN_BOT["id"]]})
+    assert gone["inbound_flow"]["action"] == "create"
