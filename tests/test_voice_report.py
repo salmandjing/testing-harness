@@ -499,3 +499,25 @@ def test_a_copy_without_the_fonts_falls_back_to_system_fonts(monkeypatch, tmp_pa
 
     # Assert
     assert found == ""
+
+
+def test_the_beads_say_what_they_count_and_a_scenario_never_played_is_hollow():
+    # Arrange: five scenarios passed, one incomplete, four dropped for the cap
+    scenarios = [{"status": "incomplete"}] + [{"status": "pass"}] * 5 + [{"status": "not run"}] * 4
+
+    # Act
+    said = voice_report._tally(scenarios)
+    tones = [voice_report._bead(s["status"]) for s in scenarios]
+
+    # Assert: the line names scenarios, not calls, and each status once
+    assert said == "10 scenarios: 5 passed, 1 incomplete, 4 not run"
+    assert tones == ["other"] + ["pass"] * 5 + ["notrun"] * 4
+    assert voice_report._tally([{"status": "fail"}]) == "1 scenario: 1 failed"
+
+
+def test_the_calls_line_says_placed_and_planned_when_a_run_was_cut():
+    cut = voice_report._rate({"planned": 10, "placed": 6, "judged": 6, "passed": 5})
+    whole = voice_report._rate({"planned": 10, "placed": 10, "judged": 10, "passed": 9})
+
+    assert "5 of the 6 calls placed passed; 10 were planned" in cut
+    assert "9 of 10 calls passed" in whole

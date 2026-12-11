@@ -84,6 +84,9 @@ h1{max-width:20em;font-size:clamp(28px,4.4vw,46px);line-height:1.05;font-weight:
 .bead.pass::after{background:var(--pass)}
 .bead.fail::after{background:var(--fail)}
 .bead.other::after{background:var(--warn)}
+.bead.notrun::after{background:transparent;box-shadow:inset 0 0 0 2px var(--faint)}
+.tallied{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.tally{margin:0;color:var(--muted);font-size:12px;letter-spacing:.02em}
 .bead:hover{transform:translateY(-2px)}
 
 .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px 3px 8px;border-radius:999px;font-size:11.5px;

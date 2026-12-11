@@ -232,8 +232,31 @@ _MARK = {
 }
 
 
+NOT_RUN = "not run"
+# The order a tally names the statuses in, and the word for each.
+_TALLY = (("pass", "passed"), ("fail", "failed"), ("incomplete", "incomplete"), (NOT_RUN, NOT_RUN))
+
+
 def _tone(status: object) -> str:
     return status if status in ("pass", "fail") else "other"
+
+
+def _bead(status: object) -> str:
+    """A bead's colour: its status's, but a scenario never played is hollow (nothing was judged),
+    apart from one that was played and is incomplete."""
+    return "notrun" if status == NOT_RUN else _tone(status)
+
+
+def _tally(scenarios: Sequence[dict]) -> str:
+    """What the beads are, in words: how many scenarios, and how many in each status ("10
+    scenarios: 5 passed, 1 incomplete, 4 not run"). The headline counts calls; the beads count
+    scenarios, and a scenario dropped for the cap has no call."""
+    states = [_plain(s.get("status")) or "no result recorded" for s in scenarios]
+    named = [f"{states.count(status)} {word}" for status, word in _TALLY if status in states]
+    known = {status for status, _ in _TALLY}
+    named += [f"{states.count(other)} {other}" for other in sorted(set(states) - known)]
+    count = len(states)
+    return f"{count} scenario{'' if count == 1 else 's'}: {', '.join(named)}"
 
 
 def _badge(status: object) -> str:
@@ -277,19 +300,21 @@ def _hero(evidence: dict, ava_name: str, org_name: str, recorded_at: str) -> str
 
 def _dock(evidence: dict, status: str, scenarios: Sequence[dict]) -> str:
     """The result, floating over the header's edge: the verdict, the record's own summary, and
-    one bead for each scenario, in its status's colour, that leads to it."""
+    one bead for each scenario, in its status's colour, that leads to it, under a line that says
+    what the beads count."""
     beads = []
     for index, scenario in enumerate(scenarios, 1):
         state = _plain(scenario.get("status")) or "no result recorded"
         named = f"{_plain(scenario.get('id')) or index}: {state}"
         beads.append(
-            f'<li><a class="bead {_tone(state)}" href="#scenario-{index}" title="{_e(named)}">'
+            f'<li><a class="bead {_bead(state)}" href="#scenario-{index}" title="{_e(named)}">'
             f'<span class="sr">{_e(named)}</span></a></li>'
         )
     return (
         '<nav class="dock wrap" aria-label="Result and scenarios"><div class="glass">'
         f'{_badge(status)}<p class="said">{_e(evidence["summary"])}</p>'
-        f'<ul class="beads">{"".join(beads)}</ul></div></nav>'
+        f'<div class="tallied"><p class="tally">{_e(_tally(scenarios))}</p>'
+        f'<ul class="beads">{"".join(beads)}</ul></div></div></nav>'
     )
 
 
@@ -345,7 +370,13 @@ def _rate(calls: dict) -> str:
     if planned is None or isinstance(passed, bool) or not isinstance(passed, int) or passed < 0:
         return ""
     share = min(passed / planned * 100, 100.0)
-    drawn = f"{passed} of {_count(planned, 'call')} passed"
+    placed = calls.get("placed")
+    if isinstance(placed, int) and not isinstance(placed, bool) and 0 <= placed < planned:
+        # fewer calls were placed than planned (a cap, a stop): say both, so this line and the
+        # headline ("5 of 6 calls passed") never read as two different results
+        drawn = f"{passed} of the {_count(placed, 'call')} placed passed; {planned} were planned"
+    else:
+        drawn = f"{passed} of {_count(planned, 'call')} passed"
     return (
         f'<div class="cap rate" role="img" aria-label="{_e(drawn)}">'
         f'<i style="--w:{share:.1f}"></i></div><p class="small">{_e(drawn)}</p>'
