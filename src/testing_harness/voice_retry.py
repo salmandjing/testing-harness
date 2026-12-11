@@ -70,12 +70,20 @@ def again(worked: str, stop: dict) -> str:
 
 
 def create_route(
-    cli: VoiceRunner, stop: dict, answer: dict, inbound: str | None, division_id: str
+    cli: VoiceRunner,
+    stop: dict,
+    answer: dict,
+    inbound: str | None,
+    division_id: str,
+    planned: str | None = None,
 ) -> tuple[bool, str | None]:
     """The call route in the flows' division: (whether the create was sent,
     so the route counts as this run's unless it answered as a dry run; None once made, else the
     reason the setup stops, naming that this create failed too)."""
-    number, name = answer.get("dial_in_number"), stop.get("name")
+    # the name config.json plans for the route (the one the scan printed and the bundled setup
+    # looks for), before the stopped step's own: that one is the bundle's default for the AVA,
+    # which a second line for the same AVA already holds
+    number, name = answer.get("dial_in_number"), planned or stop.get("name")
     if not (inbound and number and name and division_id):
         return False, _failed_too(stop, "the route's name, number or inbound flow is not known")
     made = cli.run(

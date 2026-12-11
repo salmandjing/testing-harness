@@ -297,7 +297,9 @@ def _apply(cli, slug: str, folder: Path, division_id: str, sleep, done: _Applied
                 continue
             inbound = _inbound(answer, folder)
             where = division_id or _flow_division(cli, inbound)
-            sent, why = voice_retry.create_route(cli, stop, answer, inbound, where)
+            sent, why = voice_retry.create_route(
+                cli, stop, answer, inbound, where, _planned_route(folder)
+            )
             done.route_made = done.route_made or sent
             why = why or voice_retry.wait_listed(cli, slug, sleep)
             if why is not None:
@@ -320,6 +322,16 @@ def _flow_division(cli: VoiceRunner, flow_id: str | None) -> str:
     finally:
         shutil.rmtree(folder)
     return str((division or {}).get("id") or "")
+
+
+def _planned_route(folder: Path) -> str | None:
+    """The call route's name as config.json plans it, None when it names none."""
+    try:
+        route = (voice_state.read_config(folder).get("genesys") or {}).get("call_route") or {}
+    except (OSError, ValueError):
+        return None
+    name = route.get("name") if isinstance(route, dict) else None
+    return name if isinstance(name, str) and name.strip() else None
 
 
 def _inbound(answer: dict, folder: Path) -> str | None:

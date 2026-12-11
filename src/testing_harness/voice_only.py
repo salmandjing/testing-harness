@@ -404,11 +404,11 @@ def line_of(facts: Mapping) -> dict | None:
     }
 
 
-def existing_names(agent_name: str) -> dict[str, str]:
+def existing_names(agent_name: str, inbound_flow_id: str = "") -> dict[str, str]:
     """The names of what enabling creates for a line through an existing flow: the org's shared
     trunk, number range and schema, and a call route named apart from a template line's."""
     names = voice_config.planned_names(agent_name)
-    route = voice_config.existing_route_name(agent_name)
+    route = voice_config.existing_route_name(agent_name, inbound_flow_id)
     return {**{k: v for k, v in names.items() if k not in _OWN}, CALL_ROUTE: route}
 
 
@@ -431,7 +431,7 @@ def existing_config(held: dict, facts: dict, session: Session) -> dict:
         filled,
         inbound={"id": line["inboundFlowId"], "name": line["inboundFlowName"]},
         bot={"id": line["botFlowId"], "name": line["botFlowName"]},
-        route_name=voice_config.existing_route_name(aimed["agentName"]),
+        route_name=voice_config.existing_route_name(aimed["agentName"], line["inboundFlowId"]),
     )
 
 

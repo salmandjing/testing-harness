@@ -360,3 +360,15 @@ def test_a_template_line_after_existing_flows_gets_the_templates_own_names_back(
     assert back["call_route"] == {"id": None, "name": names[CALL_ROUTE], "did_pool_id": None}
     untouched = copy.deepcopy(INIT)
     assert voice_config.off_existing(untouched, names) is untouched  # a template config: as it is
+
+
+def test_two_lines_for_one_ava_through_different_flows_get_different_route_names():
+    one = voice_config.existing_route_name(
+        "Acme Orders AVA", "aaaaaaaa-1111-4000-8000-000000000001"
+    )
+    other = voice_config.existing_route_name(
+        "Acme Orders AVA", "bbbbbbbb-1111-4000-8000-000000000002"
+    )
+
+    assert one != other
+    assert one.startswith("Voice UAT (existing flow) - ") and one.endswith(" aaaaaaaa")

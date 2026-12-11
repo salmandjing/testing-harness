@@ -193,9 +193,12 @@ def planned_names(ava_name: str) -> dict[str, str]:
     }
 
 
-def existing_route_name(ava_name: str) -> str:
-    """The call route's name for a line on a flow that is already in the org."""
-    return f"{_EXISTING_PREFIX}{_short(ava_name)} dial-in"
+def existing_route_name(ava_name: str, inbound_flow_id: str = "") -> str:
+    """The call route's name for a line on a flow that is already in the org. It ends with the
+    start of the inbound flow's id, so two lines for one AVA through different flows never ask
+    for the same name."""
+    mark = f" {inbound_flow_id[:8]}" if inbound_flow_id else ""
+    return f"{_EXISTING_PREFIX}{_short(ava_name)} dial-in{mark}"
 
 
 def on_existing(config: dict, *, inbound: Mapping, bot: Mapping, route_name: str) -> dict:
