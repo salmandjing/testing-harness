@@ -338,7 +338,7 @@ def _script(scenario: Scenario) -> tuple[str, str, list[str], list[dict]]:
             beats.append(KEYS_BEAT.format(number=number))
             when = KEYS_WHEN.format(number=number)
         event = {"type": "dtmf", "when": when, "digits": turn.digits}
-        events.append({**event, "on_agent_turn": place + 1})
+        events.append({**event, "on_agent_turn": turn.after_turn or place + 1})
     situation = SCENARIO_BRIEF
     if opening:
         turns = "first turn" if opening == 1 else f"first {opening} turns"

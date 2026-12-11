@@ -80,6 +80,23 @@ BORDERLINE_NEW = (
     "(vendor/voice-uat/README.md, edit 3).\n"
 )
 
+SESSION_JS = f"{MAIN}/scripts/lib/live-call-session.js"
+# Edit 4: the Live API takes one DTMF key per event, in a field named `event`.
+DTMF_EDITS = (
+    (
+        "    const sent = this.send({ type: 'transport.dtmf.send', digits: clean, event_id: eventId });\n",  # noqa: E501
+        "    // Testing harness: the Live API takes one key per event, in a field named `event` (vendor/voice-uat/README.md, edit 4).\n    const keys = clean.split('');\n    const keyId = (n) => (n === keys.length ? eventId : `${eventId}_k${n}`);\n    const sent = this.send({ type: 'transport.dtmf.send', event: keys[0], event_id: keyId(1) });\n    keys.slice(1).forEach((key, i) => this.later(300 * (i + 1), () => this.send({ type: 'transport.dtmf.send', event: key, event_id: keyId(i + 2) })));\n",  # noqa: E501
+    ),
+    (
+        '    if (clientEventId && this.pendingDtmf.has(clientEventId)) {\n      const waiter = this.pendingDtmf.get(clientEventId);\n',  # noqa: E501
+        "    const dtmfEventId = clientEventId.replace(/_k\\d+$/, '');  // a key of a run fails its run (edit 4)\n    if (dtmfEventId && this.pendingDtmf.has(dtmfEventId)) {\n      const waiter = this.pendingDtmf.get(dtmfEventId);\n",  # noqa: E501
+    ),
+    (
+        "String(event.digits ?? event.dtmf ?? '')",
+        "String(event.event ?? event.digits ?? event.dtmf ?? '')",
+    ),
+)
+
 
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
@@ -168,6 +185,21 @@ def keep_passing_calls_at_one_judging(root: Path) -> None:
     path.write_bytes(text.replace(BORDERLINE_OLD, BORDERLINE_NEW).encode("utf-8"))
 
 
+def send_one_dtmf_key_per_event(root: Path) -> None:
+    """Edit 4: live-call-session.js sends each DTMF key as its own event, in the field `event`."""
+    path = root / SESSION_JS
+    text = path.read_bytes().decode("utf-8")
+    for old, new in DTMF_EDITS:
+        count = text.count(old)
+        if count != 1:
+            sys.exit(
+                f"Stopped at edit 4 (live-call-session.js DTMF): a line occurs {count} times: "
+                f"{old.strip()[:60]}"
+            )
+        text = text.replace(old, new)
+    path.write_bytes(text.encode("utf-8"))
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -193,6 +225,7 @@ def main(argv: list[str]) -> None:
         trim_dependencies(work)
         guard_short_label(work)
         keep_passing_calls_at_one_judging(work)
+        send_one_dtmf_key_per_event(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

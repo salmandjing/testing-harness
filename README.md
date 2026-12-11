@@ -156,7 +156,10 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
 - A caller step can press keys instead of speaking: `{"keys": "40217736#"}` in the `caller`
   list (digits, `*` and `#`). The keys go out just after the agent finishes the turn they
   answer, so they suit a prompt that asks for digits and then waits. A prompt with a long pause
-  in the middle can receive them early.
+  in the middle can receive them early. A turn is counted each time the far end stops speaking,
+  so on your own call flow a greeting or a menu before the AVA adds turns the script does not
+  show: name the turn the keys answer with `{"keys": "1", "afterTurn": 1}` (1 is the first
+  thing the caller hears).
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
 
 ### Testing through your own call flow

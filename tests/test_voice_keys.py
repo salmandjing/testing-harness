@@ -560,3 +560,47 @@ def test_the_bundled_brief_plans_each_keys_step_on_its_turn_and_keeps_the_caller
     assert f'KEYPAD ({WHEN.format(n=1)}): the phone keypad will send "{MEMBER}" for you' in told
     assert told.count("40217736") == 1  # only where the bundled brief says not to read it aloud
     assert "before you speak: say nothing until the agent has replied" in menu["instructions"]
+
+
+def test_a_keys_step_can_name_the_turn_it_answers(tmp_path):
+    # Arrange: a flow that greets before the AVA, so the AVA's question is the third turn heard
+    data = {
+        "company": "Acme",
+        "about": "Looks things up.",
+        "scenarios": [
+            {
+                "id": "keyed",
+                "title": "Keyed",
+                "caller": ["Hi, my next visit please.", {"keys": "2468#", "afterTurn": 3}],
+                "expect": ["The agent reads the visit back"],
+            }
+        ],
+    }
+
+    # Act
+    golden = voice_golden.parse(data)
+    step = golden.scenarios[0].caller[1]
+    listing = "\n".join(voice_golden.listing(golden, ()))
+
+    # Assert
+    assert (step.digits, step.after_turn) == ("2468#", 3)
+    assert "caller presses: 2468# (after turn 3 of what the caller hears)" in listing
+
+
+@pytest.mark.parametrize("turn", [0, -1, 41, "3", 2.5, True])
+def test_an_after_turn_that_is_no_turn_number_is_a_problem_naming_the_step(turn):
+    data = {
+        "company": "Acme",
+        "about": "Looks things up.",
+        "scenarios": [
+            {
+                "id": "keyed",
+                "title": "Keyed",
+                "caller": ["Hi.", {"keys": "1", "afterTurn": turn}],
+                "expect": ["The agent answers"],
+            }
+        ],
+    }
+
+    with pytest.raises(ValueError, match="caller step 2: afterTurn"):
+        voice_golden.parse(data)

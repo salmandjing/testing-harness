@@ -40,6 +40,7 @@ KINDS = (
 
 
 MAX_KEYS = 32  # the most keys one step presses (the bundled CLI sends no more in one go)
+MAX_AFTER_TURN = 40  # a keys step's `afterTurn`: no call has more turns than this
 _KEYS = re.compile(rf"[0-9*#]{{1,{MAX_KEYS}}}")
 
 
@@ -58,10 +59,17 @@ class Keys:
     """A caller step that presses keys on the phone's keypad (DTMF) instead of speaking."""
 
     digits: str
+    # The far end's turn the keys answer, counted from 1 (the first thing the caller hears),
+    # when the step's place in the script is not it: a flow that greets or plays a menu before
+    # the AVA speaks adds turns the script does not show. None: the step's place decides.
+    after_turn: int | None = None
 
     def __post_init__(self) -> None:
         if not is_keys(self.digits):
             raise ValueError(f"keys is 1 to {MAX_KEYS} of the keypad's keys: 0 to 9, * and #")
+        turn = self.after_turn
+        if turn is not None and (type(turn) is not int or not 1 <= turn <= MAX_AFTER_TURN):
+            raise ValueError(f"afterTurn is a whole number from 1 to {MAX_AFTER_TURN}")
 
 
 @dataclass(frozen=True)

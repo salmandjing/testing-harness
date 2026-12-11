@@ -317,7 +317,7 @@ class LiveCallSession {
         this.onDtmfSent(event);
         break;
       case 'transport.dtmf.received':
-        this.dtmfReceived.push({ t: this.now(), digits: String(event.digits ?? event.dtmf ?? '').replace(/[^0-9*#A-D]/gi, '').slice(0, 32) });
+        this.dtmfReceived.push({ t: this.now(), digits: String(event.event ?? event.digits ?? event.dtmf ?? '').replace(/[^0-9*#A-D]/gi, '').slice(0, 32) });
         break;
       case 'session.output_audio.fixture.playing':
         this.onFixturePlaying();
@@ -456,7 +456,11 @@ class LiveCallSession {
     this.dtmfSent.push(record);
     this.mark('dtmf_send', { digits: clean, reason });
 
-    const sent = this.send({ type: 'transport.dtmf.send', digits: clean, event_id: eventId });
+    // Testing harness: the Live API takes one key per event, in a field named `event` (vendor/voice-uat/README.md, edit 4).
+    const keys = clean.split('');
+    const keyId = (n) => (n === keys.length ? eventId : `${eventId}_k${n}`);
+    const sent = this.send({ type: 'transport.dtmf.send', event: keys[0], event_id: keyId(1) });
+    keys.slice(1).forEach((key, i) => this.later(300 * (i + 1), () => this.send({ type: 'transport.dtmf.send', event: key, event_id: keyId(i + 2) })));
     if (!sent) {
       record.error = 'socket_not_open';
       return Promise.resolve({ ...record });
@@ -508,8 +512,9 @@ class LiveCallSession {
       record.reason = 'fixture_rejected';
       this.testerTurns = this.testerTurns.filter((turn) => turn.record !== record);
     }
-    if (clientEventId && this.pendingDtmf.has(clientEventId)) {
-      const waiter = this.pendingDtmf.get(clientEventId);
+    const dtmfEventId = clientEventId.replace(/_k\d+$/, '');  // a key of a run fails its run (edit 4)
+    if (dtmfEventId && this.pendingDtmf.has(dtmfEventId)) {
+      const waiter = this.pendingDtmf.get(dtmfEventId);
       waiter.record.sent = false;
       waiter.record.error = apiCode || 'dtmf_rejected';
       waiter.resolve({ ...waiter.record });

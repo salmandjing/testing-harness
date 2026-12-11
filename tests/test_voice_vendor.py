@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_three_edits_to_his_code_are_in_place():
+def test_the_four_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -50,6 +50,9 @@ def test_the_three_edits_to_his_code_are_in_place():
         )
         == 1
     )
+    session = (MAIN / "scripts" / "lib" / "live-call-session.js").read_text()
+    assert "type: 'transport.dtmf.send', digits:" not in session
+    assert session.count("type: 'transport.dtmf.send', event: ") == 2  # the first key, the rest
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).

@@ -35,6 +35,7 @@ from testing_harness.scenarios import (
     CALLS_TOOL,
     DOES_NOT_SAY,
     ESCALATES,
+    MAX_AFTER_TURN,
     MAX_KEYS,
     SAYS,
     Expectation,
@@ -191,9 +192,16 @@ def _caller(said: object, where: str, problems: list[str]) -> tuple[str | Keys, 
     for number, step in enumerate(said if isinstance(said, list) else [], 1):
         if isinstance(step, str) and step.strip():
             steps.append(" ".join(step.split()))
-        elif isinstance(step, dict) and set(step) == {"keys"}:
-            if is_keys(step["keys"]):
-                steps.append(Keys(step["keys"]))
+        elif isinstance(step, dict) and "keys" in step and set(step) <= {"keys", "afterTurn"}:
+            turn = step.get("afterTurn")
+            if turn is not None and (type(turn) is not int or not 1 <= turn <= MAX_AFTER_TURN):
+                problems.append(
+                    f"{where}, caller step {number}: afterTurn is the number of the turn the "
+                    f"keys answer, counted from 1 for the first thing the caller hears (a whole "
+                    f"number, 1 to {MAX_AFTER_TURN})"
+                )
+            elif is_keys(step["keys"]):
+                steps.append(Keys(step["keys"], turn))
             else:
                 problems.append(
                     f"{where}, caller step {number}: keys is 1 to {MAX_KEYS} of the keypad's "
@@ -424,7 +432,9 @@ def _as_checked(golden: Golden, tools: Sequence[str]) -> dict[str, list[str]]:
 def _step_line(step: str | Keys) -> str:
     """A caller step as the listing shows it: the line said, or the very keys pressed."""
     if isinstance(step, Keys):
-        return f"    caller presses: {step.digits}"
+        after = step.after_turn
+        when = f" (after turn {after} of what the caller hears)" if after is not None else ""
+        return f"    caller presses: {step.digits}{when}"
     return f'    caller: "{step}"'
 
 

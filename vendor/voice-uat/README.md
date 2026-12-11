@@ -54,7 +54,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The three edits to his code
+## The four edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -88,6 +88,13 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    call to the second judge. What is given up: a second opinion on a call that passed with a 3.
    His `ARCHITECTURE.md`, `SKILL.md` and the scorecard's price note still describe the old rule.
 
+4. `aux-ava-voice-tests/scripts/lib/live-call-session.js` sends keypad tones the way the Live
+   API takes them: one `transport.dtmf.send` event per key, with the key in a field named
+   `event`, 300 ms apart. His code sent the whole run of digits in one event under `digits`,
+   which the API refused ("Missing required parameter: 'event'"), so no tone was ever sent. A
+   key that is refused fails its run, and a received tone is read from `event` too. Three
+   lines are replaced.
+
 Nothing else in his files is changed.
 
 ## Taking a newer zip
@@ -101,7 +108,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the three edits there, and stops naming the edit if its target is not found exactly
+3. applies the four edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;
