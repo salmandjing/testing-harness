@@ -28,7 +28,15 @@ from pathlib import Path
 from testing_harness.project import STATUS_PASS, Project, Record
 from testing_harness.session import Session
 from testing_harness.voice_cli import VoiceRefused
-from testing_harness.voice_config import BOT_FLOW, DID_POOL, INBOUND_FLOW, OBJECTS, SCHEMA, TRUNK
+from testing_harness.voice_config import (
+    BOT_FLOW,
+    CALL_ROUTE,
+    DID_POOL,
+    INBOUND_FLOW,
+    OBJECTS,
+    SCHEMA,
+    TRUNK,
+)
 
 VOICE_SETUP_STAGE = "Voice setup"
 VOICE_CLEANUP_STAGE = "Voice cleanup"
@@ -42,6 +50,7 @@ SHARED = (TRUNK, DID_POOL, SCHEMA)
 LINE_SCOPE = "line"  # a Voice cleanup record's `scope` when it removed the test line alone
 _LINE_GONE = "lineRemoved"  # marks a setup seen through a later --line-only cleanup
 _LINE_FLOWS = {INBOUND_FLOW: "inboundFlowId", BOT_FLOW: "botFlowId"}
+_LINE_OWN = (BOT_FLOW, INBOUND_FLOW, CALL_ROUTE)  # the objects that belong to one line
 _LIFECYCLE = ".ava-lifecycle"  # the bundled CLI's folder of suites in a workspace
 _SUITE = "voice-uat"
 
@@ -187,6 +196,25 @@ def owned(project: Project, org: str) -> set[str]:
         elif record.stage == VOICE_CLEANUP_STAGE:
             gone |= {str(object_id) for object_id in record.evidence.get("deletedIds") or []}
     return made - gone - existing_flows(project, org)
+
+
+def made_names(project: Project, ava: str, org: str) -> dict[str, str]:
+    """The names of the line's own objects (bot flow, inbound flow, call route) a setup of this
+    AVA made in `org` and no cleanup removed, by OBJECTS key. A later setup keeps these names:
+    the bundled setup finds a bot flow by its name, and enable clears its id in config.json
+    first, so a name changed here would make a second flow beside the first."""
+    own = owned(project, org)
+    found: dict[str, str] = {}
+    for record in set_up(project, org).get(ava, []):
+        objects = record.evidence.get("objects") or {}
+        names = record.evidence.get("names") or {}
+        for key in record.evidence.get("created") or []:
+            if key not in _LINE_OWN or not names.get(key):
+                continue
+            if objects.get(key) and str(objects[key]) not in own:
+                continue
+            found[key] = str(names[key])
+    return found
 
 
 def unfound(project: Project, ava: str, org: str) -> set[str]:

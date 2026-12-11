@@ -366,7 +366,7 @@ class FakeVoiceCli:
         config = copy.deepcopy(INIT)
         name = _arg(args, "--ava-name")
         config["ava"] = {**config["ava"], "name": name}
-        planned = voice_config.planned_names(name)  # what init names each flow and the route
+        planned = voice_config.init_names(name)  # what init names each flow and the route
         for block, key in (
             ("bot_flow", BOT_FLOW),
             ("inbound_flow", INBOUND_FLOW),
@@ -440,8 +440,12 @@ class Org_:
         name=AVA_NAME,
         flows=None,
         inputs: dict | None = None,
+        routes: list | None = None,
     ) -> None:
         self.live, self.tools, self.name, self.calls = live, tools, name, []
+        # the org's call routes as list_call_routes answers them ({id, name, numbers}); none
+        # by default. An exception here is raised by the read, as a failing org read is.
+        self.routes = [] if routes is None else routes
         self.inputs = dict(inputs or {})  # the AVA's start inputs, name to type
         self.flows = None if flows is None else [dict(flow) for flow in flows]
         self.asked: list[tuple[str, dict]] = []
@@ -459,6 +463,10 @@ class Org_:
         self.asked.append((tool, dict(args)))
         if self.flows is not None and tool in ("list_flows", "list_bot_flows"):
             return self._listed(tool, args)
+        if tool == "list_call_routes":
+            if isinstance(self.routes, Exception):
+                raise self.routes
+            return {"routes": [dict(route) for route in self.routes], "count": len(self.routes)}
         pointer = {"version": self.live} if self.live else None
         if tool == "get_ava":
             return {

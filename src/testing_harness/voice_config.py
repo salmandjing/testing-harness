@@ -49,7 +49,11 @@ STEPS = {
 TRUNK_NAME = "Voice UAT - OpenAI dial-in"
 SCHEMA_NAME = "Voice UAT Evaluation"
 NUMBER_RANGE = "a fictional number from +44 20 7946 012x"
-_SHORT_NAME = 40  # init cuts the AVA's name to this many characters for the flow and route names
+_INIT_CUT = 40  # the bundled init cuts the AVA's name to this many characters, mid-word
+# A new line's flows and route are named after the AVA's whole name, cut at a word only past this
+# many characters, which keeps the longest name (an existing-flow route) under 100 characters.
+_NAME_CAP = 50
+_TRAILING = " -\u2013\u2014,;:&/(+"  # what a cut name must not end on
 # A line on a flow that is already in the org: what its bot flow's `source` says in config.json,
 # and how its call route is named, apart from a template line's ("Voice UAT (standalone) - ...").
 # The name starts "Voice UAT", which the bundled teardown asks of what it deletes (teardown.js:10).
@@ -180,9 +184,19 @@ def object_names(config: dict) -> dict[str, str | None]:
 
 
 def planned_names(ava_name: str) -> dict[str, str]:
-    """The six objects' names enabling gives for an AVA of this name, as init and dialin-setup
-    name them (the DID pool's is the fictional range its number comes from)."""
-    short = _short(ava_name)
+    """The six objects' names enabling gives a new line for an AVA of this name: the AVA's whole
+    name, cut at a word only when long (the DID pool's is the fictional range its number comes
+    from). A line already made keeps the names it has (voice_only.config)."""
+    return _names(_short(ava_name))
+
+
+def init_names(ava_name: str) -> dict[str, str]:
+    """The names the bundled init writes in config.json: the AVA's name cut at 40 characters,
+    mid-word (tester-config.js avaShortName). A line made before 2026-12-11 has these."""
+    return _names(_bare(ava_name)[:_INIT_CUT])
+
+
+def _names(short: str) -> dict[str, str]:
     return {
         TRUNK: TRUNK_NAME,
         DID_POOL: NUMBER_RANGE,
@@ -286,9 +300,20 @@ def shown(config: dict, flows: Mapping[str, str]) -> dict:
     return out
 
 
+def _bare(ava_name: str) -> str:
+    return re.sub(r"\s+AVA\Z", "", ava_name, flags=re.IGNORECASE)
+
+
 def _short(ava_name: str) -> str:
-    """The AVA's name as init and dialin-setup shorten it for a flow's or a route's name."""
-    return re.sub(r"\s+AVA\Z", "", ava_name, flags=re.IGNORECASE)[:_SHORT_NAME]
+    """The AVA's name for a new line's flow and route names: whole, without a trailing "AVA";
+    past _NAME_CAP characters cut at the last word that fits, never ending on a separator, and
+    cut at the cap only when there is no word to cut at."""
+    name = _bare(ava_name).strip()
+    if len(name) <= _NAME_CAP:
+        return name
+    head = name[: _NAME_CAP + 1]
+    cut = head.rsplit(" ", 1)[0] if " " in head else name[:_NAME_CAP]
+    return cut.rstrip(_TRAILING) or name[:_NAME_CAP]
 
 
 def for_teardown(config: dict, deletable: Collection[str]) -> dict:

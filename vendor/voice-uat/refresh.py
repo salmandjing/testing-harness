@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the six
+that differ only in case), extracts the kept files into a temporary folder and applies the seven
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -122,6 +122,24 @@ JOB_REASON_EDITS = (
         "  runSiblingCli,\n  siblingReason,  // exported for the harness's test (edit 5)\n  trunkTransportIsTls,\n};\n",  # noqa: E501
     ),
 )
+
+OPENAI_CLIENT_JS = f"{MAIN}/scripts/lib/openai-client.js"
+# Edit 7: OpenAI may not have a call's stereo recording ready the moment the call ends. Its
+# download answered "not ready" with a 400 (seen 2026-12-11) and his client gave up after 4.5 s,
+# so the call kept no recording. The download now waits it out: a 400 is retried too, up to
+# eight tries over about 42 s.
+STEREO_WAIT_EDITS = (
+    (
+        "const RETRYABLE_CONTENT_STATUSES = new Set([202, 404, 409, 429, 500, 502, 503, 504]);\n",
+        "// Testing harness: a recording not ready yet may answer 400 (vendor/voice-uat/README.md, edit 7).\n"  # noqa: E501
+        "const RETRYABLE_CONTENT_STATUSES = new Set([202, 400, 404, 409, 429, 500, 502, 503, 504]);\n",  # noqa: E501
+    ),
+    (
+        "  async downloadLiveSessionContent(sessionId, { retries = 2, retryDelayMs = 1500 } = {}) {\n",  # noqa: E501
+        "  async downloadLiveSessionContent(sessionId, { retries = 7, retryDelayMs = 1500 } = {}) {  // edit 7: about 42 s\n",  # noqa: E501
+    ),
+)
+
 
 RENDER_JS = f"{MAIN}/scripts/lib/render.js"
 BOT_TEMPLATE = f"{MAIN}/templates/flows/uat-bot.yaml"
@@ -293,6 +311,21 @@ def pass_the_ava_its_start_values(root: Path) -> None:
         path.write_bytes(text.replace(old, new).encode("utf-8"))
 
 
+def wait_for_the_stereo_recording(root: Path) -> None:
+    """Edit 7: openai-client.js waits longer for a call's stereo recording, a 400 included."""
+    path = root / OPENAI_CLIENT_JS
+    text = path.read_bytes().decode("utf-8")
+    for old, new in STEREO_WAIT_EDITS:
+        count = text.count(old)
+        if count != 1:
+            sys.exit(
+                f"Stopped at edit 7 (openai-client.js stereo download): a line occurs {count} "
+                f"times: {old.strip()[:60]}"
+            )
+        text = text.replace(old, new)
+    path.write_bytes(text.encode("utf-8"))
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -321,6 +354,7 @@ def main(argv: list[str]) -> None:
         send_one_dtmf_key_per_event(work)
         say_why_an_archy_job_failed(work)
         pass_the_ava_its_start_values(work)
+        wait_for_the_stereo_recording(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

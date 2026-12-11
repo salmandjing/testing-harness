@@ -146,6 +146,10 @@ schema for the next line. The same goes for new start values on a template line.
    trunk, the number and the score schema are reused when the org has them; the line's own bot
    flow (it reaches the AVA with no keypress in front), inbound flow and route are made. A
    `change:` line means enabling would update an object already there: name it in the question.
+   Read back the `Test numbers:` line too: each line takes one of ten fictional numbers. When
+   few are free, say so, with the `in use:` lines not this project's (another project's line,
+   or one left behind). Never offer to delete one: its project removes it, or a person does in
+   Genesys Cloud.
    A line saying voice-enable would stop: fix its cause first, as in 1.
 3. **The org question**, in one message, naming: the command
    (`voice-enable --ava <key> --confirm-apply`, with `--site` when chosen), the org by key and

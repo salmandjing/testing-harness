@@ -50,7 +50,8 @@ from voice_kit import (
     write_key,
 )
 
-from testing_harness import cli_voice, voice_reuse
+from testing_harness import cli_voice, voice_numbers, voice_reuse
+from testing_harness.harness.client import HarnessError
 from testing_harness.voice_cli import MAIN
 from testing_harness.voice_config import LABELS
 
@@ -252,3 +253,79 @@ def test_an_ava_already_on_is_not_ready_and_says_what_it_uses(tmp_path, folder, 
     assert lines[0] == f"Voice testing is already on for orders in test ({ORG_NAME}); it uses:"
     assert any("voice testing is already on for orders: voice-cleanup --ava orders --line-only"
                in line for line in lines)  # fmt: skip
+
+
+# The ten fictional test numbers: each line needs one of its own, so an org has room for ten
+# lines. On 2026-12-11 six were taken, two by lines no project here knew of.
+def _route(route_id: str, name: str, *numbers: str) -> dict:
+    return {"id": route_id, "name": name, "numbers": list(numbers)}
+
+
+def test_it_says_how_many_of_the_ten_test_numbers_are_free(tmp_path, folder, root):
+    # Act: an org with no call route on any of them
+    _, lines = _plan(_project(), _Scratch(_answers(_dry())), root, folder, tmp_path)
+
+    # Assert
+    assert voice_numbers.free_line(10, "test") in lines
+
+
+def test_it_names_the_route_on_each_test_number_in_use_and_whose_it_is(tmp_path, folder, root):
+    # Arrange: this project's line, another line, and a real number that is not a test number
+    _workspace(folder)
+    routes = [
+        _route(IDS[CALL_ROUTE], NAMES[CALL_ROUTE], "+442079460120"),
+        _route("route-x", "Voice UAT - Old Line dial-in", "+442079460123"),
+        _route("route-r", "Main line", "+13175550100"),
+    ]
+    scratch = _Scratch(_answers(_dry(**SHARED_STEPS)))
+
+    # Act
+    _, lines = _plan(_set_up(_project()), scratch, root, folder, tmp_path,
+                     org=Org_(routes=routes))  # fmt: skip
+
+    # Assert
+    assert voice_numbers.free_line(8, "test") in lines
+    said = "\n".join(lines)
+    assert (
+        f"  in use: +442079460120 by call route {NAMES[CALL_ROUTE]} ({IDS[CALL_ROUTE]}): "
+        f"{voice_numbers.OURS}" in said
+    )
+    assert (
+        f"  in use: +442079460123 by call route Voice UAT - Old Line dial-in (route-x): "
+        f"{voice_numbers.NOT_OURS}" in said
+    )
+    assert "+13175550100" not in said
+    assert lines.count(voice_numbers.NOT_OURS_FIX) == 1
+
+
+def test_a_failed_read_of_the_routes_still_lists_what_would_be_made(tmp_path, folder, root):
+    # Arrange
+    org = Org_(routes=HarnessError("list_call_routes: 403 missing permission"))
+
+    # Act
+    ready, lines = _plan(_project(), _Scratch(_answers(_dry())), root, folder, tmp_path, org=org)
+
+    # Assert
+    assert ready
+    assert any(line.startswith("Test numbers: not read (") for line in lines)
+    assert "In all: 0 reused, 6 made." in lines
+
+
+def test_when_every_test_number_is_taken_the_refusal_says_how_to_free_one(tmp_path, folder, root):
+    # Arrange: dialin-setup blocks the number, naming a --number option this tool does not have
+    dry = _dry(did_pool="blocked")
+    dry["steps"] = [
+        {**s, "detail": "+442079460120 and every spare fictional number from +442079460120 to "
+                        "+442079460129 are routed already; pick one with --number."}
+        if s["step"] == "did_pool" else s
+        for s in dry["steps"]
+    ]  # fmt: skip
+
+    # Act
+    ready, lines = _plan(_project(), _Scratch(_answers(dry)), root, folder, tmp_path)
+
+    # Assert
+    assert not ready
+    refused = next(line for line in lines if line.startswith("voice-enable would stop"))
+    assert "--number" not in refused
+    assert voice_numbers.ALL_TAKEN in refused

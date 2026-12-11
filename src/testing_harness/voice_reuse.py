@@ -21,7 +21,7 @@ import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from testing_harness import voice_setup, voice_state
+from testing_harness import voice_numbers, voice_setup, voice_state
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_cli import MAIN, VoiceRunner
@@ -121,6 +121,7 @@ def plan(
     lines = [f"voice-enable --confirm-apply for {ava} in {where} would:"]
     lines += [_said(step, owned, yours) for step in _steps(planned)]
     lines.append(_tally(_steps(planned)))
+    lines += voice_numbers.said(session, owned)
     if on:
         lines[0] = f"Voice testing is already on for {ava} in {where}; it uses:"
         refused = (

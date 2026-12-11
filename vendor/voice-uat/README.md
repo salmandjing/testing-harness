@@ -54,7 +54,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The six edits to his code
+## The seven edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -116,6 +116,14 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    render. His `bot_flow.call.inputs` is a different thing (what the inbound flow passes the bot
    flow) and is unchanged.
 
+7. `aux-ava-voice-tests/scripts/lib/openai-client.js`: `downloadLiveSessionContent` waits longer
+   for a call's stereo recording. OpenAI may not have it ready the moment the call ends: on
+   2026-12-11 one call's download answered `invalid_request_error`, his client gave up after
+   4.5 s, and the call kept no recording, although the same download worked later. A 400 is now
+   retried like a 404, and the default goes from 2 retries to 7 (eight tries over about 42 s,
+   1.5 s longer each time). A recording that never comes is still given up, and the call is
+   kept without it as before. Two lines are replaced.
+
 Nothing else in his files is changed.
 
 ## Taking a newer zip
@@ -129,7 +137,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the six edits there, and stops naming the edit if its target is not found exactly
+3. applies the seven edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

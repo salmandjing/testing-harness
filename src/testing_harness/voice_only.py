@@ -242,9 +242,17 @@ def config(held: dict, facts: dict, session: Session) -> dict:
         end_phrases=list(aimed.get("endPhrases") or []),
     )
     genesys = dict(filled["genesys"])
+    # what a setup already made keeps its name (the bundled setup finds its bot flow by name):
+    # the name the project's records hold (voice_state.made_names, in facts["made"]: it outlives
+    # the id enable clears in config.json), else the one config.json holds by an id. What is new
+    # is named after the AVA's whole name, not init's cut (voice_config.planned_names).
+    recorded = dict(facts.get("made") or {})
+    saved = voice_config.object_ids(held)
+    named = planned_names(aimed["agentName"])
     for key in _OWN:
         block = dict(genesys.get(_NAME_AT[key]) or {})
-        genesys[_NAME_AT[key]] = {**block, "name": _own(block.get("name"))}
+        kept = _own(block.get("name")) if saved.get(key) else None
+        genesys[_NAME_AT[key]] = {**block, "name": recorded.get(key) or kept or named[key]}
     # the AVA's start values the scan checked (voice_inputs), passed by the template bot flow;
     # none given leaves config.json as the bundled template knows it
     inputs = dict(facts.get("inputs") or {})

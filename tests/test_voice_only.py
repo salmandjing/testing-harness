@@ -22,6 +22,7 @@ from voice_kit import (
     EVERY_STEP_KEPT,
     IDS,
     INBOUND_FLOW,
+    NAMES,
     NO_PERMISSION,
     ORG_ID,
     SCHEMA,
@@ -36,14 +37,18 @@ from voice_kit import (
     _fake,
     _launch,
     _out,
+    _project,
     _project_folder,
+    _record,
     _session,
+    _set_up,
     _written,
 )
 
 from test_voice_setup import BEFORE_ROUTE, CREATE_ROUTE, ROUTE_MADE
 from testing_harness import (
     voice_cli,
+    voice_config,
     voice_golden,
     voice_only,
     voice_plan,
@@ -394,6 +399,95 @@ def test_the_shared_objects_keep_their_names_and_the_three_own_ones_say_standalo
     assert names[BOT_FLOW] == f"Voice UAT (standalone) - {NAME} Bot"
     assert names[INBOUND_FLOW].startswith("Voice UAT (standalone) - ")
     assert names[CALL_ROUTE].startswith("Voice UAT (standalone) - ")
+
+
+LONG = "AXL - Healthcare - Appointment Reschedule"  # 41 characters: init cuts it mid-word
+
+
+def _facts() -> dict:
+    return {
+        "target": {"agentId": AGENT, "agentName": LONG, "endPhrases": []},
+        "orgName": "Example Test Org",
+        "site": {"id": "site-1", "name": "Main Site"},
+    }
+
+
+def _line_config(held: dict, tmp_path) -> dict:
+    return voice_only.config(held, _facts(), _session(Org_(), tmp_path))
+
+
+def _cleaned_line_only(project: Project) -> Project:
+    return _record(project, voice_state.VOICE_CLEANUP_STAGE, status="pass", ava="orders",
+                   summary="Test line removed", scope="line", deletedIds=[IDS[k] for k in
+                   (BOT_FLOW, INBOUND_FLOW, CALL_ROUTE)])  # fmt: skip
+
+
+def _init_config(**ids) -> dict:
+    names = voice_config.init_names(LONG)
+    blocks = {"bot_flow": BOT_FLOW, "inbound_flow": INBOUND_FLOW, "call_route": CALL_ROUTE}
+    return {
+        "ava": {"name": LONG},
+        "genesys": {
+            block: {"id": ids.get(block), "name": names[key]} for block, key in blocks.items()
+        },
+    }
+
+
+def test_a_new_template_line_is_named_after_the_whole_ava_name(tmp_path):
+    # Act: config.json as the bundled init wrote it, its names cut at 40 characters
+    filled = _line_config(_init_config(), tmp_path)
+
+    # Assert
+    genesys = filled["genesys"]
+    assert genesys["bot_flow"]["name"] == f"Voice UAT (standalone) - {LONG} Bot"
+    assert genesys["inbound_flow"]["name"] == f"Voice UAT (standalone) - {LONG} Inbound (dial-in)"
+    assert genesys["call_route"]["name"] == f"Voice UAT (standalone) - {LONG} dial-in"
+
+
+def test_a_line_already_made_keeps_its_names_so_setup_finds_it_again(tmp_path):
+    # Arrange: a line made before, under the cut names; setup finds its bot flow by name
+    held = _init_config(bot_flow="bot-1", inbound_flow="in-1", call_route="route-1")
+
+    # Act
+    filled = _line_config(held, tmp_path)
+
+    # Assert
+    cut = voice_only.planned_names(LONG[:40])
+    for block, key in (("bot_flow", BOT_FLOW), ("inbound_flow", INBOUND_FLOW),
+                       ("call_route", CALL_ROUTE)):  # fmt: skip
+        assert filled["genesys"][block]["name"] == cut[key]
+
+
+def test_a_half_made_line_keeps_its_names_after_its_ids_were_cleared(tmp_path):
+    # Arrange: an earlier attempt made the bot flow under init's cut name and failed later; a
+    # second attempt was refused after enable cleared config.json's bot flow id, so only the
+    # project's record still says the flow exists (review, 2026-12-11)
+    cut = voice_only.planned_names(LONG[:40])
+    project = _set_up(
+        _project(), "fail", created=(BOT_FLOW,), objects={BOT_FLOW: "bot-1"},
+        names={**NAMES, BOT_FLOW: cut[BOT_FLOW]},
+    )  # fmt: skip
+    made = voice_state.made_names(project, "orders", "test")
+
+    # Act
+    filled = voice_only.config(_init_config(), {**_facts(), "made": made},
+                               _session(Org_(), tmp_path))  # fmt: skip
+
+    # Assert: the bot flow keeps the name the setup finds it by; what is new gets the whole name
+    assert made == {BOT_FLOW: cut[BOT_FLOW]}
+    assert filled["genesys"]["bot_flow"]["name"] == cut[BOT_FLOW]
+    assert (
+        filled["genesys"]["inbound_flow"]["name"]
+        == f"Voice UAT (standalone) - {LONG} Inbound (dial-in)"
+    )
+
+
+def test_what_a_cleanup_removed_is_no_longer_held_to_its_old_name():
+    # Arrange: a line made, then removed with --line-only
+    project = _cleaned_line_only(_set_up(_project()))
+
+    # Assert
+    assert voice_state.made_names(project, "orders", "test") == {}
 
 
 def _on(tmp_path, folder, root) -> Project:
