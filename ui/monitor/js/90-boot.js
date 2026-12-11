@@ -120,10 +120,11 @@ function footerEl() {
     PAGE.generatedAt ? h("span", { class: "num" }, "Page made " + fmtWhen(PAGE.generatedAt)) : h("span", null)));
 }
 
-// Everything folded prints open, each chart drawn first (a chart draws when its row opens); a
-// call's timeline prints only when you opened that call (the print styles).
+// Every folded row prints open, each chart drawn first (a chart draws when its row opens). The
+// calls in the list are left as they are, so a call's timeline prints only when you opened that
+// call: the toggle sent here would otherwise open and fill every call in the list.
 function printPage() {
-  const shut = [...document.querySelectorAll("details:not([open])")];
+  const shut = [...document.querySelectorAll("details:not([open]):not(.mon-call)")];
   shut.forEach((d) => { d.open = true; d.dispatchEvent(new Event("toggle")); });
   window.addEventListener("afterprint", () => shut.forEach((d) => { d.open = false; }), { once: true });
   window.print();
