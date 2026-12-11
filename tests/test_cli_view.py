@@ -25,7 +25,7 @@ def project(tmp_path) -> Path:
 def opened(monkeypatch) -> list[str]:
     """Every address `view` asked the browser to open, in order; no browser is opened."""
     seen: list[str] = []
-    monkeypatch.setattr(cli_view.webbrowser, "open", lambda address: seen.append(address) or True)
+    monkeypatch.setattr(cli_view, "_open", lambda address: seen.append(address) or True)
     return seen
 
 
@@ -106,7 +106,7 @@ def test_stop_stops_the_server_and_writes_no_page(project, opened, monkeypatch, 
 
 def test_a_browser_that_cannot_be_opened_is_said(project, monkeypatch, capsys):
     served(monkeypatch)
-    monkeypatch.setattr(cli_view.webbrowser, "open", lambda address: False)
+    monkeypatch.setattr(cli_view, "_open", lambda address: False)
     assert view(project) == 0
     assert capsys.readouterr().out.splitlines() == [f"page: {LINK}", cli_view.NOT_OPENED]
 

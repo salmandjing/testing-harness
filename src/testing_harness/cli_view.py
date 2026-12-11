@@ -14,6 +14,8 @@ cannot start, the page opens from its file and `view` says so.
 from __future__ import annotations
 
 import argparse
+import subprocess
+import sys
 import webbrowser
 from pathlib import Path
 
@@ -56,9 +58,22 @@ def _view(ctx: Context) -> int:
         print(note)
     if target and ctx.args.no_open:
         print("this address opens the page once: run view again for another")
-    if not ctx.args.no_open and not webbrowser.open(address):
+    if not ctx.args.no_open and not _open(address):
         print(NOT_OPENED)
     return EXIT_OK
+
+
+def _open(address: str) -> bool:
+    """Open the address in the default browser; whether it was handed over. On macOS the
+    system's `open` does it: Python's own opener goes through AppleScript there, which a
+    terminal without the Automation permission runs to no effect while reporting success."""
+    if sys.platform == "darwin":
+        try:
+            done = subprocess.run(["/usr/bin/open", address], capture_output=True, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return webbrowser.open(address)
+        return done.returncode == 0 or webbrowser.open(address)
+    return webbrowser.open(address)
 
 
 def _served(path: Path) -> tuple[str | None, str]:
