@@ -23,6 +23,17 @@ function siblingReason(json, code) {
     if (!Array.isArray(json?.[key]) || !json[key].length) continue;
     parts.push(json[key].slice(0, 3).map((item) => (typeof item === 'string' ? item : item?.message || item?.detail || item?.rule || '')).filter(Boolean).join('; '));
   }
+  // Testing harness: a failed Archy job says why in job.messages (vendor/voice-uat/README.md, edit 5).
+  const job = json?.job && typeof json.job === 'object' ? json.job : null;
+  if (job && job.ok === false) {
+    const said = Array.isArray(job.messages) ? job.messages : [];
+    const errors = said.filter((item) => item?.type === 'Error');
+    parts.push(job.timedOut ? 'Archy job timed out' : `Archy job ${job.status || 'failed'}`);
+    for (const item of (errors.length ? errors : said).slice(0, 3)) {
+      const detail = (item?.details || []).map((d) => d?.errorMessage || d?.statusMessage).filter(Boolean)[0];
+      parts.push([item?.text, detail].filter(Boolean).join(': '));
+    }
+  }
   if (!parts.filter(Boolean).length) parts.push(`exit ${code}`);
   return scrubText(parts.filter(Boolean).join(' | ')).slice(0, 400);
 }
@@ -253,5 +264,6 @@ module.exports = {
   checkDialInTrunk,
   checkEvaluationStorage,
   runSiblingCli,
+  siblingReason,  // exported for the harness's test (edit 5)
   trunkTransportIsTls,
 };

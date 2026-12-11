@@ -24,7 +24,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from testing_harness import monitor_target, voice_config, voice_golden, voice_state
+from testing_harness import monitor_target, voice_config, voice_golden, voice_inputs, voice_state
 from testing_harness.harness.client import HarnessError, McpHarnessReader
 from testing_harness.project import Project, Record
 from testing_harness.session import FLOW_DIVISION_ENV, Session
@@ -157,15 +157,27 @@ def _evidence(agent_id: str, agent_name: str, version: dict, org_id: str) -> dic
             str(e["message"]) for e in events if e.get("type") in _END_EVENTS and e.get("message")
         ],
         "orgId": org_id,
+        # the AVA's start inputs, name to type: a template line passes the ones --input gives
+        "inputs": voice_inputs.offered(definition),
     }
 
 
 def _named_lines(ava: str, org: str, evidence: dict) -> list[str]:
     tools = ", ".join(evidence["tools"]) or "none"
+    inputs = evidence.get("inputs") or {}
+    takes = (
+        [
+            f"  its start values: {', '.join(f'{n} ({k})' for n, k in inputs.items())}: a "
+            "template test line passes only the ones voice-enable --input NAME=VALUE gives"
+        ]
+        if inputs
+        else []
+    )
     return [
         f"voice target: {ava} in {org} is {evidence['agentName']} ({evidence['agentId']}), "
         f"ProductionReady version {evidence['version']}",
         f"  its tools: {tools}",
+        *takes,
         "  every test call runs these tools for real: go on only when each is safe to run with "
         "made-up callers",
         "  read only: the AVA was not changed, and a voice test never changes it",
@@ -232,7 +244,11 @@ def config(held: dict, facts: dict, session: Session) -> dict:
     for key in _OWN:
         block = dict(genesys.get(_NAME_AT[key]) or {})
         genesys[_NAME_AT[key]] = {**block, "name": _own(block.get("name"))}
-    genesys["bot_flow"] = {**genesys["bot_flow"], "source": "template"}
+    # the AVA's start values the scan checked (voice_inputs), passed by the template bot flow;
+    # none given leaves config.json as the bundled template knows it
+    inputs = dict(facts.get("inputs") or {})
+    passed = {"ava_inputs": inputs} if inputs else {}
+    genesys["bot_flow"] = {**genesys["bot_flow"], "source": "template", **passed}
     genesys["tts"] = {**genesys["tts"], "copied_from": None}
     return {**filled, "genesys": genesys}
 

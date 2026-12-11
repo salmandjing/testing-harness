@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the three
+that differ only in case), extracts the kept files into a temporary folder and applies the six
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -94,6 +94,70 @@ DTMF_EDITS = (
     (
         "String(event.digits ?? event.dtmf ?? '')",
         "String(event.event ?? event.digits ?? event.dtmf ?? '')",
+    ),
+)
+
+
+GC_OPS_JS = f"{MAIN}/scripts/lib/gc-ops.js"
+# Edit 5: a failed Archy job (gc-architect flow-import) gives its reason in job.messages, which
+# siblingReason never read, so a failed bot flow import showed only "exit 1".
+JOB_REASON_EDITS = (
+    (
+        "  if (!parts.filter(Boolean).length) parts.push(`exit ${code}`);\n",
+        "  // Testing harness: a failed Archy job says why in job.messages (vendor/voice-uat/README.md, edit 5).\n"  # noqa: E501
+        "  const job = json?.job && typeof json.job === 'object' ? json.job : null;\n"
+        "  if (job && job.ok === false) {\n"
+        "    const said = Array.isArray(job.messages) ? job.messages : [];\n"
+        "    const errors = said.filter((item) => item?.type === 'Error');\n"
+        "    parts.push(job.timedOut ? 'Archy job timed out' : `Archy job ${job.status || 'failed'}`);\n"  # noqa: E501
+        "    for (const item of (errors.length ? errors : said).slice(0, 3)) {\n"
+        "      const detail = (item?.details || []).map((d) => d?.errorMessage || d?.statusMessage).filter(Boolean)[0];\n"  # noqa: E501
+        "      parts.push([item?.text, detail].filter(Boolean).join(': '));\n"
+        "    }\n"
+        "  }\n"
+        "  if (!parts.filter(Boolean).length) parts.push(`exit ${code}`);\n",
+    ),
+    (
+        "  runSiblingCli,\n  trunkTransportIsTls,\n};\n",
+        "  runSiblingCli,\n  siblingReason,  // exported for the harness's test (edit 5)\n  trunkTransportIsTls,\n};\n",  # noqa: E501
+    ),
+)
+
+RENDER_JS = f"{MAIN}/scripts/lib/render.js"
+BOT_TEMPLATE = f"{MAIN}/templates/flows/uat-bot.yaml"
+# Edit 6: the template bot flow called the AVA with `inputs: {}`, so an AVA that reads start
+# values (a lead id, a name) was always reached without them. It now passes the values
+# config.genesys.bot_flow.ava_inputs holds ({name: {kind, value}}), each a literal of its type.
+START_VALUE_EDITS = (
+    (
+        BOT_TEMPLATE,
+        # his template has CRLF line ends
+        "                  ver_latestPublished:\r\n                    inputs: {}\r\n",
+        "                  ver_latestPublished:\r\n                    {{AVA_INPUTS}}\r\n",
+    ),
+    (
+        RENDER_JS,
+        "function inboundStartActions(genesys) {\n",
+        "// Testing harness: the AVA's start values on the template bot flow (vendor/voice-uat/README.md, edit 6).\n"  # noqa: E501
+        "function avaInputBlock(inputs) {\n"
+        "  const entries = Object.entries(inputs || {});\n"
+        "  if (!entries.length) return 'inputs: {}';\n"
+        "  const lines = entries.map(([name, held]) => {\n"
+        "    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new SafeError(`bot_flow.ava_inputs: ${name} is not an AVA input name.`, 'CONFIG_INVALID');\n"  # noqa: E501
+        "    const value = held?.value;\n"
+        "    const bare = typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));\n"  # noqa: E501
+        "    return `  ${name}:\\n    lit: ${bare ? String(value) : `\"${yamlEscape(architectString(value ?? ''))}\"`}`;\n"  # noqa: E501
+        "  });\n"
+        "  return `inputs:\\n${lines.join('\\n')}`;\n"
+        "}\n"
+        "\n"
+        "function inboundStartActions(genesys) {\n",
+    ),
+    (
+        RENDER_JS,
+        "  const blocks = { ...botCallBlocks(genesys.bot_flow?.call, lead, missing) };\n",
+        "  const blocks = { ...botCallBlocks(genesys.bot_flow?.call, lead, missing) };\n"
+        "  blocks.AVA_INPUTS = avaInputBlock(genesys.bot_flow?.ava_inputs);  // edit 6\n",
     ),
 )
 
@@ -200,6 +264,35 @@ def send_one_dtmf_key_per_event(root: Path) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
+def say_why_an_archy_job_failed(root: Path) -> None:
+    """Edit 5: gc-ops.js siblingReason reads a failed Archy job's messages."""
+    path = root / GC_OPS_JS
+    text = path.read_bytes().decode("utf-8")
+    for old, new in JOB_REASON_EDITS:
+        count = text.count(old)
+        if count != 1:
+            sys.exit(
+                f"Stopped at edit 5 (gc-ops.js siblingReason): a line occurs {count} times: "
+                f"{old.strip()[:60]}"
+            )
+        text = text.replace(old, new)
+    path.write_bytes(text.encode("utf-8"))
+
+
+def pass_the_ava_its_start_values(root: Path) -> None:
+    """Edit 6: the template bot flow passes the AVA the start values config.json holds."""
+    for name, old, new in START_VALUE_EDITS:
+        path = root / name
+        text = path.read_bytes().decode("utf-8")
+        count = text.count(old)
+        if count != 1:
+            sys.exit(
+                f"Stopped at edit 6 (start values, {path.name}): a line occurs {count} times: "
+                f"{old.strip()[:60]}"
+            )
+        path.write_bytes(text.replace(old, new).encode("utf-8"))
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -226,6 +319,8 @@ def main(argv: list[str]) -> None:
         guard_short_label(work)
         keep_passing_calls_at_one_judging(work)
         send_one_dtmf_key_per_event(work)
+        say_why_an_archy_job_failed(work)
+        pass_the_ava_its_start_values(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

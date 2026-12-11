@@ -61,6 +61,19 @@ function botCallBlocks(call, lead, missing) {
   };
 }
 
+// Testing harness: the AVA's start values on the template bot flow (vendor/voice-uat/README.md, edit 6).
+function avaInputBlock(inputs) {
+  const entries = Object.entries(inputs || {});
+  if (!entries.length) return 'inputs: {}';
+  const lines = entries.map(([name, held]) => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new SafeError(`bot_flow.ava_inputs: ${name} is not an AVA input name.`, 'CONFIG_INVALID');
+    const value = held?.value;
+    const bare = typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
+    return `  ${name}:\n    lit: ${bare ? String(value) : `"${yamlEscape(architectString(value ?? ''))}"`}`;
+  });
+  return `inputs:\n${lines.join('\n')}`;
+}
+
 function inboundStartActions(genesys) {
   const actions = [];
   if (genesys.outbound_transcription === true || genesys.inbound_transcription === true) {
@@ -80,6 +93,7 @@ function inboundStartActions(genesys) {
 function renderBlocks(config, { lead = null, missing = new Set() } = {}) {
   const genesys = config.genesys || {};
   const blocks = { ...botCallBlocks(genesys.bot_flow?.call, lead, missing) };
+  blocks.AVA_INPUTS = avaInputBlock(genesys.bot_flow?.ava_inputs);  // edit 6
   const start = inboundStartActions(genesys);
   if (start) {
     blocks.OUTBOUND_START_ACTIONS = start;

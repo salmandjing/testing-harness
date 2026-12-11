@@ -25,7 +25,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -108,11 +108,13 @@ def enable(
     sleep: Callable[[float], object] = time.sleep,
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
+    inputs: Mapping[str, str] | None = None,
 ) -> tuple[Project, list[str]]:
     """Turn voice testing on for `ava` in the session's org and record it: on a template test
-    line, or with `inbound_flow` through that inbound call flow of the org (and `bot_flow`, the
-    bot flow that carries the AVA's turns), both used as they are. A refusal before the dry run
-    writes nothing to the org or the project file."""
+    line (passing the AVA the start values `inputs`, voice_inputs), or with `inbound_flow`
+    through that inbound call flow of the org (and `bot_flow`, the bot flow that carries the
+    AVA's turns), both used as they are. A refusal before the dry run writes nothing to the org
+    or the project file."""
     org = session.org
     refuse_production(project, org)
     voice_only.refuse_switch(project, ava, org, existing=inbound_flow is not None)
@@ -124,14 +126,16 @@ def enable(
     _refuse_elsewhere(project, ava, org)
     ready, lines, facts = scan(
         project, ava, session, cli, root=root, site=site, inbound_flow=inbound_flow,
-        bot_flow=bot_flow,
+        bot_flow=bot_flow, inputs=inputs,
     )  # fmt: skip
     if not ready:
         missing = "\n".join(line for line in lines if line.startswith("missing:"))
         raise VoiceRefused(f"voice-enable needs these first:\n{missing}")
     folder = voice_state.suite_dir(workspace, ava)
     division = _prepare(ava, session, cli, folder, facts)
-    outcome = _provision(cli, ava, folder, division["id"] or "", sleep, facts.get("line"))
+    outcome = _provision(
+        cli, ava, folder, division["id"] or "", sleep, facts.get("line"), facts.get("inputs")
+    )
     after, lines = _record(project, ava, session, at, folder, facts, outcome)
     if outcome.stopped is not None:  # recorded with what it created: the command writes it
         then = f"voice-cleanup --org {org} --ava {ava} lists what it created"
@@ -182,7 +186,13 @@ def _export(cli: VoiceRunner, folder: Path, flow_id, kind: str) -> tuple[str, di
 
 
 def _provision(
-    cli, slug: str, folder: Path, division_id: str, sleep, line: dict | None = None
+    cli,
+    slug: str,
+    folder: Path,
+    division_id: str,
+    sleep,
+    line: dict | None = None,
+    inputs: Mapping | None = None,
 ) -> _Outcome:
     """dialin-setup's dry run, then the apply and gc-check. A refusal of the dry run (a blocked
     step, a failed check, or for a `line` through flows of the org a plan that would not keep
@@ -192,7 +202,11 @@ def _provision(
     terminate and a hang-up are interrupts too) or a fault that stops the apply or its check,
     which is kept as the outcome's `stopped` (no org is read after it)."""
     planned = cli.run(MAIN, "dialin-setup", "--slug", slug)
-    refused = _plan_refused(planned) or _flows_not_kept(planned, line)
+    refused = (
+        _plan_refused(planned)
+        or _flows_not_kept(planned, line)
+        or _start_values_not_passed(planned, inputs)
+    )
     if refused is not None:
         return _Outcome(refused, frozenset())
     actions = _actions(planned)
@@ -269,6 +283,26 @@ def _flows_not_kept(planned: dict, line: dict | None) -> str | None:
             "still in the org and published, then run voice-enable again"
         )
     return None
+
+
+def _start_values_not_passed(planned: dict, inputs: Mapping | None) -> str | None:
+    """With start values to pass: why the dry run's plan may not be applied (None: it makes the
+    bot flow, so the bundled template renders them into it). dialin-setup keeps a bot flow it
+    finds under the template's name as it is (dialin-setup.js planFlow), and that one was made
+    without these values."""
+    if not inputs:
+        return None
+    steps = {s.get("step"): s for s in planned.get("steps") or [] if isinstance(s, dict)}
+    step = steps.get("bot_flow") or {}
+    if step.get("action") == "create":
+        return None
+    named = f" {step.get('name')}" if step.get("name") else ""
+    return (
+        f"the test line's bot flow{named} is already in the org and would be kept as it is, "
+        "so it would not pass the AVA the --input start values: nothing was applied. "
+        "voice-cleanup removes it (with --confirm-delete); then run voice-enable again with "
+        "--input"
+    )
 
 
 def _apply(cli, slug: str, folder: Path, division_id: str, sleep, done: _Applied) -> str | None:
@@ -426,6 +460,7 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         "names": names,
         "created": [key for key in OBJECTS if key in mine],
         **({"line": dict(line)} if yours else {}),
+        **({"startValues": _start_values(facts)} if facts.get("inputs") else {}),
         **({"reason": reason} if reason else {}),
     }
     after, attempt = voice_state.append(
@@ -438,6 +473,11 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         evidence=evidence,
     )
     return after, _lines(ava, session.org, attempt, evidence, reused, mine)
+
+
+def _start_values(facts: dict) -> dict:
+    """The start values the template bot flow passes the AVA, name to value."""
+    return {name: held["value"] for name, held in facts["inputs"].items()}
 
 
 def _strayed(yours: dict[str, str], ids: dict[str, str | None]) -> str | None:
@@ -459,6 +499,9 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
     yours = set(voice_state.flows_of(evidence.get("line")).values())
     head = f"Voice setup attempt {attempt} for {ava} in {org}: {'pass' if passed else 'fail'}"
     lines = [f"{head} (number {evidence['number']}, site {evidence['site']})" if passed else head]
+    if evidence.get("startValues"):
+        given = ", ".join(f"{n}={v}" for n, v in evidence["startValues"].items())
+        lines.append(f"  start values the bot flow passes the AVA: {given}")
     if not passed:
         lines.append(f"  reason: {evidence['reason']}")
     for key in OBJECTS:

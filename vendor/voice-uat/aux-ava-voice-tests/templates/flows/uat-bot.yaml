@@ -102,7 +102,7 @@ botFlow:
               agenticVirtualAgent:
                 "{{avaName}}":
                   ver_latestPublished:
-                    inputs: {}
+                    {{AVA_INPUTS}}
                     exitReason:
                       var: Flow.ava_exit_reason
           - exitBotFlow:

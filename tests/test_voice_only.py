@@ -123,7 +123,7 @@ def _golden_file(folder: Path, data: dict | None = None) -> Path:
 
 
 def test_naming_an_ava_records_what_a_call_reaches_and_reads_only(tmp_path):
-    org = _org()
+    org = _org(inputs={"visit_id": "string", "returning": "boolean"})
 
     after, lines = voice_only.name(
         _project_file(), "appointments", _session(org, tmp_path), AGENT, at=AT
@@ -137,8 +137,10 @@ def test_naming_an_ava_records_what_a_call_reaches_and_reads_only(tmp_path):
         "tools": ["find_visit", "move_visit"],
         "endPhrases": [LAST_WORDS, "Please hold while I transfer you."],
         "orgId": ORG_ID,
+        "inputs": {"visit_id": "string", "returning": "boolean"},
     }
     assert set(org.calls) == {"get_ava", "get_latest_published_version"}
+    assert "its start values: visit_id (string), returning (boolean)" in lines[2]
     assert "ProductionReady version 4.0" in lines[0] and "was not changed" in lines[-1]
     assert "its tools: find_visit, move_visit" in lines[1]
     assert any("runs these tools for real" in line for line in lines)
