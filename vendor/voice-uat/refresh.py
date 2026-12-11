@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the seven
+that differ only in case), extracts the kept files into a temporary folder and applies the nine
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -138,6 +138,77 @@ STEREO_WAIT_EDITS = (
         "  async downloadLiveSessionContent(sessionId, { retries = 2, retryDelayMs = 1500 } = {}) {\n",  # noqa: E501
         "  async downloadLiveSessionContent(sessionId, { retries = 7, retryDelayMs = 1500 } = {}) {  // edit 7: about 42 s\n",  # noqa: E501
     ),
+)
+
+
+DIALIN_SETUP_JS = f"{MAIN}/scripts/lib/dialin-setup.js"
+# Edit 8: a call route in a division the credentials cannot see is missing from the route listing,
+# so a test number on it looked free and the create then failed ("already assigned to IVRConfig",
+# seen 2026-12-11). routesHolding also reads the number's DID assignment, which is org-wide.
+HIDDEN_ROUTE_EDITS = (
+    (
+        "const IVR_PATH = '/api/v2/architect/ivrs';\n",
+        "const IVR_PATH = '/api/v2/architect/ivrs';\n"
+        "const DID_PATH = '/api/v2/telephony/providers/edges/dids';  // edit 8\n",
+    ),
+    (
+        "  const { body } = await client.request('GET', IVR_PATH, { query: { dnis: number, pageSize: 25 } });\n"  # noqa: E501
+        "  return (body?.entities || []).filter((route) => routeHolds(route, number));\n",
+        "  const { body } = await client.request('GET', IVR_PATH, { query: { dnis: number, pageSize: 25 } });\n"  # noqa: E501
+        "  const seen = (body?.entities || []).filter((route) => routeHolds(route, number));\n"
+        "  // Testing harness: a route in a division these credentials cannot see is missing above; the number's DID assignment is org-wide and names it (vendor/voice-uat/README.md, edit 8).\n"  # noqa: E501
+        "  let dids = [];\n"
+        "  try {\n"
+        "    const answer = await client.request('GET', DID_PATH, { query: { phoneNumber: number, pageSize: 25 } });\n"  # noqa: E501
+        "    dids = answer?.body?.entities || [];\n"
+        "  } catch {\n"
+        "    dids = [];\n"
+        "  }\n"
+        "  const hidden = dids\n"
+        "    .filter((did) => did?.ownerType === 'IVR_CONFIG' && did.owner?.id && digits(did.phoneNumber) === digits(number) && !seen.some((route) => route.id === did.owner.id))\n"  # noqa: E501
+        "    .map((did) => ({ id: did.owner.id, name: did.owner.name || null, dnis: [number], openHoursFlow: null, viaDid: true }));\n"  # noqa: E501
+        "  return [...seen, ...hidden];\n",
+    ),
+    (
+        "  const ours = (route) => route.id === routeId || (inboundFlowId && route.openHoursFlow?.id === inboundFlowId);\n",  # noqa: E501
+        "  const ours = (route) => route.id === routeId || (inboundFlowId && route.openHoursFlow?.id === inboundFlowId)\n"  # noqa: E501
+        "    || (route.viaDid && Boolean(route.name) && route.name === configured(genesys.call_route?.name));  // edit 8: our own route, seen only by its DID\n",  # noqa: E501
+    ),
+    (
+        "  planDialInSetup,\n  probeTls,\n",
+        "  planDialInSetup,\n  probeTls,\n  routesHolding,  // exported for the harness's test (edit 8)\n",  # noqa: E501
+    ),
+)
+# Edit 9: a new call route takes a while to be listed, so its resolve found nothing, the setup was
+# recorded as failed and needed one more run (seen 2026-12-11). It now waits as a new flow's does.
+# The bot flow's label also stops naming a test copy (this tool calls the AVA itself).
+ROUTE_WAIT_EDITS = (
+    (
+        "async function planRoute({ client, config, number, owners, inboundFlowId, steps }) {\n",
+        "async function planRoute({ client, config, number, owners, inboundFlowId, steps, sleep }) {\n",  # noqa: E501
+    ),
+    (
+        "  if (!route) route = owners.find((candidate) => !inboundFlowId || candidate.openHoursFlow?.id === inboundFlowId) || null;\n",  # noqa: E501
+        "  if (!route) {\n"
+        "    // edit 9: our own route, seen only by its DID (not listed yet): read it by its id, never make a second\n"  # noqa: E501
+        "    const mine = owners.find((candidate) => candidate.viaDid && candidate.name && candidate.name === configured(genesys.call_route?.name));\n"  # noqa: E501
+        "    if (mine) route = (await getOptional(client, `${IVR_PATH}/${encodeURIComponent(mine.id)}`)) || mine;\n"  # noqa: E501
+        "  }\n"
+        "  if (!route) route = owners.find((candidate) => !inboundFlowId || candidate.openHoursFlow?.id === inboundFlowId) || null;\n",  # noqa: E501
+    ),
+    (
+        "'genesys.call_route.name': created.name, 'genesys.call_route.created_by_skill': true",
+        "'genesys.call_route.name': created.name || name, 'genesys.call_route.created_by_skill': true",  # noqa: E501
+    ),
+    (
+        "      const created = (await routesHolding(client, number))[0];\n",
+        "      const created = await waitFor(async () => (await routesHolding(client, number))[0], { attempts: 18, delayMs: 5000, sleep });  // edit 9\n",  # noqa: E501
+    ),
+    (
+        "  await planRoute({ client, config, number: dialNumber, owners, inboundFlowId, steps });\n",
+        "  await planRoute({ client, config, number: dialNumber, owners, inboundFlowId, steps, sleep });\n",  # noqa: E501
+    ),
+    ("'UAT bot flow (calls the AVA test copy)'", "'UAT bot flow (calls the AVA)'"),
 )
 
 
@@ -326,6 +397,27 @@ def wait_for_the_stereo_recording(root: Path) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
+def _apply(root: Path, name: str, edits: tuple, label: str) -> None:
+    path = root / name
+    text = path.read_bytes().decode("utf-8")
+    for old, new in edits:
+        count = text.count(old)
+        if count != 1:
+            sys.exit(f"Stopped at {label}: a line occurs {count} times: {old.strip()[:60]}")
+        text = text.replace(old, new)
+    path.write_bytes(text.encode("utf-8"))
+
+
+def see_routes_in_other_divisions(root: Path) -> None:
+    """Edit 8: dialin-setup.js routesHolding also reads the number's DID assignment."""
+    _apply(root, DIALIN_SETUP_JS, HIDDEN_ROUTE_EDITS, "edit 8 (dialin-setup.js routesHolding)")
+
+
+def wait_for_the_new_route(root: Path) -> None:
+    """Edit 9: dialin-setup.js waits for a new call route to be listed."""
+    _apply(root, DIALIN_SETUP_JS, ROUTE_WAIT_EDITS, "edit 9 (dialin-setup.js route wait)")
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -355,6 +447,8 @@ def main(argv: list[str]) -> None:
         say_why_an_archy_job_failed(work)
         pass_the_ava_its_start_values(work)
         wait_for_the_stereo_recording(work)
+        see_routes_in_other_divisions(work)
+        wait_for_the_new_route(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

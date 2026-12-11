@@ -122,3 +122,37 @@ def test_the_credentials_template_is_readable_by_its_owner_only(tmp_path):
     _make_template(path)
 
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "CLIENT_ID=abc\nCLIENT_SECRET=s3cret\nREGION=eu-west-1\n",
+        "export GENESYS_CLIENT_ID='abc'\n"
+        'export GENESYS_CLIENT_SECRET="s3cret"\nREGION=eu-west-1\n',
+        "client_id = abc\nclient_secret = s3cret\nregion = eu-west-1\n",
+    ],
+)
+def test_load_credentials_takes_key_equals_value_lines_too(tmp_path, text):
+    # Arrange: how a .env file is usually written (seen 2026-12-11: the label form was guessed)
+    _credentials(tmp_path, text)
+
+    # Act
+    region = load_credentials(tmp_path, "main")
+
+    # Assert
+    assert (os.environ[CLIENT_ID_ENV], os.environ[CLIENT_SECRET_ENV]) == ("abc", "s3cret")
+    assert region == "prod-euw1"
+
+
+def test_a_missing_line_is_named_with_the_three_lines_the_file_holds(tmp_path):
+    _credentials(tmp_path, "Client ID: abc\nRegion: us-east-1\n")
+
+    with pytest.raises(CredentialsError) as refused:
+        load_credentials(tmp_path, "main")
+
+    said = str(refused.value)
+    assert "lacks its Client Secret line" in said
+    assert str(tmp_path / "main.env") in said
+    assert "Client ID: " in said and "Client Secret: " in said and "Region: " in said
+    assert "abc" not in said

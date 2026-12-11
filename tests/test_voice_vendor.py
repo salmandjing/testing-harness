@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_seven_edits_to_his_code_are_in_place():
+def test_the_nine_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -61,6 +61,8 @@ def test_the_seven_edits_to_his_code_are_in_place():
     assert b"inputs: {}" not in bot and bot.count(b"{{AVA_INPUTS}}\r\n") == 1
     client = (MAIN / "scripts" / "lib" / "openai-client.js").read_text()
     assert client.count("new Set([202, 400, 404, ") == 1 and client.count("retries = 7,") == 1
+    setup = (MAIN / "scripts" / "lib" / "dialin-setup.js").read_text()
+    assert setup.count("const DID_PATH = ") == 1 and setup.count("routesHolding,  // exported") == 1
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -386,3 +388,92 @@ def test_a_recording_that_never_comes_is_given_up_within_a_minute():
     assert got["error"] == 400
     assert 5 <= got["asked"] <= 10
     assert 30_000 <= sum(got["waited"]) <= 60_000
+
+
+# Edit 8: a call route in a division the credentials cannot see is missing from the route
+# listing, so a test number on it looked free and the route create then failed ("already assigned
+# to IVRConfig ...", seen 2026-12-11). The number's DID assignment is org-wide and names the route.
+HOLDING = """
+const { routesHolding } = require(process.argv[1]);
+const [routes, dids, failDids] = JSON.parse(process.argv[2]);
+const client = { request: async (method, path) => {
+  if (path.endsWith('/architect/ivrs')) return { body: { entities: routes } };
+  if (failDids) throw new Error('403 missing permission');
+  return { body: { entities: dids } };
+} };
+routesHolding(client, '+442079460120').then((held) => console.log(JSON.stringify(held)));
+"""
+
+
+def _holding(routes: list, dids: list, fail_dids: bool = False) -> list:
+    out = subprocess.run(
+        [
+            "node",
+            "-e",
+            HOLDING,
+            str(MAIN / "scripts" / "lib" / "dialin-setup.js"),
+            json.dumps([routes, dids, fail_dids]),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert out.returncode == 0, (out.stderr.strip().splitlines() or ["(no stderr)"])[-1]
+    return json.loads(out.stdout)
+
+
+def _did(owner_id: str, name: str) -> dict:
+    return {
+        "phoneNumber": "+442079460120",
+        "ownerType": "IVR_CONFIG",
+        "owner": {"id": owner_id, "name": name},
+    }
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_number_on_a_route_the_credentials_cannot_see_is_taken():
+    # Act: no route listed, but the number's DID is assigned to one
+    held = _holding([], [_did("ivr-hidden", "Voice UAT - Someone Else dial-in")])
+
+    # Assert
+    assert [route["id"] for route in held] == ["ivr-hidden"]
+    assert held[0]["name"] == "Voice UAT - Someone Else dial-in" and held[0]["viaDid"] is True
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_route_seen_only_by_its_did_with_no_name_is_never_named_after_its_id():
+    held = _holding([], [{**_did("ivr-hidden", ""), "owner": {"id": "ivr-hidden"}}])
+
+    assert held[0]["name"] is None
+
+
+def test_our_own_route_seen_only_by_its_did_is_ours_and_never_made_twice():
+    # Review 2026-12-11: a run whose new route was not listed yet saved no id; the next run sees
+    # the route only by its DID and must take it as its own, not swap the number and make another
+    setup = (MAIN / "scripts" / "lib" / "dialin-setup.js").read_text()
+    assert setup.count("route.viaDid && Boolean(route.name) && route.name === configured(") == 1
+    assert setup.count("candidate.viaDid && candidate.name && candidate.name === configured(") == 1
+    assert setup.count("'genesys.call_route.name': created.name || name,") == 1
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_route_both_listed_and_assigned_is_held_once():
+    route = {"id": "ivr-1", "name": "Voice UAT - Mine dial-in", "dnis": ["+442079460120"]}
+
+    held = _holding([route], [_did("ivr-1", "Voice UAT - Mine dial-in")])
+
+    assert [r["id"] for r in held] == ["ivr-1"]
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_did_read_that_fails_leaves_the_route_listing_as_it_was():
+    assert _holding([], [], fail_dids=True) == []
+
+
+def test_a_new_route_is_waited_for_like_a_new_flow():
+    # Edit 9: the route resolve waits for the route to be listed (seen 2026-12-11: "the org has
+    # not listed the route yet", one more attempt and one more yes)
+    setup = (MAIN / "scripts" / "lib" / "dialin-setup.js").read_text()
+    assert setup.count("await waitFor(async () => (await routesHolding(client, number))[0]") == 1
+    assert "calls the AVA test copy" not in setup

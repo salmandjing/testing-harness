@@ -23,9 +23,17 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
-from testing_harness import monitor_target, voice_config, voice_golden, voice_inputs, voice_state
+from testing_harness import (
+    brand,
+    monitor_target,
+    voice_config,
+    voice_golden,
+    voice_inputs,
+    voice_state,
+)
 from testing_harness.harness.client import HarnessError, McpHarnessReader
 from testing_harness.project import Project, Record
 from testing_harness.session import FLOW_DIVISION_ENV, Session
@@ -122,10 +130,19 @@ def name(
         )
     evidence = _evidence(agent_id, agent_name, version, session.org_id)
     before = project.with_ava(ava, agent_name)
+    # who callers phone, from the AVA's own role, when no brand was given (brand.py)
+    found = None if project.brand else brand.from_role(_definition(version).get("role"))
+    if found:
+        before = replace(before, brand=found)
     after, _ = voice_state.append(
         before, ava, session, at=at, stage=VOICE_TARGET_STAGE, passed=True, evidence=evidence
     )
-    return after, _named_lines(ava, session.org, evidence)
+    return after, _named_lines(ava, session.org, evidence, found)
+
+
+def _definition(version: dict) -> dict:
+    held = version.get("definition")
+    return held if isinstance(held, dict) else {}
 
 
 def check_current(project: Project, ava: str, session: Session) -> None:
@@ -146,7 +163,7 @@ def check_current(project: Project, ava: str, session: Session) -> None:
 
 
 def _evidence(agent_id: str, agent_name: str, version: dict, org_id: str) -> dict:
-    definition = version.get("definition") if isinstance(version.get("definition"), dict) else {}
+    definition = _definition(version)
     tools = [t.get("name") for t in definition.get("tools") or [] if isinstance(t, dict)]
     events = [e for e in definition.get("events") or [] if isinstance(e, dict)]
     return {
@@ -160,11 +177,50 @@ def _evidence(agent_id: str, agent_name: str, version: dict, org_id: str) -> dic
         "orgId": org_id,
         # the AVA's start inputs, name to type: a template line passes the ones --input gives
         "inputs": voice_inputs.offered(definition),
+        # what a caller says for each tool: the test set needs a test value for each
+        "callerInputs": _caller_inputs(definition),
+        "published": str(version.get("dateModified") or "")[:10],
+        "about": _about(definition),
     }
 
 
-def _named_lines(ava: str, org: str, evidence: dict) -> list[str]:
+def _caller_inputs(definition: dict) -> dict[str, list[str]]:
+    """Each tool's inputs the caller gives (source User), by tool name; tools with none left out."""
+    found: dict[str, list[str]] = {}
+    for tool in definition.get("tools") or []:
+        if not isinstance(tool, dict) or not tool.get("name"):
+            continue
+        given = [
+            str(item["targetName"])
+            for item in tool.get("inputs") or []
+            if isinstance(item, dict) and item.get("source") == "User" and item.get("targetName")
+        ]
+        if given:
+            found[str(tool["name"])] = given
+    return found
+
+
+def _about(definition: dict) -> str:
+    """The role's first sentence, so the AVA can be told apart from others of a like name."""
+    role = " ".join(str(definition.get("role") or "").split())
+    first = role.split(". ")[0].rstrip(".")
+    return first[:160] + ("..." if len(first) > 160 else "")
+
+
+def _named_lines(ava: str, org: str, evidence: dict, brand_found: str | None = None) -> list[str]:
     tools = ", ".join(evidence["tools"]) or "none"
+    given = evidence.get("callerInputs") or {}
+    extra = [f"  about: {evidence['about']}"] if evidence.get("about") else []
+    if given:
+        listed = "; ".join(f"{tool} ({', '.join(names)})" for tool, names in given.items())
+        extra.append(
+            f"  what callers give its tools: {listed}: the test set needs a test value for each "
+            "that its data accepts"
+        )
+    if brand_found:
+        extra.append(
+            f"  callers think they phone {brand_found} (from its role): the project's brand"
+        )
     inputs = evidence.get("inputs") or {}
     takes = (
         [
@@ -176,8 +232,10 @@ def _named_lines(ava: str, org: str, evidence: dict) -> list[str]:
     )
     return [
         f"voice target: {ava} in {org} is {evidence['agentName']} ({evidence['agentId']}), "
-        f"ProductionReady version {evidence['version']}",
+        f"ProductionReady version {evidence['version']}"
+        + (f", published {evidence['published']}" if evidence.get("published") else ""),
         f"  its tools: {tools}",
+        *extra,
         *takes,
         "  every test call runs these tools for real: go on only when each is safe to run with "
         "made-up callers",

@@ -44,35 +44,49 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
   sides of every test call are recorded there. The call minutes run over their BYOC Cloud and may be billed by Genesys: they check
   their agreement.
 - **The AVA is not changed.** It is read, never edited and never published.
-- **The line.** The calls go through a test line made for them, with the platform's default
-  voice, barge-in on and a re-prompt after seven seconds of silence. A finding about the voice,
-  an interruption or dead air is about that line, which may differ from the line their callers
-  use.
+- **The line.** The calls do not ring their own number. Each dials a fictional UK test number
+  (+44 20 7946 012x, one no outside caller can reach) that the tool routes, in their test org, to
+  a test line made for the AVA: the platform's default voice, barge-in on and a re-prompt after
+  seven seconds of silence. A finding about the voice, an interruption or dead air is about that
+  line, which may differ from the line their callers use. To test through their own call flow
+  (its menu, greeting and speech settings) instead, step 4 says how: the test number then goes to
+  their flow, still never their real number.
 - **The result is advisory.** It certifies nothing.
 
 ## 2. The AVA
 
-1. **List, read-only:** `uv run th <ID> avas` (`--name <text>` narrows it). Read back each AVA
-   with its id and its published version. They say which one, by its id. Never pick one by its
-   name, and never the nearest match.
+1. **Which AVA.** Already named by `/setup` (`status` lists it): go to 2's read-back with
+   `voice-target` if it has no voice target yet. Else find it, read-only:
+   `uv run th <ID> avas --name "<what they called it>"`. One match: that is it, confirmed in 2.
+   Several: they say which, by its id. Never take the nearest match.
 2. **Name it** under a short key of theirs (`appointments`):
    ```bash
    uv run th <ID> voice-target --ava <key> --agent-id <id>
    ```
    It reads the AVA and writes nothing to the org. Read back what it printed: the AVA, the
-   version a call reaches, its tools, and its start values when it lists any. **Start values**
+   version a call reaches and when it was published, what it is `about:` (they confirm it is the
+   AVA they meant: a wrong one found later costs the test set), its tools, `what callers give its
+   tools`, and its start values when it lists any. **Start values**
    (README.md, "Start values"): ask which test value each call should start with, naming each
    start value. Never make one up or take one from the AVA's instructions. Each one they give
    is an `--input NAME=VALUE` on the scan, on `voice-reuse` and on the command in step 4.4.
    None given is fine: the calls then start without them, and the scan says so. Not on a line
-   through their own call flow (step 4): that flow passes its own. Now ask the tools question of step 1, naming
-   each tool. An AVA with no published version is refused: its owner publishes it; never offer
-   to.
+   through their own call flow (step 4): that flow passes its own. Now ask the tools question of
+   step 1, naming each tool. An AVA with no published version is refused: its owner publishes
+   it; never offer to.
+3. **What it needs, before the test set.** Run the scan now (step 4.1; it writes nothing) and
+   fix every `missing:` line with them, one at a time: the OpenAI key, Node, BYOC Cloud, the
+   site, the OAuth client's permissions. Finding one after they have written a test set wastes
+   their time.
 
 ## 3. The test set
 
 1. **Ask for it**, in whatever form they have: a file's path, a sheet, a document, a list pasted
-   in the chat. Read it whole.
+   in the chat. Read it whole. In the same message, ask for the test values the AVA's tools need
+   from a caller, naming each from `what callers give its tools` (2.2): "verify_patient_identity
+   takes ssn_last_four: which value does your test data accept?". A caller who says a value the
+   data does not hold fails every scenario at the first tool. When the set itself gives two
+   different values for one thing, ask which is right.
 2. **Write it as the tool's file**, in a scratch location, not in the project folder. The format
    is in README.md, "The test set".
    - `caller` is what the caller says, in order; the first line opens the call. Where the set
@@ -156,15 +170,23 @@ schema for the next line. The same goes for new start values on a template line.
    by the name the scan printed, each object it will make and each it will reuse or change, by
    the names `voice-reuse` printed, each start value the bot flow will pass the AVA (`--input`),
    that the AVA is not changed, and that both sides of every test call will be recorded in that
-   org. Wait for the yes. It covers exactly that command.
+   org. Wait for the yes. It covers that command, run again until it succeeds, as long as each
+   run makes, reuses or changes nothing beyond what the question named (4.4).
 4. **Turn it on**, in the background (it can take several minutes and prints nothing until it
    ends):
    ```bash
    uv run th <ID> voice-enable --ava <key> --confirm-apply
    ```
    Read back the result and each object with its id. A failure (exit 1) prints its reason and
-   what exists: say what was created, and that "Turning it off" below removes it (asked), or
-   that once the cause is fixed the same command (a new question) resumes.
+   what exists: say what was created. Once its cause is fixed (a permission they add, say), run
+   `voice-reuse` again: when it plans nothing beyond what the yes named, run the same command
+   again without a new question, and say so. When it plans anything else, that is a new
+   question. "Turning it off" below removes what a failed run made (asked).
+   - **A test number on another route.** The tool takes the next free one of its ten by itself.
+     Never ask them to free, delete, unassign or repoint a route or a number in Genesys Cloud:
+     a route you cannot see may be their real line (2026-12-11, a person deleted a customer's
+     live route this way). When all ten are taken, read back `voice-reuse`'s `Test numbers:`
+     lines and say whose lines they are.
 
 ## 5. The test
 
@@ -267,14 +289,18 @@ play or transcribe a recording into the chat.
 ## Never
 
 - Run any command before the user said yes to the disclaimers (step 1).
-- Pick the AVA by its name, or publish, edit or copy it.
+- Pick the AVA from several by its name, or publish, edit or copy it.
 - Add to the test set, or run a test set the user has not seen as the tool lists it.
 - Run a test without a cap the user typed in this conversation for this run, raise a cap, or
   reuse an earlier yes. A voice test's yes never covers `voice-judge`.
 - Add an optional extra the user did not ask for by name or id.
-- Ask for the OpenAI key or the org's credentials in the chat, or open a file that holds one.
+- Ask for the OpenAI key or the org's credentials in the chat, or read a file that holds one
+  (opening it in their editor with `open -t` is fine).
 - Pass `--confirm-apply` or `--confirm-delete` without a yes to a question that named that
-  command, the org and each object.
+  command, the org and each object (a rerun of `--confirm-apply` that plans nothing more is
+  covered: 4.4).
+- Ask them to free, delete, unassign or repoint a route or a number in Genesys Cloud.
+- Ask two things in one question before a delete: one yes, one question.
 - Send, upload or publish the results file, or quote what was said on a call beyond what the
   command printed.
 - Say a passing test certifies the AVA.

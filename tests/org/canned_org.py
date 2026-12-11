@@ -20,6 +20,7 @@ STATUS_HOST = "status.mypurecloud.com"
 CALLS: list[tuple[str, dict]] = [
     ("whoami", {}),
     ("check_access", {"tools": ["*"]}),
+    ("check_voice_access", {}),
     ("list_required_permissions", {"tools": ["*"]}),
     ("get_ava", {"agentId": AVA}),
     ("get_latest_saved_version", {"agentId": AVA}),

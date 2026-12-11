@@ -18,6 +18,7 @@ from testing_harness.cli import EXIT_FAILED, EXIT_OK, Context, Refused, now
 from testing_harness.harness.client import HarnessError, McpHarnessReader
 from testing_harness.project import ORG_PURPOSES, Org, Project, key_of
 from testing_harness.session import (
+    EXPECTED_LINES,
     credentials_path,
     load_credentials,
     org_invoker,
@@ -30,7 +31,11 @@ _IN_FULL = 25  # how many AVAs `avas` reads in full (each costs one more read)
 
 def register(commands: argparse._SubParsersAction, common: argparse.ArgumentParser) -> None:
     start = commands.add_parser("start", help="start a new project")
-    start.add_argument("--brand", required=True, help="who the callers think they phone")
+    start.add_argument(
+        "--brand",
+        default="",
+        help="who the callers think they phone (left out: read from the AVA once it is named)",
+    )
 
     org = commands.add_parser(
         "org", help="connect a Genesys Cloud org (reads which org the credentials reach)"
@@ -53,10 +58,9 @@ def _start(ctx: Context) -> int:
         raise Refused(f"{ctx.path} already holds project {ctx.project.id}: nothing was changed")
     project_id = key_of(ctx.path.parent.name, "project id")
     project = Project(id=project_id, brand=ctx.args.brand.strip(), created=now())
-    if not project.brand:
-        raise Refused("--brand is empty: say who the callers think they phone")
     ctx.save(project)
-    print(f"started project {project.id} for {project.brand}: {ctx.path}")
+    who = f" for {project.brand}" if project.brand else ""
+    print(f"started project {project.id}{who}: {ctx.path.resolve()}")
     print(f"next: uv run th {project.id} org --add main --purpose <test|production>")
     return EXIT_OK
 
@@ -81,10 +85,10 @@ def _org(ctx: Context) -> int:
     path = credentials_path(ctx.folder, key)
     if not path.exists():
         _make_template(path)
-        print(f"created {path} (readable by you only), with three empty lines.")
-        print("Open it in your editor, fill in the OAuth client's Client ID, Client Secret and")
-        print("the org's Region (us-east-1, eu-west-1, ... or its domain), save, and run this")
-        print("command again. Never paste the secret into a chat.")
+        print(f"created {path.resolve()} (readable by you only), with three empty lines:")
+        print(f"  {EXPECTED_LINES}")
+        print("Open it in your editor (on a Mac: open -t <that path>), fill in the three lines,")
+        print("save, and run this command again. Never paste the secret into a chat.")
         return EXIT_FAILED
     region = load_credentials(ctx.folder, key)
     try:
@@ -159,7 +163,7 @@ def _latest_snapshot(folder: Path) -> str | None:
 
 def _status(ctx: Context) -> int:
     project = ctx.held()
-    print(f"project {project.id}: {project.brand}")
+    print(f"project {project.id}: {project.brand or '(brand read from the AVA once it is named)'}")
     if not project.orgs:
         print(f"  no org yet: uv run th {project.id} org --add main --purpose <test|production>")
         return EXIT_OK

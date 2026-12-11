@@ -178,7 +178,7 @@ class Record:
 @dataclass(frozen=True)
 class Project:
     id: str
-    brand: str  # who the callers think they phone
+    brand: str  # who the callers think they phone; empty until naming an AVA reads it (brand.py)
     created: str = ""
     orgs: dict[str, Org] = field(default_factory=dict)
     avas: dict[str, str] = field(default_factory=dict)  # the user's short key: the AVA's name
@@ -289,7 +289,7 @@ class Project:
                 )
         return cls(
             id=key_of(data.get("id"), "project id"),
-            brand=_text(data.get("brand"), "brand", required=True),
+            brand=_text(data.get("brand"), "brand"),  # empty until an AVA names it
             created=_text(data.get("created"), "created"),
             orgs={
                 key_of(k, "org key"): Org.from_dict(v) for k, v in (data.get("orgs") or {}).items()

@@ -18,7 +18,8 @@ It is not an official Genesys product. Its numbers and results are advisory.
   project stands.
 - A project is a folder, `projects/<ID>/`, with `project.json`: the record of its orgs, the AVAs
   named and what was run. **Never edit `project.json` by hand:** only the commands write it.
-- **Never ask for a secret in the chat, and never open, read or print a file that holds one.**
+- **Never ask for a secret in the chat, and never read or print a file that holds one.**
+  Opening it in the user's editor for them (`open -t`) is fine: you never see its contents.
   An org's OAuth client credentials go in `projects/<ID>/<org>.env` and the OpenAI key in
   `openai.env`, each filled in by the user in their own editor. Create such a file only with the
   command that makes its empty template, never with the Write or Edit tool.
@@ -26,7 +27,10 @@ It is not an official Genesys product. Its numbers and results are advisory.
   `status` and `view` run without a question.
 - **Ask before every command that writes to an org**, naming the command, the org and each
   object it creates or deletes: `voice-enable --confirm-apply` and
-  `voice-cleanup --confirm-delete`. The yes covers exactly that command.
+  `voice-cleanup --confirm-delete`. The yes covers exactly that command; for `voice-enable` it
+  also covers running it again after a failure, while `voice-reuse` shows the rerun makes,
+  reuses or changes nothing beyond what the yes named. Never ask the user to free, delete or
+  repoint a route or a number in Genesys Cloud: the tool picks another free test number.
 - **Anything that spends money is asked first, every time.** A voice test (`voice-test`,
   `voice-judge`) runs only when the user asks for one by name, after its free estimate, under a
   cap in dollars the user types: never one you chose, raised or reused from an earlier run. Never

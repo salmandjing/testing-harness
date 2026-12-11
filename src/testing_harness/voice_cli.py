@@ -96,7 +96,10 @@ _FIX_OWNER = (
     f"{OPENAI_ENV} belongs to another user: create it again as yourself, then run "
     f"`chmod 600 {OPENAI_ENV}`"
 )
-_FIX_LINE = f"{OPENAI_ENV} has no `{KEY_LABEL}:` line: add one holding your OpenAI project key"
+_FIX_LINE = (
+    f"{OPENAI_ENV} has no `{KEY_LABEL}:` line: add one holding your OpenAI project key "
+    "(`OPENAI_API_KEY=sk-proj-...` works too)"
+)
 _FIX_SIZE = (
     f"{OPENAI_ENV} is too large to be a key file (over {MAX_KEY_FILE} bytes): keep only the "
     f"`{KEY_LABEL}:` line in it"
@@ -214,11 +217,20 @@ def _labelled(text: str) -> str | None:
     return None
 
 
+_KEY_NAMES = ("api key", "openai api key")  # API Key: ..., OPENAI_API_KEY=..., api_key = ...
+
+
 def key_value(line: str) -> str | None:
-    """The value `line` gives when it is an `API Key:` line, as the commands read it (label in any
-    case, spaces and quotes around); None for any other line."""
-    label, colon, value = line.partition(":")
-    if colon and label.strip().lower() == KEY_LABEL.lower():
+    """The value `line` gives when it is the key's line, as the commands read it: `API Key: ...`,
+    or the .env form `OPENAI_API_KEY=...` (optionally after `export`); label in any case, spaces
+    and quotes around. None for any other line."""
+    label, sep, value = line.partition(":")
+    if not sep or "=" in label:
+        label, sep, value = line.partition("=")
+    words = label.replace("_", " ").lower().split()
+    if words[:1] == ["export"]:
+        words = words[1:]
+    if sep and " ".join(words) in _KEY_NAMES:
         return value.strip().strip("\"'").strip()
     return None
 

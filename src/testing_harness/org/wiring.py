@@ -23,7 +23,7 @@ from testing_harness.org.genesys.flows import LiveFlowApi
 from testing_harness.org.genesys.identity import LiveOrgApi
 from testing_harness.org.genesys.observability import LiveObservabilityApi
 from testing_harness.org.genesys.resources import LiveResourceReadApi
-from testing_harness.org.permissions import grants, table
+from testing_harness.org.permissions import grants, table, voice
 from testing_harness.org.tools.call_routes import run_list_call_routes
 from testing_harness.org.tools.calls import (
     STATUS_TIMEOUT_SECONDS,
@@ -121,6 +121,21 @@ async def check_access(tools: list[str] | None = None) -> dict:
     cfg = load_config()
     async with httpx.AsyncClient(timeout=60.0) as http:
         return await _run_check_access(cfg, http, tools=tools)
+
+
+async def check_voice_access() -> dict:
+    """What the current credentials lack for voice testing (read-only): setting a test line up,
+    a voice test, turning it off, each judged as check_access judges a tool, against the
+    requests the bundled voice CLI sends (org/permissions/voice.py). Returns {permissions:
+    {needed, missing, elsewhere, division, ..., unstated, ready}}: `elsewhere` is held, but not
+    in the division the test line's flows go in, which hides that division's call routes."""
+    cfg = load_config()
+    async with httpx.AsyncClient(timeout=60.0) as http:
+        api = LiveOrgApi(client=_build_client(cfg, http))
+        found = await grants.check(
+            api, table.load(voice.FILE), list(voice.PARTS), cfg.flow_division
+        )
+    return {"permissions": found}
 
 
 async def list_required_permissions(tools: list[str]) -> dict:

@@ -30,6 +30,7 @@ TOOLS: dict[str, Tool] = {
     for tool in (
         wiring.whoami,
         wiring.check_access,
+        wiring.check_voice_access,
         wiring.list_required_permissions,
         wiring.get_ava,
         wiring.get_latest_saved_version,

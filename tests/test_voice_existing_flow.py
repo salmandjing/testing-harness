@@ -117,7 +117,7 @@ def test_the_scan_names_the_existing_flow_and_what_running_it_means(tmp_path, fo
         f"ok: inbound flow {main} is published in test: it is used as it is",
         f"ok: bot flow {bot} carries the AVA's turns (named with --bot-flow)",
     ]
-    assert lines[9:] == [
+    assert lines[10:] == [  # after the site and the permissions lines
         f"Enabling would create in test ({ORG_NAME}):",
         "  BYOC trunk: Voice UAT - OpenAI dial-in (one for every AVA voice-tested in the org, "
         "reused when it is there)",
@@ -150,7 +150,7 @@ def test_the_scan_names_the_existing_flow_and_what_running_it_means(tmp_path, fo
     ]
     assert facts["line"] == EXISTING_LINE
     assert fake.confirmed() == []  # the scan writes nothing
-    assert [tool for tool, _ in org.asked] == ["list_flows", "list_bot_flows"]
+    assert [tool for tool, _ in org.asked] == ["list_flows", "list_bot_flows", "check_voice_access"]
     asked = dict(org.asked)["list_flows"]
     assert asked == {"flowType": "inboundcall", "pageSize": 100, "fetchAll": True}
     assert chr(0x2014) not in "\n".join(lines)  # no em dash in what you read
@@ -313,7 +313,8 @@ def test_a_bot_flow_past_a_cut_listing_is_asked_for_by_its_name(tmp_path, folder
     fake = _fake(folder, SCAN_EXISTING)
     ready, _, facts = _scan(_project(), fake, root, tmp_path, org=org, **LINE)
     assert ready and facts["line"] == EXISTING_LINE
-    assert org.asked[-1] == ("list_bot_flows", {"name": OWN_BOT["name"]})
+    asked = [ask for ask in org.asked if ask[0] == "list_bot_flows"]
+    assert asked[-1] == ("list_bot_flows", {"name": OWN_BOT["name"]})
 
 
 def test_a_bot_flow_the_inbound_flow_does_not_call_itself_is_noted_not_refused(

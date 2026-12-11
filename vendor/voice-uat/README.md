@@ -54,7 +54,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The seven edits to his code
+## The nine edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -124,6 +124,25 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    1.5 s longer each time). A recording that never comes is still given up, and the call is
    kept without it as before. Two lines are replaced.
 
+8. `aux-ava-voice-tests/scripts/lib/dialin-setup.js`: `routesHolding` also reads the number's DID
+   assignment (`GET /api/v2/telephony/providers/edges/dids?phoneNumber=`). Genesys lists only the
+   call routes in divisions the credentials' roles cover, so a test number on a route in another
+   division looked free, the plan took it, and the route create failed ("already assigned to
+   IVRConfig ...", seen 2026-12-11; the person then went into Admin to free it). A DID's
+   assignment is org-wide and names the route, so such a number now counts as taken and the next
+   free fictional number is used. A route found this way is marked `viaDid` (with no name when
+   the DID gives none, never its id), and `planNumberAndPool` counts it as this suite's own when
+   its name is the route name config.json holds: a route made but not yet listed is then never
+   taken for another's. A DID read that fails leaves the route listing as it was. The function is
+   also exported, so a test can call it.
+9. `aux-ava-voice-tests/scripts/lib/dialin-setup.js`: a new call route is waited for (18 reads,
+   5 s apart, as a new flow is). It takes a while to be listed, so the setup found no id for it,
+   was recorded as failed and needed another run (seen 2026-12-11). `planRoute` gains the
+   `sleep` its caller already has. `planRoute` reads this suite's own route, found only by its
+   DID (edit 8), by its id instead of planning a second one, and a route read back with no name
+   keeps the planned one. The bot flow's step label stops saying "calls the AVA test copy": this
+   tool calls the AVA itself.
+
 Nothing else in his files is changed.
 
 ## Taking a newer zip
@@ -137,7 +156,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the seven edits there, and stops naming the edit if its target is not found exactly
+3. applies the nine edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

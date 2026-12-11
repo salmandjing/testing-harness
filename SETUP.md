@@ -55,11 +55,12 @@ With Claude Code, open it in this folder and type `/setup`: it walks these steps
 hand:
 
 ```bash
-uv run th ACME-01 start --brand "Acme Health"
+uv run th ACME-01 start
 uv run th ACME-01 org --add main --purpose production
 ```
 
-- `ACME-01` is a short id you pick; `--brand` is who your callers think they phone.
+- `ACME-01` is a short id you pick (the AVA's name works well). Who your callers think they
+  phone is read from the AVA once you name it (`--brand "Acme Health"` sets it yourself).
 - `--purpose` is `production` or `test`. The Monitor reads either. In a production org the
   dashboard judges the last 24 hours; in a test org, every call since you started.
 
@@ -71,6 +72,8 @@ Client ID: <from the OAuth client>
 Client Secret: <from the OAuth client>
 Region: us-east-1
 ```
+
+(`CLIENT_ID=...`, `CLIENT_SECRET=...`, `REGION=...` lines work too.)
 
 `Region` is your org's AWS region (`us-east-1`, `us-west-2`, `eu-west-1`, ...) or its Genesys
 Cloud domain (`mypurecloud.com`, `usw2.pure.cloud`, `mypurecloud.ie`, ...). Save, then run the

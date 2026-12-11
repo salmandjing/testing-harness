@@ -68,6 +68,14 @@ _REGIONS = {
 }
 _DEFAULT_REGION = "prod"
 _LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z ]*?)\s*:\s*(.*?)\s*$")
+# The same three as a .env file usually writes them: CLIENT_ID=..., export GENESYS_CLIENT_ID="..."
+_ASSIGNED = re.compile(r"^\s*(?:export\s+)?([A-Za-z][A-Za-z_ ]*?)\s*=\s*(.*?)\s*$")
+_PREFIXES = ("genesys ", "gc ", "purecloud ")
+EXPECTED_LINES = (
+    "Client ID: <the OAuth client's id>\n"
+    "  Client Secret: <its secret>\n"
+    "  Region: <us-east-1, eu-west-1, ... or the org's Genesys Cloud domain>"
+)
 
 
 class CredentialsError(RuntimeError):
@@ -110,10 +118,27 @@ def _labels(path: Path) -> dict[str, str]:
         ) from exc
     found: dict[str, str] = {}
     for line in lines:
-        match = _LABEL.match(line)
-        if match and not line.lstrip().startswith("#"):
-            found.setdefault(match.group(1).strip().lower(), match.group(2))
+        if line.lstrip().startswith("#"):
+            continue
+        match = _LABEL.match(line) or _ASSIGNED.match(line)
+        if match:
+            found.setdefault(_label(match.group(1)), _unquoted(match.group(2)))
     return found
+
+
+def _label(name: str) -> str:
+    """ "CLIENT_ID", "GENESYS_CLIENT_ID" and "Client ID" all as "client id"."""
+    label = " ".join(name.replace("_", " ").lower().split())
+    for prefix in _PREFIXES:
+        if label.startswith(prefix):
+            return label[len(prefix) :]
+    return label
+
+
+def _unquoted(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
 
 
 def load_credentials(folder: Path, org: str) -> str:
@@ -122,8 +147,13 @@ def load_credentials(folder: Path, org: str) -> str:
     path = credentials_path(folder, org)
     labels = _labels(path)
     client_id, secret = labels.get("client id", ""), labels.get("client secret", "")
-    if not client_id or not secret:
-        raise CredentialsError(f"{path} lacks a Client ID or a Client Secret line")
+    missing = [name for name, value in (("Client ID", client_id), ("Client Secret", secret))
+               if not value]  # fmt: skip
+    if missing:
+        raise CredentialsError(
+            f"{path} lacks its {' and '.join(missing)} line: it holds three lines,\n"
+            f"  {EXPECTED_LINES}\n(CLIENT_ID=... lines work too)"
+        )
     region = region_name(labels.get("region") or labels.get("habitat") or "")
     os.environ[CLIENT_ID_ENV] = client_id
     os.environ[CLIENT_SECRET_ENV] = secret

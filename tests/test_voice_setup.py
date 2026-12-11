@@ -136,6 +136,8 @@ READY_SCAN = [
     "line is made for it from the bundled template",
     "ok: test offers BYOC Cloud trunks (BYOC carrier)",
     "ok: site Example Site takes the test calls",
+    "ok: the OAuth client holds the permissions voice testing needs to set the test line up, run "
+    "a test and turn it off, in Home",
     "ok: the AVA takes no start values",
     f"Enabling would create in test ({ORG_NAME}):",
     "  BYOC trunk: Voice UAT - OpenAI dial-in (one for every AVA voice-tested in the org, reused "

@@ -441,7 +441,17 @@ class Org_:
         flows=None,
         inputs: dict | None = None,
         routes: list | None = None,
+        role: str | None = None,
+        tool_inputs: dict | None = None,
+        access: dict | Exception | None = None,
     ) -> None:
+        # what check_voice_access answers: every permission held by default
+        self.access = access if access is not None else {
+            "permissions": {"ready": True, "missing": [], "elsewhere": [], "division": "Home",
+                            "unstated": []}
+        }  # fmt: skip
+        self.role = role  # the AVA's role text, which names who callers phone
+        self.tool_inputs = dict(tool_inputs or {})  # tool name: the inputs the caller gives it
         self.live, self.tools, self.name, self.calls = live, tools, name, []
         # the org's call routes as list_call_routes answers them ({id, name, numbers}); none
         # by default. An exception here is raised by the read, as a failing org read is.
@@ -463,6 +473,10 @@ class Org_:
         self.asked.append((tool, dict(args)))
         if self.flows is not None and tool in ("list_flows", "list_bot_flows"):
             return self._listed(tool, args)
+        if tool == "check_voice_access":
+            if isinstance(self.access, Exception):
+                raise self.access
+            return self.access
         if tool == "list_call_routes":
             if isinstance(self.routes, Exception):
                 raise self.routes
@@ -480,12 +494,26 @@ class Org_:
                 {"type": "UserExit", "message": END[0]},
                 {"type": "Escalation", "message": END[1]},
             ]
-            definition = {"tools": [{"name": name} for name in self.tools], "events": events}
+            tools = [
+                {
+                    "name": name,
+                    "inputs": [
+                        {"targetName": given, "source": "User"}
+                        for given in self.tool_inputs.get(name, ())
+                    ]
+                    + [{"targetName": "caller_phone", "source": "External"}],
+                }
+                for name in self.tools
+            ]
+            definition = {"tools": tools, "events": events}
+            if self.role:
+                definition["role"] = self.role
             if self.inputs:
                 properties = [{"name": n, "type": k} for n, k in self.inputs.items()]
                 given = {"name": "InputData", "direction": "AgentInput", "properties": properties}
                 definition["types"] = [given]
-            return {"version": self.live, "definition": definition}
+            return {"version": self.live, "definition": definition,
+                    "dateModified": "2026-12-08T18:26:55.897Z"}  # fmt: skip
         if tool == "whoami":
             return {"orgId": ORG_ID, "orgName": ORG_NAME}
         raise AssertionError(f"a voice command reads only the AVA: {tool} was called")
