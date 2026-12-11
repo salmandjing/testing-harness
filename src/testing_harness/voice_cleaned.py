@@ -13,21 +13,26 @@ from testing_harness import voice_state
 from testing_harness.project import Project, Record
 from testing_harness.session import Session
 from testing_harness.voice_config import LABELS, OBJECTS, SCHEMA
-from testing_harness.voice_state import VOICE_CLEANUP_STAGE
+from testing_harness.voice_state import LINE_SCOPE, VOICE_CLEANUP_STAGE
 
 NOT_OURS = "voice-enable found it in the org and did not create it, so voice-cleanup leaves it"
 YOURS = "your existing flow, used as it is: voice-cleanup never deletes or changes it"
 KEPT = "Kept: the local round files and recordings in the project's voice folder"
 SCORES_GONE = "the scores saved on the conversations went with the conversation schema."
 SCORES_KEPT = "the scores saved on the conversations stay while the conversation schema is there."
+KEPT_FOR_LINE = (
+    "kept for the AVA's next test line (--line-only): voice-enable reuses it, and voice-cleanup "
+    "without --line-only removes it"
+)
 
 
 @dataclass(frozen=True)
 class Plan:
     """What one cleanup may touch: the lanes it removes, the ids the records say the project
     owns in the org, those this cleanup may delete, the owned ids an AVA not being cleaned
-    still uses (with those AVAs), and the flows of the org a line runs through (`existing`:
-    yours, never deletable)."""
+    still uses (with those AVAs), the flows of the org a line runs through (`existing`: yours,
+    never deletable), and with --line-only the shared objects it keeps for the next line
+    (`kept`: the trunk, the number and the schema it could otherwise delete)."""
 
     org: str
     lanes: dict[str, list[Record]]
@@ -35,6 +40,8 @@ class Plan:
     deletable: frozenset[str]
     users: dict[str, tuple[str, ...]]
     existing: frozenset[str] = frozenset()
+    kept: frozenset[str] = frozenset()
+    line_only: bool = False
 
 
 def kept_why(plan: Plan, object_id: str) -> str | None:
@@ -45,6 +52,8 @@ def kept_why(plan: Plan, object_id: str) -> str | None:
         return None
     if object_id not in plan.owned:
         return NOT_OURS
+    if object_id in plan.kept:
+        return KEPT_FOR_LINE
     if object_id in plan.users:
         return (
             f"AVA {', '.join(plan.users[object_id])} of this project still uses it here: "
@@ -107,12 +116,13 @@ def record(
     org, passed, lines = plan.org, fate.passed(), []
     for ava in sorted(plan.lanes):
         deleted, left, ids = fate.of(ava)
-        summary = _summary(ava, org, passed, len(deleted), len(left))
+        summary = _summary(ava, org, passed, len(deleted), len(left), plan.line_only)
         evidence = {
             "summary": summary,
             "deleted": [name for name, _ in deleted],
             "left": [item for item, _ in left],
             "deletedIds": ids,
+            **({"scope": LINE_SCOPE} if plan.line_only else {}),
         }
         project, attempt = voice_state.append(
             project, ava, session, at=at, stage=VOICE_CLEANUP_STAGE, passed=passed,
@@ -126,11 +136,17 @@ def record(
     return project, lines
 
 
-def _summary(ava: str, org: str, passed: bool, deleted: int, left: int) -> str:
+def _summary(ava: str, org: str, passed: bool, deleted: int, left: int, line_only: bool) -> str:
     if not passed:
+        again = " --line-only" if line_only else ""
         return (
             f"Voice testing objects this project created are still in {org}: voice-cleanup "
-            f"--org {org} --confirm-delete again once each cause is fixed"
+            f"--org {org}{again} --confirm-delete again once each cause is fixed"
+        )
+    if line_only:
+        return (
+            f"Test line removed for {ava} in {org}: {deleted} deleted, {left} kept (the trunk, "
+            "the number and the conversation schema stay for the next line)"
         )
     summary = f"Voice testing off for {ava} in {org}: {deleted} deleted"
     return summary + (f", {left} left that were not this cleanup's to delete" if left else "")

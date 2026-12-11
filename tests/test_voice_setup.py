@@ -146,6 +146,7 @@ READY_SCAN = [
     "calls the AVA and returns its exit reason)",
     "  inbound flow: Voice UAT (standalone) - Acme Orders Inbound (dial-in)",
     "  call route: Voice UAT (standalone) - Acme Orders dial-in",
+    "voice-reuse names which of these the org already has: enabling reuses those.",
     "The AVA and its own line are not changed.",
     "Both sides of every test call are recorded in this org.",
 ]

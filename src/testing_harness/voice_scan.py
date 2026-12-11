@@ -32,6 +32,9 @@ from testing_harness.voice_config import (
 from testing_harness.voice_state import refuse_production
 
 RECORDED = "Both sides of every test call are recorded in this org."
+# Said after what enabling would create: the trunk, the number and the schema are reused whenever
+# the org has them, and voice-reuse names which, from voice-enable's own dry run.
+REUSE_HINT = "voice-reuse names which of these the org already has: enabling reuses those."
 _KEY_FIX = (
     "put a project key from platform.openai.com in openai.env at the repo root as "
     "`API Key: sk-proj-...` (in your editor, never in a chat), then `chmod 600 openai.env`"
@@ -243,7 +246,7 @@ def _would_create(project: Project, ava: str, org: str, org_name: str | None) ->
     for key in OBJECTS:
         note = f" ({_NOTES[key]})" if key in _NOTES else ""
         lines.append(f"  {LABELS[key]}: {names[key]}{note}")
-    return [*lines, "The AVA and its own line are not changed.", RECORDED]
+    return [*lines, REUSE_HINT, "The AVA and its own line are not changed.", RECORDED]
 
 
 def _called_by(cli: VoiceRunner, blockers: list[str], line: dict) -> list[str]:
@@ -286,6 +289,7 @@ def _would_create_existing(
     lines = [f"Enabling would create in {where}:"]
     lines += [f"  {LABELS[key]}: {names[key]} ({notes[key]})" for key in OBJECTS if key in names]
     lines += [
+        REUSE_HINT,
         "Used as they are, never changed, published or deleted:",
         f"  {LABELS[INBOUND_FLOW]}: {inbound} ({line['inboundFlowId']})",
         f"  {LABELS[BOT_FLOW]}: {bot} ({line['botFlowId']})",

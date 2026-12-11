@@ -124,6 +124,7 @@ def test_the_scan_names_the_existing_flow_and_what_running_it_means(tmp_path, fo
         "  DID pool: a fictional number from +44 20 7946 012x (nobody can dial it from outside)",
         "  conversation schema: Voice UAT Evaluation (one per org, reused when it is there)",
         f"  call route: {EXISTING_ROUTE} (from that number to {MAIN_LINE['name']})",
+        "voice-reuse names which of these the org already has: enabling reuses those.",
         "Used as they are, never changed, published or deleted:",
         f"  inbound flow: {main}",
         f"  bot flow: {bot}",
@@ -513,7 +514,7 @@ def test_a_key_on_a_template_line_is_not_moved_to_an_existing_flow(
     assert len(_written(folder).records) == len(project.records)
     said = _out(capsys)
     assert "is set up on a template test line" in said
-    assert "voice-cleanup --org test --ava orders --confirm-delete first" in said
+    assert "voice-cleanup --org test --ava orders --line-only --confirm-delete first" in said
 
 
 @pytest.mark.parametrize("confirm", [(), ("--confirm-apply",)])
@@ -526,7 +527,7 @@ def test_a_key_on_an_existing_flow_is_not_moved_to_a_template_line(
     assert fake.calls == []
     said = _out(capsys)
     assert f"runs through the existing inbound flow {MAIN_LINE['name']} ({MAIN_LINE['id']})" in said
-    assert "voice-cleanup --org test --ava orders --confirm-delete first" in said
+    assert "voice-cleanup --org test --ava orders --line-only --confirm-delete first" in said
 
 
 def test_a_key_on_an_existing_flow_is_not_moved_to_another_flow(tmp_path, folder, root):

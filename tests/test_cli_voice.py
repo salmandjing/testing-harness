@@ -44,6 +44,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "src" / "testing_harness"
 COMMANDS = {
     "voice-target": ("voice-target", *ON, "--agent-id", AGENTS["orders"]),
     "voice-golden": ("voice-golden", *ON),
+    "voice-reuse": ("voice-reuse", *ON),
     "voice-enable": ("voice-enable", *ON),
     "voice-enable --confirm-apply": ("voice-enable", *ON, "--confirm-apply"),
     "voice-estimate": ("voice-estimate", *ON),
@@ -93,12 +94,13 @@ def _refused(monkeypatch, tmp_path, folder, root, project, argv, capsys, org=Non
 # --- the commands there are ---------------------------------------------------------------------
 
 
-def test_the_feature_brings_exactly_the_eight_voice_commands_each_with_its_ava_and_org():
+def test_the_feature_brings_exactly_the_nine_voice_commands_each_with_its_ava_and_org():
     top, table = cli.parser()
 
     assert set(cli_voice.COMMANDS) == {
         "voice-target",
         "voice-golden",
+        "voice-reuse",
         "voice-enable",
         "voice-estimate",
         "voice-test",
@@ -129,6 +131,8 @@ def test_only_the_two_confirm_flags_write_to_the_org_and_both_are_off_unless_typ
     assert top.parse_args(["P", "voice-cleanup", "--org", "test"]).confirm_delete is False
     with pytest.raises(SystemExit):  # no other command takes either flag
         top.parse_args(["P", "voice-test", *ON, "--confirm-apply"])
+    with pytest.raises(SystemExit):
+        top.parse_args(["P", "voice-reuse", *ON, "--confirm-apply"])
 
 
 def test_no_other_part_of_the_tool_starts_voice_testing():

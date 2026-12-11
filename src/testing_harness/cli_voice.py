@@ -7,6 +7,7 @@ order you run them:
 
     voice-target    name the AVA to call, by its id (reads the org, writes nothing there)
     voice-golden    check and keep your golden test set (free, no org)
+    voice-reuse     what voice-enable would reuse in the org and what it would make (writes nothing)
     voice-enable    the scan (writes nothing); with --confirm-apply, the test line in the org
                     (--inbound-flow: through an inbound flow of the org, used as it is)
     voice-estimate  what a test would play and cost (free, no org)
@@ -14,6 +15,7 @@ order you run them:
     voice-judge     judge the calls a round left unjudged, under --max-usd (no call placed)
     voice-report    one test as a single HTML file, each call's recording inside it
     voice-cleanup   the listing (deletes nothing); with --confirm-delete, removes the test line
+                    (--line-only: the line alone, the trunk, number and schema kept for the next)
 
 Only --confirm-apply and --confirm-delete change the org's configuration, and a test's calls
 leave their conversations and scores there. The AVA itself is never changed.
@@ -43,6 +45,7 @@ from testing_harness import (
     voice_plan,
     voice_progress,
     voice_report,
+    voice_reuse,
     voice_setup,
     voice_state,
     voice_test,
@@ -72,6 +75,31 @@ def _attempts(text: str) -> int:
     return count
 
 
+def _line_options(parser: argparse.ArgumentParser) -> None:
+    """The options that say which test line voice-enable sets up, shared with voice-reuse."""
+    parser.add_argument("--ava", required=True, help="the AVA's key in the project")
+    parser.add_argument("--site", help="the org's site that takes the test calls, by name")
+    parser.add_argument(
+        "--inbound-flow",
+        metavar="NAME_OR_ID",
+        help="run the test calls through this inbound call flow that is already in the org, "
+        "instead of a template test line: it is used as it is, never changed or deleted",
+    )
+    parser.add_argument(
+        "--bot-flow",
+        metavar="NAME_OR_ID",
+        help="with --inbound-flow: the bot flow that carries the AVA's turns (default: the one "
+        "flow of the AVA's Monitor target)",
+    )
+    parser.add_argument(
+        "--input",
+        action="append",
+        metavar="NAME=VALUE",
+        help="a start value the template test line passes the AVA, as a production flow would "
+        "(lead_id=1234); once per value, each checked against the AVA's own inputs",
+    )
+
+
 def register(commands: argparse._SubParsersAction, common: argparse.ArgumentParser) -> None:
     aimed = commands.add_parser(
         "voice-target",
@@ -99,30 +127,17 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         help="turn voice testing on for an AVA in a test org: without --confirm-apply, a scan "
         "that writes nothing; with it, the test line (writes to the org). Voice tests cost money.",
     )
-    enabled.add_argument("--ava", required=True, help="the AVA's key in the project")
-    enabled.add_argument("--site", help="the org's site that takes the test calls, by name")
-    enabled.add_argument(
-        "--inbound-flow",
-        metavar="NAME_OR_ID",
-        help="run the test calls through this inbound call flow that is already in the org, "
-        "instead of a template test line: it is used as it is, never changed or deleted",
-    )
-    enabled.add_argument(
-        "--bot-flow",
-        metavar="NAME_OR_ID",
-        help="with --inbound-flow: the bot flow that carries the AVA's turns (default: the one "
-        "flow of the AVA's Monitor target)",
-    )
-    enabled.add_argument(
-        "--input",
-        action="append",
-        metavar="NAME=VALUE",
-        help="a start value the template test line passes the AVA, as a production flow would "
-        "(lead_id=1234); once per value, each checked against the AVA's own inputs",
-    )
+    _line_options(enabled)
     enabled.add_argument(
         "--confirm-apply", action="store_true", help="create the org objects the scan names"
     )
+    reused = commands.add_parser(
+        "voice-reuse",
+        parents=[common],
+        help="what voice-enable would reuse in the org and what it would make, object by object: "
+        "reads the org, writes nothing",
+    )
+    _line_options(reused)
     estimated = commands.add_parser(
         "voice-estimate",
         parents=[common],
@@ -197,6 +212,12 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         "--ava", help="only this AVA's voice objects (default: every AVA set up in the org)"
     )
     cleaned.add_argument(
+        "--line-only",
+        action="store_true",
+        help="remove only the test line (its call route and the flows voice-enable made); keep "
+        "the trunk, the number and the conversation schema for the AVA's next line",
+    )
+    cleaned.add_argument(
         "--confirm-delete", action="store_true", help="delete what the listing names"
     )
 
@@ -242,6 +263,12 @@ def _session(ctx: Context, org: str) -> Session:
 def _runner(ctx: Context, session: Session) -> voice_cli.VoiceRunner:
     """The bundled voice CLI for the project's org, its workspace the project's voice folder."""
     return voice_cli.VoiceCli(root=ROOT, workspace=_workspace(ctx), org_id=session.org_id)
+
+
+def _runner_at(session: Session, workspace: Path) -> voice_cli.VoiceRunner:
+    """The bundled voice CLI for the project's org with another workspace (voice-reuse's
+    scratch copy)."""
+    return voice_cli.VoiceCli(root=ROOT, workspace=workspace, org_id=session.org_id)
 
 
 def _ids(text: str | None, empty: str) -> list[str] | None:
@@ -446,6 +473,28 @@ def _enable(ctx: Context) -> int:
     return _writing(ctx, org, work, "--confirm-apply", org_write=True)
 
 
+@_refusing
+def _reuse(ctx: Context) -> int:
+    """voice-reuse: what voice-enable --confirm-apply would reuse in the org and what it would
+    make, from its own dry run on a scratch copy of the workspace: 0 when it would go ahead, 1
+    when something is missing or it would stop. Writes nothing, to the org or the project."""
+    org = _org(ctx)
+    line = _line(ctx, org)
+    session = _session(ctx, org)
+    ready, lines = voice_reuse.plan(
+        ctx.held(),
+        ctx.args.ava,
+        session,
+        lambda workspace: _runner_at(session, workspace),
+        root=ROOT,
+        workspace=_workspace(ctx),
+        site=ctx.args.site,
+        **line,
+    )
+    print("\n".join(lines))
+    return EXIT_OK if ready else EXIT_FAILED
+
+
 def _line(ctx: Context, org: str) -> dict[str, object]:
     """voice-enable's line options, checked before anything reaches the org: --bot-flow only
     with --inbound-flow, neither empty, --input only on a template line and each a NAME=VALUE,
@@ -603,6 +652,7 @@ def _cleanup(ctx: Context) -> int:
             _runner(ctx, session),
             workspace=_workspace(ctx),
             ava=ctx.args.ava,
+            line_only=ctx.args.line_only,
         )
         print("\n".join(lines))
         return EXIT_OK
@@ -616,16 +666,19 @@ def _cleanup(ctx: Context) -> int:
             workspace=_workspace(ctx),
             at=ctx.now(),
             ava=ctx.args.ava,
+            line_only=ctx.args.line_only,
         )
         print("\n".join(lines))
         return after
 
-    return _writing(ctx, org, work, "--confirm-delete", org_write=True)
+    flags = ("--line-only", "--confirm-delete") if ctx.args.line_only else ("--confirm-delete",)
+    return _writing(ctx, org, work, *flags, org_write=True)
 
 
 COMMANDS: dict[str, Callable[[Context], int]] = {
     "voice-target": _target,
     "voice-golden": _golden,
+    "voice-reuse": _reuse,
     "voice-enable": _enable,
     "voice-estimate": _estimate,
     "voice-test": _test,

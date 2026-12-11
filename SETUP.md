@@ -135,7 +135,8 @@ records and what it adds to your org.
 It needs:
 
 - **A test org.** An org recorded with `--purpose production` is refused: the test calls run
-  your AVA's tools for real, and turning voice testing on adds six objects to the org.
+  your AVA's tools for real, and turning voice testing on adds up to six objects to the org
+  (`voice-reuse` names which it reuses).
 - **BYOC Cloud** in that org (the simulated caller dials in over a SIP trunk).
 - **Node.js 22 or later** on this machine.
 - **An OpenAI API key** (a project key from platform.openai.com, with billing set up), in a
