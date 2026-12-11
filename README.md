@@ -153,13 +153,8 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   AVA holds.
 - `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript.
 - `{"transfers": true}` means the call ends with a person.
-- A caller step can press keys instead of speaking: `{"keys": "40217736#"}` in the `caller`
-  list (digits, `*` and `#`). The keys go out just after the agent finishes the turn they
-  answer, so they suit a prompt that asks for digits and then waits. A prompt with a long pause
-  in the middle can receive them early. A turn is counted each time the far end stops speaking,
-  so on your own call flow a greeting or a menu before the AVA adds turns the script does not
-  show: name the turn the keys answer with `{"keys": "1", "afterTurn": 1}` (1 is the first
-  thing the caller hears).
+- **Keypad input (DTMF) does not work with an AVA.** An AVA does not take keyed digits, so
+  write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
 
 ### Testing through your own call flow
@@ -180,7 +175,9 @@ your flow. Your flows are used as they are and are never changed, published or d
   A call the flow transfers to a queue waits there until the call's time limit unless something
   answers.
 - **A scenario must get the caller through any menu** before the AVA: a spoken choice, or a
-  keys step such as `{"keys": "1"}`.
+  keypress written as `{"keys": "1", "afterTurn": 1}` in the `caller` list (`afterTurn` is which
+  thing the caller hears that the keypress answers, counted from 1). Keypresses reach a menu in
+  your flow; they do not reach the AVA.
 - **Whatever the flow says before the AVA is part of the recording** and is judged with it.
 - **Tool and timing checks read the bot flow you name** with `--bot-flow`. If another bot flow
   runs first in the call, they come back empty.
