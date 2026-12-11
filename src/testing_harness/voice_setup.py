@@ -29,7 +29,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing_harness import voice_config, voice_only, voice_retry, voice_state
+from testing_harness import voice_config, voice_numbers, voice_only, voice_retry, voice_state
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
@@ -264,7 +264,9 @@ def _plan_refused(planned: dict) -> str | None:
     steps = [step for step in planned.get("steps") or [] if isinstance(step, dict)]
     blocked = next((step for step in steps if step.get("action") == "blocked"), None)
     if blocked is not None:
-        return str(blocked.get("detail") or f"{blocked.get('label')} is blocked")
+        detail = str(blocked.get("detail") or f"{blocked.get('label')} is blocked")
+        number = "did_pool" in (blocked.get("step"), blocked.get("key"))
+        return voice_numbers.blocked_reason(detail) if number else detail
     if planned.get("ok"):
         return None
     failed = [

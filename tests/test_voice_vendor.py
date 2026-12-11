@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_six_edits_to_his_code_are_in_place():
+def test_the_seven_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -59,6 +59,8 @@ def test_the_six_edits_to_his_code_are_in_place():
     assert render.count("blocks.AVA_INPUTS = avaInputBlock(") == 1
     bot = (MAIN / "templates" / "flows" / "uat-bot.yaml").read_bytes()
     assert b"inputs: {}" not in bot and bot.count(b"{{AVA_INPUTS}}\r\n") == 1
+    client = (MAIN / "scripts" / "lib" / "openai-client.js").read_text()
+    assert client.count("new Set([202, 400, 404, ") == 1 and client.count("retries = 7,") == 1
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -317,3 +319,70 @@ def test_a_start_value_under_a_name_that_is_not_a_name_is_refused(tmp_path):
 
     # Assert
     assert out.returncode != 0 and "is not an AVA input name" in out.stderr
+
+
+# Edit 7: OpenAI may not have the call's stereo recording ready the moment the call ends. The
+# download answered "not ready" (seen 2026-12-11: invalid_request_error, UAT-902) and his client
+# gave up after 4.5 s, so the call kept no recording although the same download worked later.
+DOWNLOAD = """
+const { OpenAiClient } = require(process.argv[1]);
+const answers = JSON.parse(process.argv[2]);
+const waited = [];
+let asked = 0;
+const fetchImpl = async () => {
+  const [status, body] = answers[Math.min(asked, answers.length - 1)];
+  asked += 1;
+  const bytes = Buffer.from(body);
+  const arrayBuffer = async () =>
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+  return { ok: status >= 200 && status < 300, status, headers: { get: () => null }, arrayBuffer };
+};
+const sleep = async (ms) => { waited.push(ms); };
+const client = new OpenAiClient({ apiKey: 'sk-test', fetchImpl, sleep });
+client.downloadLiveSessionContent('sess_1')
+  .then((data) => console.log(JSON.stringify({ got: data.toString(), asked, waited })))
+  .catch((error) => console.log(JSON.stringify({ error: error.status, asked, waited })));
+"""
+NOT_READY = [400, json.dumps({"error": {"type": "invalid_request_error", "message": "not ready"}})]
+
+
+def _download(answers: list) -> dict:
+    out = subprocess.run(
+        [
+            "node",
+            "-e",
+            DOWNLOAD,
+            str(MAIN / "scripts" / "lib" / "openai-client.js"),
+            json.dumps(answers),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert out.returncode == 0, (out.stderr.strip().splitlines() or ["(no stderr)"])[-1]
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_recording_not_ready_when_the_call_ends_is_fetched_once_it_is():
+    # Arrange: three "not ready" answers (a 400 and a 404 among them), then the recording
+    answers = [NOT_READY, [404, "{}"], NOT_READY, [200, "RIFF-stereo"]]
+
+    # Act
+    got = _download(answers)
+
+    # Assert
+    assert got["got"] == "RIFF-stereo"
+    assert got["asked"] == 4
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_recording_that_never_comes_is_given_up_within_a_minute():
+    # Act
+    got = _download([NOT_READY])
+
+    # Assert: asked a bounded number of times, then the call is kept without it
+    assert got["error"] == 400
+    assert 5 <= got["asked"] <= 10
+    assert 30_000 <= sum(got["waited"]) <= 60_000

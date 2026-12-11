@@ -229,8 +229,43 @@ def test_the_planned_names_follow_init_and_drop_a_trailing_ava():
         INBOUND_FLOW: "Voice UAT - Acme Orders Inbound (dial-in)",
         CALL_ROUTE: "Voice UAT - Acme Orders dial-in",
     }
-    long = voice_config.planned_names("A" * 50)
-    assert long[BOT_FLOW] == f"Voice UAT - {'A' * 40} Bot"
+
+
+def test_a_new_line_is_named_after_the_whole_ava_name_not_cut_mid_word():
+    # Arrange: 41 characters, which the bundled init cuts to "...Appointment Reschedul" (seen
+    # 2026-12-11)
+    names = voice_config.planned_names("AXL - Healthcare - Appointment Reschedule")
+
+    # Assert
+    assert names[BOT_FLOW] == "Voice UAT - AXL - Healthcare - Appointment Reschedule Bot"
+    assert names[CALL_ROUTE] == "Voice UAT - AXL - Healthcare - Appointment Reschedule dial-in"
+
+
+def test_a_long_ava_name_is_cut_at_a_word_and_never_ends_on_a_separator():
+    names = voice_config.planned_names(
+        "AXL - Public Sector Healthcare - Appointments - Notifications"
+    )
+
+    assert names[BOT_FLOW] == "Voice UAT - AXL - Public Sector Healthcare - Appointments Bot"
+    route = voice_config.existing_route_name(
+        "AXL - Public Sector Healthcare - Appointments - Notifications", "abcdef1234"
+    )
+    cut = "AXL - Public Sector Healthcare - Appointments"
+    assert route == f"Voice UAT (existing flow) - {cut} dial-in abcdef12"
+
+
+def test_a_name_with_no_space_to_cut_at_is_cut_at_the_limit():
+    assert voice_config.planned_names("A" * 70)[BOT_FLOW] == f"Voice UAT - {'A' * 50} Bot"
+
+
+def test_init_names_are_the_bundled_inits_own_cut():
+    names = voice_config.init_names("AXL - Healthcare - Appointment Reschedule AVA")
+
+    assert names[BOT_FLOW] == "Voice UAT - AXL - Healthcare - Appointment Reschedul Bot"
+    assert (
+        names[INBOUND_FLOW]
+        == "Voice UAT - AXL - Healthcare - Appointment Reschedul Inbound (dial-in)"
+    )
 
 
 def test_for_teardown_leaves_deletable_only_what_the_records_allow():

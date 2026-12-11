@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from testing_harness import voice_cli, voice_inputs, voice_only
+from testing_harness import voice_cli, voice_inputs, voice_only, voice_state
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
@@ -133,6 +133,8 @@ def scan(
             passed, line, found = voice_inputs.check(facts["target"], dict(inputs or {}))
             ready, facts = ready and passed, {**facts, **found}
             lines.append(line)
+        # the line's objects a setup of this AVA already made keep their names (voice_only.config)
+        facts = {**facts, "made": voice_state.made_names(project, ava, org)}
         return ready, lines + _would_create(project, ava, org, facts.get("orgName")), facts
     line = voice_only.line_of(facts)
     if line is None:  # a flow is missing: its line above says how to name it
@@ -240,7 +242,10 @@ def _would_create(project: Project, ava: str, org: str, org_name: str | None) ->
     aimed = voice_only.target(project, ava, org)
     if aimed is None:  # no AVA named yet: the line check above says how to name one
         return []
-    names = voice_only.planned_names(aimed.evidence["agentName"])
+    names = {
+        **voice_only.planned_names(aimed.evidence["agentName"]),
+        **voice_state.made_names(project, ava, org),  # what a setup made keeps its name
+    }
     where = f"{org} ({org_name})" if org_name else org
     lines = [f"Enabling would create in {where}:"]
     for key in OBJECTS:

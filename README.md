@@ -207,8 +207,8 @@ your flow. Your flows are used as they are and are never changed, published or d
 
 Of the six objects, three are not tied to one line, and voice-enable reuses them whenever the
 org has them: the BYOC trunk and the conversation schema (one of each per org, found by name) and
-a DID pool that already holds the fictional test number (a number no call route uses yet). The other three belong to the line
-and are made for it: a bot flow that reaches the AVA straight away, with no menu or keypress in
+a DID pool that holds a free fictional test number (one no call route uses yet). The other three
+belong to the line and are made for it: a bot flow that reaches the AVA straight away, with no menu or keypress in
 front (an AVA takes no keypad input), the inbound flow that answers the number, and the call
 route between them. Through your own call flow, your two flows are used instead and only the
 route is made.
@@ -224,6 +224,17 @@ of the workspace, so it writes nothing. Each object is listed as `reuse:` (with 
 project made it, so `voice-cleanup` removes it, or it was already in the org, so `voice-cleanup`
 leaves it), `make:` with why nothing in the org fits, or `change:` when an object already there
 would be updated.
+
+**The test numbers.** Each line takes a number of its own from ten fictional ones, +442079460120
+to +442079460129, each in a DID pool of its own, so an org holds at most ten test lines across
+every project testing in it. `voice-reuse` says how many are free and names the call route on each
+one in use, with whether this project made it. A line no project here made (another project's, or
+one left behind) holds its number until the project that made it runs `voice-cleanup`, or a person
+deletes it in Genesys Cloud. When all ten are taken, voice-enable stops before it makes anything.
+
+**Names.** A new line's flows and route are named after the AVA's whole name, cut at a word when
+it is longer than 50 characters. A line made before 2026-12-11 keeps the names it has (the AVA's
+name cut at 40 characters), so setup still finds it.
 
 To move an AVA to another line, or give a template line new start values, remove the line alone:
 

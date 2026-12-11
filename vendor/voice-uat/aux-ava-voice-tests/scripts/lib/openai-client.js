@@ -10,7 +10,8 @@ const DEFAULT_AUDIO_REST_MODEL = 'gpt-audio-1.5';
 // Custom voices are referenced as { id: "voice_..." }.
 const OPENAI_REALTIME_VOICES = Object.freeze(['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse']);
 const CUSTOM_VOICE_ID_PATTERN = /^voice_[A-Za-z0-9_-]+$/;
-const RETRYABLE_CONTENT_STATUSES = new Set([202, 404, 409, 429, 500, 502, 503, 504]);
+// Testing harness: a recording not ready yet may answer 400 (vendor/voice-uat/README.md, edit 7).
+const RETRYABLE_CONTENT_STATUSES = new Set([202, 400, 404, 409, 429, 500, 502, 503, 504]);
 
 class OpenAiApiError extends Error {
   constructor(message, details = {}) {
@@ -157,7 +158,7 @@ class OpenAiClient extends RestClient {
    * Downloads the stored dual-channel (L/R stereo) WAV recording of a finished GPT-Live session
    * (requires store: true on session creation). Returns a binary Buffer.
    */
-  async downloadLiveSessionContent(sessionId, { retries = 2, retryDelayMs = 1500 } = {}) {
+  async downloadLiveSessionContent(sessionId, { retries = 7, retryDelayMs = 1500 } = {}) {  // edit 7: about 42 s
     if (!sessionId) throw new OpenAiApiError('sessionId is required to download live session content.', { status: 400, code: 'invalid_session_id' });
     const apiPath = `/v1/live/sessions/${encodeURIComponent(sessionId)}/content`;
     const url = new URL(apiPath, `${this.baseUrl}/`);
