@@ -433,9 +433,16 @@ class Org_:
     org read tools answer them (org/tools/flows.py); without, a flow read fails the test."""
 
     def __init__(
-        self, *, live: str | None = VERSION, tools=TOOL_NAMES, name=AVA_NAME, flows=None
+        self,
+        *,
+        live: str | None = VERSION,
+        tools=TOOL_NAMES,
+        name=AVA_NAME,
+        flows=None,
+        inputs: dict | None = None,
     ) -> None:
         self.live, self.tools, self.name, self.calls = live, tools, name, []
+        self.inputs = dict(inputs or {})  # the AVA's start inputs, name to type
         self.flows = None if flows is None else [dict(flow) for flow in flows]
         self.asked: list[tuple[str, dict]] = []
 
@@ -466,6 +473,10 @@ class Org_:
                 {"type": "Escalation", "message": END[1]},
             ]
             definition = {"tools": [{"name": name} for name in self.tools], "events": events}
+            if self.inputs:
+                properties = [{"name": n, "type": k} for n, k in self.inputs.items()]
+                given = {"name": "InputData", "direction": "AgentInput", "properties": properties}
+                definition["types"] = [given]
             return {"version": self.live, "definition": definition}
         if tool == "whoami":
             return {"orgId": ORG_ID, "orgName": ORG_NAME}
@@ -510,8 +521,16 @@ def _bare(purpose: str = "test") -> Project:
     )
 
 
-def _aimed(project: Project, ava: str, *, version: str = VERSION, tools=TOOL_NAMES) -> Project:
-    """The project with `ava` named for a voice test, as voice-target records it."""
+def _aimed(
+    project: Project,
+    ava: str,
+    *,
+    version: str = VERSION,
+    tools=TOOL_NAMES,
+    inputs: dict | None = None,
+) -> Project:
+    """The project with `ava` named for a voice test, as voice-target records it (`inputs`: the
+    AVA's start inputs, name to type)."""
     named = project.with_ava(ava, AVA_NAMES[ava])
     return _record(
         named,
@@ -523,6 +542,7 @@ def _aimed(project: Project, ava: str, *, version: str = VERSION, tools=TOOL_NAM
         tools=sorted(tools),
         endPhrases=list(END),
         orgId=ORG_ID,
+        inputs=dict(inputs or {}),
     )
 
 

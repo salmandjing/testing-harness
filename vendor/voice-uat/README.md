@@ -54,7 +54,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The four edits to his code
+## The six edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -95,6 +95,27 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    key that is refused fails its run, and a received tone is read from `event` too. Three
    lines are replaced.
 
+5. `aux-ava-voice-tests/scripts/lib/gc-ops.js`: when an Archy job fails (the bot flow or inbound
+   flow import, through `gc-architect flow-import`), the step's reason now says what Archy
+   reported. `flow-import` returns the reason in `job.messages`, which `siblingReason` never read,
+   so a failed import showed only "exit 1" (seen 2026-12-11, twice in one setup, with no way to
+   tell why). `siblingReason` now adds the job's status ("Archy job Failure", or "Archy job timed
+   out") and the text of up to three of its Error messages (or of its first messages when none
+   is an Error), each with its first detail. It is also exported, so a test can call it. The
+   line before its `exit ${code}` fallback gains that block, and one line is added to
+   `module.exports`.
+
+6. `aux-ava-voice-tests/templates/flows/uat-bot.yaml` and `scripts/lib/render.js`: the template
+   bot flow passes the AVA its start values. His template called the AVA with `inputs: {}`, so an
+   AVA that reads start values (a lead's id, a caller's name) was always reached without them
+   (seen 2026-12-11). That line becomes a `{{AVA_INPUTS}}` placeholder (the template has CRLF
+   line ends, kept), and `render.js` gains `avaInputBlock`, which fills it from
+   `config.genesys.bot_flow.ava_inputs` (`{name: {kind, value}}`, written by `voice-enable
+   --input`): each value a literal of its type (a quoted string, a bare boolean or number). With
+   no values it renders `inputs: {}` as before. A name that is not a plain identifier stops the
+   render. His `bot_flow.call.inputs` is a different thing (what the inbound flow passes the bot
+   flow) and is unchanged.
+
 Nothing else in his files is changed.
 
 ## Taking a newer zip
@@ -108,7 +129,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the four edits there, and stops naming the edit if its target is not found exactly
+3. applies the six edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

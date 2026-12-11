@@ -157,6 +157,24 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
 
+### Start values
+
+Some AVAs expect values from the flow that calls them, such as a lead's id or a caller's name.
+A production bot flow passes them. `voice-target` lists the ones an AVA takes ("its start
+values"). The template test line passes only the ones you give, once each, on `voice-enable`:
+
+```bash
+uv run th ACME-01 voice-enable --ava callback --input lead_id=1234 --input first_name=Sam
+```
+
+- Each value is checked against the AVA's own input type before anything is created: a boolean
+  takes `true` or `false`, an integer a whole number. A name the AVA does not take is refused.
+- Every test call starts with the same values. The AVA's tools run with them for real, so use
+  test values.
+- The values are built into the test line's bot flow. To change them, `voice-cleanup`, then
+  `voice-enable` again with the new ones.
+- Through your own call flow (below), your flow passes its own values, so `--input` is refused.
+
 ### Testing through your own call flow
 
 By default the test line is a plain one made from a template: the number goes straight to the

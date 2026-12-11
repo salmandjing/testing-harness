@@ -60,8 +60,14 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    uv run th <ID> voice-target --ava <key> --agent-id <id>
    ```
    It reads the AVA and writes nothing to the org. Read back what it printed: the AVA, the
-   version a call reaches, and its tools. Now ask the tools question of step 1, naming each
-   tool. An AVA with no published version is refused: its owner publishes it; never offer to.
+   version a call reaches, its tools, and its start values when it lists any. **Start values**
+   (README.md, "Start values"): ask which test value each call should start with, naming each
+   start value. Never make one up or take one from the AVA's instructions. Each one they give
+   is an `--input NAME=VALUE` on the scan and on the command in step 4.3. None given is fine:
+   the calls then start without them, and the scan says so. Not on a line through their own
+   call flow (step 4): that flow passes its own. Now ask the tools question of step 1, naming
+   each tool. An AVA with no published version is refused: its owner publishes it; never offer
+   to.
 
 ## 3. The test set
 
@@ -128,7 +134,8 @@ objects. Every scenario must get the caller through any menu before the AVA.
 2. **The org question**, in one message, naming: the command
    (`voice-enable --ava <key> --confirm-apply`, with `--site` when chosen), the org by key and
    by the name the scan printed, each of the six objects by the name the scan printed, that the
-   trunk and the score schema are one per org and reused when already there, that the AVA is not
+   trunk and the score schema are one per org and reused when already there, each start value
+   the bot flow will pass the AVA (`--input`), that the AVA is not
    changed, and that both sides of every test call will be recorded in that org. Wait for the
    yes. It covers exactly that command.
 3. **Turn it on**, in the background (it can take several minutes and prints nothing until it

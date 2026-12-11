@@ -11,10 +11,10 @@ own flow in a test means."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from testing_harness import voice_cli, voice_only
+from testing_harness import voice_cli, voice_inputs, voice_only
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
@@ -90,15 +90,22 @@ def scan(
     site: str | None,
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
+    inputs: Mapping[str, str] | None = None,
 ) -> tuple[bool, list[str], dict]:
     """(ready, lines to print, facts). Reads only: nothing in the project folder or the org changes.
     Every check runs, whatever the ones before it said, so you fix all of it in one pass;
-    `facts` carries what enable needs (the org's name, the AVA to call, the site, and with
+    `facts` carries what enable needs (the org's name, the AVA to call, the site, on a template
+    line the AVA's start values `inputs` checked against its own inputs (voice_inputs), and with
     `inbound_flow` the `line`: that flow and its bot flow, as found in the org). A key set up on
     one kind of line is refused the other before anything is read (voice_only.refuse_switch)."""
     refuse_production(project, session.org)
     blockers: list[str] = []  # what stops every bundled command (Node, the bundle)
     org, existing = session.org, inbound_flow is not None
+    if existing and inputs:
+        raise VoiceRefused(
+            "--input sets the AVA's start values on a template test line: through "
+            "--inbound-flow, your flow passes its own"
+        )
     voice_only.refuse_switch(project, ava, org, existing=existing)
     checks: list[Callable[[], _Check]] = [
         lambda: _node(blockers),
@@ -119,6 +126,10 @@ def scan(
         ready, facts = ready and passed, {**facts, **found}
         lines.append(line)
     if not existing:
+        if "target" in facts:  # the AVA to call is known: its start values on the template line
+            passed, line, found = voice_inputs.check(facts["target"], dict(inputs or {}))
+            ready, facts = ready and passed, {**facts, **found}
+            lines.append(line)
         return ready, lines + _would_create(project, ava, org, facts.get("orgName")), facts
     line = voice_only.line_of(facts)
     if line is None:  # a flow is missing: its line above says how to name it

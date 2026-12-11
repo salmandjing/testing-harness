@@ -36,6 +36,7 @@ from testing_harness import (
     days,
     voice_cli,
     voice_golden,
+    voice_inputs,
     voice_judge,
     voice_lock,
     voice_only,
@@ -111,6 +112,13 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         metavar="NAME_OR_ID",
         help="with --inbound-flow: the bot flow that carries the AVA's turns (default: the one "
         "flow of the AVA's Monitor target)",
+    )
+    enabled.add_argument(
+        "--input",
+        action="append",
+        metavar="NAME=VALUE",
+        help="a start value the template test line passes the AVA, as a production flow would "
+        "(lead_id=1234); once per value, each checked against the AVA's own inputs",
     )
     enabled.add_argument(
         "--confirm-apply", action="store_true", help="create the org objects the scan names"
@@ -438,11 +446,18 @@ def _enable(ctx: Context) -> int:
     return _writing(ctx, org, work, "--confirm-apply", org_write=True)
 
 
-def _line(ctx: Context, org: str) -> dict[str, str | None]:
+def _line(ctx: Context, org: str) -> dict[str, object]:
     """voice-enable's line options, checked before anything reaches the org: --bot-flow only
-    with --inbound-flow, neither empty, and a key set up on one kind of line is not moved to the
-    other (voice_only.refuse_switch: voice-cleanup first)."""
+    with --inbound-flow, neither empty, --input only on a template line and each a NAME=VALUE,
+    and a key set up on one kind of line is not moved to the other (voice_only.refuse_switch:
+    voice-cleanup first)."""
     inbound, bot = ctx.args.inbound_flow, ctx.args.bot_flow
+    inputs = voice_inputs.parsed(ctx.args.input)
+    if inbound is not None and inputs:
+        raise Refused(
+            "--input sets the AVA's start values on a template test line: through "
+            "--inbound-flow, your flow passes its own. Leave --input out"
+        )
     if inbound is None and bot is not None:
         raise Refused(
             "--bot-flow names the bot flow of an existing inbound flow: pass it with "
@@ -452,7 +467,7 @@ def _line(ctx: Context, org: str) -> dict[str, str | None]:
         if value is not None and not value.strip():
             raise Refused(f"{flag} is empty: give a flow's name or its id")
     voice_only.refuse_switch(ctx.held(), ctx.args.ava, org, existing=inbound is not None)
-    return {"inbound_flow": inbound, "bot_flow": bot}
+    return {"inbound_flow": inbound, "bot_flow": bot, "inputs": inputs}
 
 
 @_refusing
