@@ -11,17 +11,24 @@ that created them until a cleanup records them gone.
 
 A setup can also run through an inbound flow that is already in the org: its record then holds a
 `line` ({"existing": true, "inboundFlowId", "inboundFlowName", "botFlowId", "botFlowName"}). The two
-flows it names are yours: their ids are never owned here, whatever any record's `created` says."""
+flows it names are yours: their ids are never owned here, whatever any record's `created` says.
+
+A cleanup with --line-only (its record's `scope` is "line") removes only the test line, its call
+route and the flows voice-enable made, and keeps the trunk, the number and the schema (SHARED) for
+the AVA's next line. The setups before it then stand for those three alone: no line, no flow, no
+route. So the AVA can go on another line with nothing else made again, and a later full cleanup
+still removes the three."""
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from testing_harness.project import STATUS_PASS, Project, Record
 from testing_harness.session import Session
 from testing_harness.voice_cli import VoiceRefused
-from testing_harness.voice_config import BOT_FLOW, INBOUND_FLOW, OBJECTS
+from testing_harness.voice_config import BOT_FLOW, DID_POOL, INBOUND_FLOW, OBJECTS, SCHEMA, TRUNK
 
 VOICE_SETUP_STAGE = "Voice setup"
 VOICE_CLEANUP_STAGE = "Voice cleanup"
@@ -30,6 +37,10 @@ PRODUCTION = (
     "run the AVA's tools for real. The Monitor works in a production org."
 )
 TEMPLATE_LINE = {"existing": False}  # a setup record with no `line`: the bundled template's flows
+# What a test line shares with the next one of the same AVA: kept by a cleanup with --line-only.
+SHARED = (TRUNK, DID_POOL, SCHEMA)
+LINE_SCOPE = "line"  # a Voice cleanup record's `scope` when it removed the test line alone
+_LINE_GONE = "lineRemoved"  # marks a setup seen through a later --line-only cleanup
 _LINE_FLOWS = {INBOUND_FLOW: "inboundFlowId", BOT_FLOW: "botFlowId"}
 _LIFECYCLE = ".ava-lifecycle"  # the bundled CLI's folder of suites in a workspace
 _SUITE = "voice-uat"
@@ -72,25 +83,36 @@ def enabled(project: Project, ava: str, org: str) -> Record | None:
 def set_up(project: Project, org: str) -> dict[str, list[Record]]:
     """Each AVA's Voice setup records in `org`, pass or fail, since its last passing Voice
     cleanup: the lanes a cleanup there removes. Only AVAs with one; a failed cleanup clears
-    nothing, so it can run again."""
+    nothing, so it can run again. A passing cleanup with --line-only clears only the line: the
+    setups before it stay, seen as their shared objects alone (_line_removed)."""
     out = {}
     for ava in project.avas:
-        records = [
-            r
-            for r in project.lane_records(ava, org)
-            if r.stage in (VOICE_SETUP_STAGE, VOICE_CLEANUP_STAGE)
-        ]
-        cleaned = [
-            i
-            for i, r in enumerate(records)
-            if r.stage == VOICE_CLEANUP_STAGE and r.status == STATUS_PASS
-        ]
-        setups = [
-            r for r in records[max(cleaned, default=-1) + 1 :] if r.stage == VOICE_SETUP_STAGE
-        ]
+        setups: list[Record] = []
+        for record in project.lane_records(ava, org):
+            if record.stage == VOICE_SETUP_STAGE:
+                setups.append(record)
+            elif record.stage == VOICE_CLEANUP_STAGE and record.status == STATUS_PASS:
+                line_only = record.evidence.get("scope") == LINE_SCOPE
+                setups = [_line_removed(setup) for setup in setups] if line_only else []
         if setups:
             out[ava] = setups
     return out
+
+
+def _line_removed(record: Record) -> Record:
+    """A setup record as a --line-only cleanup leaves it: its shared objects alone (their ids,
+    names and whether it created them), no line. A new record; the project file is not changed."""
+    evidence = dict(record.evidence)
+    objects = evidence.get("objects") or {}
+    names = evidence.get("names") or {}
+    kept = {
+        **{key: value for key, value in evidence.items() if key != "line"},
+        "objects": {key: objects[key] for key in SHARED if key in objects},
+        "names": {key: names[key] for key in SHARED if key in names},
+        "created": [key for key in evidence.get("created") or [] if key in SHARED],
+        _LINE_GONE: True,
+    }
+    return replace(record, evidence=kept)
 
 
 def recorded(setups: list[Record]) -> dict[str, tuple[str, str]]:
@@ -114,11 +136,18 @@ def flows_of(line: object) -> dict[str, str]:
     return {key: str(line[field]) for key, field in _LINE_FLOWS.items() if line.get(field)}
 
 
+def line_removed(record: Record) -> bool:
+    """Whether a setup record stands for its shared objects alone: a --line-only cleanup came
+    after it (set_up)."""
+    return bool(record.evidence.get(_LINE_GONE))
+
+
 def line(project: Project, ava: str, org: str) -> dict | None:
     """The line this AVA's voice testing is set up on in `org` since its last passing cleanup:
     the `line` of its latest setup record that runs through an existing flow, TEMPLATE_LINE when
-    none does, None when nothing is set up (a failed setup counts: it may have made objects)."""
-    setups = set_up(project, org).get(ava)
+    none does, None when nothing is set up (a failed setup counts: it may have made objects) or
+    a --line-only cleanup removed the line and no setup came after it."""
+    setups = [s for s in set_up(project, org).get(ava, []) if not line_removed(s)]
     return line_of(setups) if setups else None
 
 

@@ -20,6 +20,11 @@ and the bundled teardown cannot reach them: while it runs, config.json does not 
 (voice_config.hidden; it plans only what holds an id), and a config.json rebuilt from the records
 leaves them out. Their ids are put back once teardown is done, however the cleanup ends.
 
+With --line-only it removes the test line alone: the call route and the flows voice-enable made.
+The trunk, the number and the conversation schema stay for the AVA's next line (voice_state
+SHARED), so moving an AVA between a template line and a line through your own flow, or giving it
+new start values, makes none of them again; a cleanup without --line-only removes them later.
+
 A trunk or schema shared by two AVAs of the project stays while an AVA not being cleaned still
 uses it. Known limit: when this project created the shared trunk and another project has reused
 it since, this project's cleanup removes it; that project's next voice test is refused before
@@ -65,10 +70,11 @@ def remaining(
     *,
     workspace: Path,
     ava: str | None = None,
+    line_only: bool = False,
 ) -> list[str]:
     """What cleanup would delete and keep, as lines. Deletes nothing, records nothing."""
     voice_state.refuse_production(project, session.org)
-    plan = _plan(project, session, ava)
+    plan = _plan(project, session, ava, line_only)
     nothing = not voice_state.remains(project, plan.org) if ava is None else not plan.lanes
     if nothing:
         return [
@@ -76,6 +82,7 @@ def remaining(
             "voice cleanup"
         ]
     scope = f" --ava {ava}" if ava else ""
+    scope += " --line-only" if line_only else ""
     lines = [f"voice-cleanup --org {plan.org}{scope} --confirm-delete would:"]
     for name in sorted(plan.lanes):
         for key, (object_id, label) in voice_state.recorded(plan.lanes[name]).items():
@@ -99,10 +106,12 @@ def cleanup(
     at: str,
     ava: str | None = None,
     sleep: Callable[[float], object] = time.sleep,
+    line_only: bool = False,
 ) -> tuple[Project, list[str]]:
-    """Delete what enabling created in the org (or for one AVA) and record it."""
+    """Delete what enabling created in the org (or for one AVA) and record it; with `line_only`
+    the test line alone, the trunk, the number and the schema kept for the next line."""
     voice_state.refuse_production(project, session.org)
-    plan = _plan(project, session, ava)
+    plan = _plan(project, session, ava, line_only)
     if not plan.lanes:
         raise VoiceRefused(
             f"nothing was set up in {plan.org}{f' for AVA {ava}' if ava else ''}: no Voice setup "
@@ -133,11 +142,24 @@ def cleanup(
 # --- what this cleanup may touch --------------------------------------------------------------
 
 
-def _plan(project: Project, session: Session, ava: str | None) -> Plan:
+def _plan(project: Project, session: Session, ava: str | None, line_only: bool = False) -> Plan:
     """The plan from the records alone. Refused when the org key now points at another org than
-    the one voice testing was set up in: nothing there may be read as gone or deleted."""
+    the one voice testing was set up in: nothing there may be read as gone or deleted. With
+    `line_only`, what is shared with the next line (voice_state.SHARED) is kept, not deleted."""
     lanes = voice_state.set_up(project, session.org)
     scope = {key: setups for key, setups in lanes.items() if ava is None or key == ava}
+    if line_only:  # an AVA whose line a --line-only cleanup removed has no line left to remove
+        scope = {
+            key: setups
+            for key, setups in scope.items()
+            if not all(voice_state.line_removed(setup) for setup in setups)
+        }
+        if not scope:
+            raise VoiceRefused(
+                f"no test line is set up in {session.org}{f' for AVA {ava}' if ava else ''}: "
+                "only the trunk, the number and the schema a --line-only cleanup kept are "
+                "there (voice-cleanup without --line-only removes them)"
+            )
     for setups in scope.values():
         for record in setups:
             if record.evidence.get("orgId") != session.org_id:
@@ -154,10 +176,20 @@ def _plan(project: Project, session: Session, ava: str | None) -> Plan:
             users.setdefault(object_id, []).append(other)
     mine = {object_id for s in scope.values() for object_id, _ in voice_state.recorded(s).values()}
     deletable = (mine & owned) - set(users) - existing
+    kept = set()
+    if line_only:
+        kept = {
+            object_id
+            for setups in scope.values()
+            for key, (object_id, _) in voice_state.recorded(setups).items()
+            if key in voice_state.SHARED
+        } & deletable
+        deletable -= kept
     shared = {object_id: tuple(avas) for object_id, avas in users.items()}
     return Plan(
-        session.org, scope, frozenset(owned), frozenset(deletable), shared, frozenset(existing)
-    )
+        session.org, scope, frozenset(owned), frozenset(deletable), shared, frozenset(existing),
+        frozenset(kept), line_only,
+    )  # fmt: skip
 
 
 def _own(plan: Plan, fate: dict) -> list[Own]:

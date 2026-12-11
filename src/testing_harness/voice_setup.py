@@ -64,6 +64,9 @@ __all__ = [
     "cleanup",
     "enable",
     "enabled",
+    "prepare",
+    "refuse_elsewhere",
+    "refusal",
     "refuse_production",
     "remaining",
     "remains",
@@ -121,9 +124,10 @@ def enable(
     if enabled(project, ava, org) is not None:
         raise VoiceRefused(
             f"voice testing is already on for AVA {ava} in {org}: voice-cleanup --org {org} "
-            f"--ava {ava} turns it off"
+            f"--ava {ava} turns it off (--line-only removes just the test line, to set up "
+            "another)"
         )
-    _refuse_elsewhere(project, ava, org)
+    refuse_elsewhere(project, ava, org)
     ready, lines, facts = scan(
         project, ava, session, cli, root=root, site=site, inbound_flow=inbound_flow,
         bot_flow=bot_flow, inputs=inputs,
@@ -132,7 +136,7 @@ def enable(
         missing = "\n".join(line for line in lines if line.startswith("missing:"))
         raise VoiceRefused(f"voice-enable needs these first:\n{missing}")
     folder = voice_state.suite_dir(workspace, ava)
-    division = _prepare(ava, session, cli, folder, facts)
+    division = prepare(ava, session, cli, folder, facts)
     outcome = _provision(
         cli, ava, folder, division["id"] or "", sleep, facts.get("line"), facts.get("inputs")
     )
@@ -145,7 +149,7 @@ def enable(
     return after, lines
 
 
-def _refuse_elsewhere(project: Project, ava: str, org: str) -> None:
+def refuse_elsewhere(project: Project, ava: str, org: str) -> None:
     """One workspace per AVA in a project, so one org at a time: another org's objects would lose
     the ids their cleanup reads."""
     for other in project.orgs:
@@ -156,7 +160,7 @@ def _refuse_elsewhere(project: Project, ava: str, org: str) -> None:
             )
 
 
-def _prepare(ava: str, session, cli, folder: Path, facts: dict) -> dict:
+def prepare(ava: str, session, cli, folder: Path, facts: dict) -> dict:
     """The workspace ready for dialin-setup: init once, then config.json filled for a test line
     to the AVA you named, made from the bundled template (dialin-setup renders its bot flow), or
     for a line through the flows of the org the scan found (`facts["line"]`). Nothing is written
@@ -202,11 +206,7 @@ def _provision(
     terminate and a hang-up are interrupts too) or a fault that stops the apply or its check,
     which is kept as the outcome's `stopped` (no org is read after it)."""
     planned = cli.run(MAIN, "dialin-setup", "--slug", slug)
-    refused = (
-        _plan_refused(planned)
-        or _flows_not_kept(planned, line)
-        or _start_values_not_passed(planned, inputs)
-    )
+    refused = refusal(planned, line, inputs)
     if refused is not None:
         return _Outcome(refused, frozenset())
     actions = _actions(planned)
@@ -225,6 +225,17 @@ def _provision(
     existed = {key for key, action in actions.items() if action != "create"}
     created = (saved | _created(done.answers, done.route_made)) - existed
     return _Outcome(reason, frozenset(created), stop)
+
+
+def refusal(planned: dict, line: dict | None, inputs: Mapping | None) -> str | None:
+    """Why voice-enable would not apply dialin-setup's dry run (None: it applies it): a blocked
+    step or a failed check, a line through flows of the org whose plan would not keep both as
+    they are, or start values the plan's bot flow would not pass. voice-reuse asks the same."""
+    return (
+        _plan_refused(planned)
+        or _flows_not_kept(planned, line)
+        or _start_values_not_passed(planned, inputs)
+    )
 
 
 def _actions(planned: dict) -> dict[str, str]:
@@ -300,8 +311,8 @@ def _start_values_not_passed(planned: dict, inputs: Mapping | None) -> str | Non
     return (
         f"the test line's bot flow{named} is already in the org and would be kept as it is, "
         "so it would not pass the AVA the --input start values: nothing was applied. "
-        "voice-cleanup removes it (with --confirm-delete); then run voice-enable again with "
-        "--input"
+        "voice-cleanup --line-only --confirm-delete removes the line and keeps the trunk, the "
+        "number and the schema; then run voice-enable again with --input"
     )
 
 

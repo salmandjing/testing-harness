@@ -114,9 +114,9 @@ Before you start, know that:
   tools run as they would for a caller. If a tool books, cancels or charges something in a real
   system, the test callers will make it do that. Only test an AVA whose tools are safe to run
   with made-up callers.
-- **A test org only.** Turning voice testing on adds six objects to the org (a BYOC Cloud trunk,
-  one phone number, a conversation attribute schema, two flows and a call route), and both sides
-  of every test call are recorded there. The call minutes run over your BYOC Cloud and may be
+- **A test org only.** Voice testing needs six objects in the org (a BYOC Cloud trunk, one phone
+  number, a conversation attribute schema, two flows and a call route) and reuses the ones
+  already there (`voice-reuse` names which). Both sides of every test call are recorded there. The call minutes run over your BYOC Cloud and may be
   billed by Genesys: check your agreement. An org recorded as `production` is refused.
 - **The calls go through a test line** made for them, with default voice settings. A finding
   about the voice, an interruption or dead air is about that line, which may differ from the
@@ -171,8 +171,8 @@ uv run th ACME-01 voice-enable --ava callback --input lead_id=1234 --input first
   takes `true` or `false`, an integer a whole number. A name the AVA does not take is refused.
 - Every test call starts with the same values. The AVA's tools run with them for real, so use
   test values.
-- The values are built into the test line's bot flow. To change them, `voice-cleanup`, then
-  `voice-enable` again with the new ones.
+- The values are built into the test line's bot flow. To change them,
+  `voice-cleanup --line-only`, then `voice-enable` again with the new ones.
 - Through your own call flow (below), your flow passes its own values, so `--input` is refused.
 
 ### Testing through your own call flow
@@ -200,7 +200,40 @@ your flow. Your flows are used as they are and are never changed, published or d
 - **Tool and timing checks read the bot flow you name** with `--bot-flow`. If another bot flow
   runs first in the call, they come back empty.
 - A transfer to an outside phone number is not seen as a transfer.
-- Switching an AVA between the template line and your own flow needs `voice-cleanup` first.
+- Switching an AVA between the template line and your own flow needs `voice-cleanup --line-only`
+  first (see "What it reuses").
+
+### What it reuses
+
+Of the six objects, three are not tied to one line, and voice-enable reuses them whenever the
+org has them: the BYOC trunk and the conversation schema (one of each per org, found by name) and
+a DID pool that already holds the fictional test number (a number no call route uses yet). The other three belong to the line
+and are made for it: a bot flow that reaches the AVA straight away, with no menu or keypress in
+front (an AVA takes no keypad input), the inbound flow that answers the number, and the call
+route between them. Through your own call flow, your two flows are used instead and only the
+route is made.
+
+To see which, before anything is made:
+
+```bash
+uv run th ACME-01 voice-reuse --ava appointments
+```
+
+It takes the same options as `voice-enable` and runs voice-enable's own dry run on a scratch copy
+of the workspace, so it writes nothing. Each object is listed as `reuse:` (with whether this
+project made it, so `voice-cleanup` removes it, or it was already in the org, so `voice-cleanup`
+leaves it), `make:` with why nothing in the org fits, or `change:` when an object already there
+would be updated.
+
+To move an AVA to another line, or give a template line new start values, remove the line alone:
+
+```bash
+uv run th ACME-01 voice-cleanup --ava appointments --line-only               # the listing
+uv run th ACME-01 voice-cleanup --ava appointments --line-only --confirm-delete
+```
+
+It deletes the call route and the flows voice-enable made, and keeps the trunk, the number and
+the schema for the next line. A later `voice-cleanup` without `--line-only` removes them.
 
 ### The result
 
@@ -230,9 +263,10 @@ and, for voice testing, the calls and their audio to OpenAI.
 | `monitor-target` | name the AVA to monitor and find its bot flows | no |
 | `monitor`, `view`, `alerts`, `facts` | the snapshot, the dashboard, alert rules, cost facts | no |
 | `voice-target`, `voice-golden`, `voice-estimate`, `voice-report` | name the AVA, check the test set, the free estimate, the results file | no |
+| `voice-reuse` | what voice-enable would reuse in the org and what it would make | no |
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |
-| `voice-cleanup` | a listing; with `--confirm-delete`, removes the test line | with the flag |
+| `voice-cleanup` | a listing; with `--confirm-delete`, removes the test line (`--line-only`: keeps the trunk, number and schema) | with the flag |
 
 ## Credits and licences
 

@@ -39,9 +39,9 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
   run as they would for a caller. If a tool books, cancels, charges or writes to a real system,
   the test callers will make it do that. Ask whether every tool the AVA holds is safe to run
   with made-up callers (step 2 lists them); a no ends here.
-- **The org.** A test org only: an org recorded as `production` is refused. Turning it on adds
-  six objects to the org (step 4 names them), and both sides of every test call are recorded
-  there. The call minutes run over their BYOC Cloud and may be billed by Genesys: they check
+- **The org.** A test org only: an org recorded as `production` is refused. Voice testing
+  needs six objects in the org and reuses the ones already there (step 4 names which), and both
+  sides of every test call are recorded there. The call minutes run over their BYOC Cloud and may be billed by Genesys: they check
   their agreement.
 - **The AVA is not changed.** It is read, never edited and never published.
 - **The line.** The calls go through a test line made for them, with the platform's default
@@ -63,9 +63,9 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    version a call reaches, its tools, and its start values when it lists any. **Start values**
    (README.md, "Start values"): ask which test value each call should start with, naming each
    start value. Never make one up or take one from the AVA's instructions. Each one they give
-   is an `--input NAME=VALUE` on the scan and on the command in step 4.3. None given is fine:
-   the calls then start without them, and the scan says so. Not on a line through their own
-   call flow (step 4): that flow passes its own. Now ask the tools question of step 1, naming
+   is an `--input NAME=VALUE` on the scan, on `voice-reuse` and on the command in step 4.4.
+   None given is fine: the calls then start without them, and the scan says so. Not on a line
+   through their own call flow (step 4): that flow passes its own. Now ask the tools question of step 1, naming
    each tool. An AVA with no published version is refused: its owner publishes it; never offer
    to.
 
@@ -106,11 +106,17 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
 **Which line.** By default the test line is made from a template: the number goes straight to
 the AVA. Only when the user asks to test through their own call flow (its menu, its greeting,
 its speech settings), add `--inbound-flow "<name or id>"` and `--bot-flow "<name or id>"` to the
-scan and to the command in 3 below, with the names they give: never pick a flow yourself. Then
-the scan prints both flows, that they are used as they are and never changed, and its warnings:
-read every one back. Enabling then creates only the test number and its call route (plus the
-shared trunk and schema when the org has none), so the question in 2 names those, not six
-objects. Every scenario must get the caller through any menu before the AVA.
+scan, to `voice-reuse` and to the command in 4 below, with the names they give: never pick a flow
+yourself. Then the scan prints both flows, that they are used as they are and never changed, and
+its warnings: read every one back. Enabling then creates only the test number and its call route
+(plus the shared trunk and schema when the org has none), so the question in 3 names those, not
+six objects. Every scenario must get the caller through any menu before the AVA.
+
+**Moving to another line.** A key set up on one line (the template, or a flow of their own) is
+refused the other until its line is removed. Use `voice-cleanup --ava <key> --line-only` (the
+listing, then with `--confirm-delete` after a yes, as in "Turning it off"): it removes only the
+line's route and the flows voice-enable made, and keeps the trunk, the number and the score
+schema for the next line. The same goes for new start values on a template line.
 
 1. **The scan.** It writes nothing:
    ```bash
@@ -131,14 +137,23 @@ objects. Every scenario must get the caller through any menu before the AVA.
      `--site "<its name>"` to the scan and to the command below.
    - **BYOC Cloud:** without it this org cannot be used. Its admin turns it on, or they pick
      another test org.
-2. **The org question**, in one message, naming: the command
+2. **What it reuses.** Once the scan is ready, run the same options through `voice-reuse`. It
+   writes nothing (it is voice-enable's own dry run on a scratch copy):
+   ```bash
+   uv run th <ID> voice-reuse --ava <key>
+   ```
+   Read back each `reuse:`, `make:` and `change:` line and the `In all:` line as printed. The
+   trunk, the number and the score schema are reused when the org has them; the line's own bot
+   flow (it reaches the AVA with no keypress in front), inbound flow and route are made. A
+   `change:` line means enabling would update an object already there: name it in the question.
+   A line saying voice-enable would stop: fix its cause first, as in 1.
+3. **The org question**, in one message, naming: the command
    (`voice-enable --ava <key> --confirm-apply`, with `--site` when chosen), the org by key and
-   by the name the scan printed, each of the six objects by the name the scan printed, that the
-   trunk and the score schema are one per org and reused when already there, each start value
-   the bot flow will pass the AVA (`--input`), that the AVA is not
-   changed, and that both sides of every test call will be recorded in that org. Wait for the
-   yes. It covers exactly that command.
-3. **Turn it on**, in the background (it can take several minutes and prints nothing until it
+   by the name the scan printed, each object it will make and each it will reuse or change, by
+   the names `voice-reuse` printed, each start value the bot flow will pass the AVA (`--input`),
+   that the AVA is not changed, and that both sides of every test call will be recorded in that
+   org. Wait for the yes. It covers exactly that command.
+4. **Turn it on**, in the background (it can take several minutes and prints nothing until it
    ends):
    ```bash
    uv run th <ID> voice-enable --ava <key> --confirm-apply
@@ -239,7 +254,8 @@ play or transcribe a recording into the chat.
   yes, run it with `--confirm-delete` and read back each `deleted:` and `left:` line. It deletes
   only what this project's records say it created, by id. The trunk and the score schema are
   one per org: when this project created them, cleaning up removes them even if another project
-  has used them since, so ask first whether anyone else runs voice tests in this org.
+  has used them since, so ask first whether anyone else runs voice tests in this org. To keep
+  them for another line of the same AVA, add `--line-only`.
 - **What stays.** The test calls' conversations and recordings stay in the org under its
   retention policy. The project folder, its recordings and its results files stay on this
   machine.

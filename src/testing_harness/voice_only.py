@@ -13,7 +13,8 @@ You name the AVA (`voice-target`), by its id, never by its name, and hand in a g
 - or a line through an inbound call flow that is already in the org (voice-enable
   --inbound-flow): that flow and the bot flow that carries the AVA's turns, each found by a read of
   the org (its exact id, else its exact name) and used as it is. Neither is created, changed,
-  published or deleted, and a key stays on one kind of line until voice-cleanup.
+  published or deleted, and a key stays on one kind of line until voice-cleanup (--line-only keeps
+  the trunk, the number and the schema for the next line).
 
 Everything after the target (the scan, the setup, the cap, the calls, the judging, the cleanup by
 recorded id) reads the target from here."""
@@ -269,18 +270,19 @@ def refuse_switch(
     was, wanted = voice_state.flows_of(held), voice_state.flows_of(line)
     if bool(was) == existing and (not was or line is None or was == wanted):
         return
-    clean = f"voice-cleanup --org {org} --ava {ava} --confirm-delete first"
+    clean = f"voice-cleanup --org {org} --ava {ava} --line-only --confirm-delete first"
+    kept = "(it keeps the trunk, the number and the conversation schema for the next line)"
     if not was:
         raise VoiceRefused(
             f"voice testing for {ava} in {org} is set up on a template test line, and "
-            f"--inbound-flow would move it to a flow of your own: {clean}, then voice-enable "
-            "with --inbound-flow. Nothing was changed."
+            f"--inbound-flow would move it to a flow of your own: {clean} {kept}, then "
+            "voice-enable with --inbound-flow. Nothing was changed."
         )
     raise VoiceRefused(
         f"voice testing for {ava} in {org} runs through the existing inbound flow "
         f"{held.get('inboundFlowName')} ({held.get('inboundFlowId')}) with the bot flow "
         f"{held.get('botFlowName')} ({held.get('botFlowId')}). To move it to another line, "
-        f"{clean}, then voice-enable again; to go on with this one, pass --inbound-flow "
+        f"{clean} {kept}, then voice-enable again; to go on with this one, pass --inbound-flow "
         f"{held.get('inboundFlowId')} --bot-flow {held.get('botFlowId')}. Nothing was changed."
     )
 
