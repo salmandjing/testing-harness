@@ -329,3 +329,58 @@ def test_when_every_test_number_is_taken_the_refusal_says_how_to_free_one(tmp_pa
     refused = next(line for line in lines if line.startswith("voice-enable would stop"))
     assert "--number" not in refused
     assert voice_numbers.ALL_TAKEN in refused
+
+
+def test_a_number_on_a_route_in_a_division_these_credentials_cannot_see_is_in_use(
+    tmp_path, folder, root
+):
+    # Arrange: no route listed holds +442079460121, but its DID is assigned to one (2026-12-11:
+    # a role scoped to one division hid a route, and the setup took the number)
+    sites = ENABLE[("gc-telephony", "list")]
+    dids = {
+        "ok": True,
+        "entities": [
+            {"phoneNumber": "+442079460121", "ownerType": "IVR_CONFIG",
+             "owner": {"id": "ivr-hidden", "name": "Voice UAT - Elsewhere dial-in"}},
+            {"phoneNumber": "+13175550100", "ownerType": "IVR_CONFIG",
+             "owner": {"id": "ivr-real", "name": "Main line"}},
+        ],
+    }  # fmt: skip
+    scratch = _Scratch({**_answers(_dry()), ("gc-telephony", "list"): [sites, dids]})
+
+    # Act
+    _, lines = _plan(_project(), scratch, root, folder, tmp_path)
+
+    # Assert
+    assert voice_numbers.free_line(9, "test") in lines
+    said = "\n".join(lines)
+    assert (
+        "  in use: +442079460121 by call route Voice UAT - Elsewhere dial-in (ivr-hidden): "
+        f"{voice_numbers.HIDDEN}" in said
+    )
+    assert "Main line" not in said
+
+
+def test_this_projects_own_route_seen_only_by_its_did_is_said_as_its_own(tmp_path, folder, root):
+    # Arrange: the project's route, not listed yet, found by its number's DID assignment
+    sites = ENABLE[("gc-telephony", "list")]
+    dids = {
+        "ok": True,
+        "entities": [
+            {
+                "phoneNumber": "+442079460120",
+                "ownerType": "IVR_CONFIG",
+                "owner": {"id": IDS[CALL_ROUTE], "name": NAMES[CALL_ROUTE]},
+            }
+        ],
+    }
+    _workspace(folder)
+    scratch = _Scratch({**_answers(_dry(**SHARED_STEPS)), ("gc-telephony", "list"): [sites, dids]})
+
+    # Act
+    _, lines = _plan(_set_up(_project()), scratch, root, folder, tmp_path)
+
+    # Assert
+    said = "\n".join(lines)
+    assert f"({IDS[CALL_ROUTE]}): {voice_numbers.OURS}" in said
+    assert voice_numbers.NOT_OURS_FIX not in lines

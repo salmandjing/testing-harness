@@ -687,3 +687,22 @@ def test_the_real_bundle_accepts_the_config_this_module_writes(real_cli):
         {"name": "testing-harness", "region": "us_east_1", "complete": True}
     ]
     assert not Path(answer["configPath"]).exists()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "API Key: sk-proj-abc",
+        "OPENAI_API_KEY=sk-proj-abc",
+        'export OPENAI_API_KEY="sk-proj-abc"',
+        "api_key = 'sk-proj-abc'",
+    ],
+)
+def test_the_key_line_may_be_written_as_a_label_or_as_name_equals_value(line):
+    # the usual .env form was refused as "no API Key line" (2026-12-11)
+    assert voice_cli.key_value(line) == "sk-proj-abc"
+
+
+def test_other_lines_give_no_key():
+    assert voice_cli.key_value("Client Secret: x") is None
+    assert voice_cli.key_value("OTHER_KEY=sk-proj-abc") is None

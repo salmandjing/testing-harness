@@ -158,6 +158,11 @@
    "GET /api/v2/authorization/subjects/me",
    "GET /api/v2/tokens/me"
   ],
+  "check_voice_access": [
+   "GET /api/v2/authorization/divisions",
+   "GET /api/v2/authorization/divisionspermitted/paged/me",
+   "GET /api/v2/authorization/subjects/me"
+  ],
   "get_ava": [
    "GET /api/v2/agentic/virtualagents/{}"
   ],

@@ -300,6 +300,7 @@ def test_each_call_runs_on_its_own_loop_so_one_after_another_works(stub_tools):
 CONTRACT = {
     "whoami": [],
     "check_access": ["tools?"],
+    "check_voice_access": [],
     "list_required_permissions": ["tools"],
     "get_ava": ["agentId"],
     "get_latest_saved_version": ["agentId"],

@@ -143,6 +143,9 @@ def test_naming_an_ava_records_what_a_call_reaches_and_reads_only(tmp_path):
         "endPhrases": [LAST_WORDS, "Please hold while I transfer you."],
         "orgId": ORG_ID,
         "inputs": {"visit_id": "string", "returning": "boolean"},
+        "callerInputs": {},
+        "published": "2026-12-08",
+        "about": "",
     }
     assert set(org.calls) == {"get_ava", "get_latest_published_version"}
     assert "its start values: visit_id (string), returning (boolean)" in lines[2]

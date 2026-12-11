@@ -15,6 +15,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from testing_harness import voice_cli, voice_inputs, voice_only, voice_state
+from testing_harness.harness.client import HarnessError
+from testing_harness.org.permissions import voice
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
@@ -122,7 +124,11 @@ def scan(
             lambda: voice_only.inbound_check(project, session, inbound_flow),
             lambda: voice_only.bot_check(project, ava, session, bot_flow),
         ]
-    checks += [lambda: _byoc(org, cli, blockers), lambda: _site(org, cli, site, blockers)]
+    checks += [
+        lambda: _byoc(org, cli, blockers),
+        lambda: _site(org, cli, site, blockers),
+        lambda: _permissions(session),
+    ]
     ready, lines, facts = True, [], {}
     for check in checks:
         passed, line, found = check()
@@ -212,6 +218,53 @@ def _byoc(org: str, cli: VoiceRunner, blockers: list[str]) -> _Check:
             else ("its trunk types include no BYOC carrier: the org's admin turns on BYOC Cloud")
         )
     return _missing(f"BYOC Cloud in {org}", error)
+
+
+_FOR = {
+    voice.SETUP: "to set the test line up",
+    voice.TEST: "to run a test",
+    voice.CLEANUP: "to turn it off",
+}
+
+
+def _permissions(session: Session) -> _Check:
+    """Whether the OAuth client may set the test line up, run a test and turn it off, asked of
+    Genesys before anything is written (check_voice_access). A permission held only in another
+    division counts as missing: the client then cannot see that division's call routes and
+    flows, and a test number on a route it cannot see looks free (2026-12-11)."""
+    try:
+        found = session.invoke("check_voice_access", {}).get("permissions") or {}
+    except HarnessError as exc:
+        return _ok(
+            f"the OAuth client's permissions were not checked ({exc}): a missing one stops "
+            "voice-enable partway, naming it"
+        )
+    where = found.get("division") or "the home division"
+    if found.get("ready"):
+        return _ok(
+            "the OAuth client holds the permissions voice testing needs to set the test line "
+            f"up, run a test and turn it off, in {where}"
+        )
+    parts = [_wanted(need) for need in found.get("missing") or []]
+    for need in found.get("elsewhere") or []:
+        held = ", ".join(need.get("divisions") or []) or "another division"
+        parts.append(
+            f"{' or '.join(need.get('permissions') or [])} is held only in {held}, not in "
+            f"{where}, where the test line goes: the client cannot see that division's call "
+            "routes and flows"
+        )
+    fix = (
+        "add them to the OAuth client's role in Genesys Cloud (in a test org, an admin role is "
+        "simplest), or name the division the role holds them in as a `Flow division:` line in "
+        f"{session.org}.env; then scan again"
+    )
+    return _missing(f"permissions for voice testing: {'; '.join(parts)}", fix)
+
+
+def _wanted(need: dict) -> str:
+    names = " or ".join(need.get("permissions") or [])
+    stages = [_FOR.get(stage, stage) for stage in need.get("tools") or []]
+    return f"{names} ({', '.join(stages)})" if stages else names
 
 
 def _site(org: str, cli: VoiceRunner, wanted: str | None, blockers: list[str]) -> _Check:

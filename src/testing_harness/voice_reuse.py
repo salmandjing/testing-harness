@@ -112,16 +112,17 @@ def plan(
         _copy(voice_state.suite_dir(workspace, ava), folder)
         voice_setup.prepare(ava, session, cli, folder, facts)
         planned = cli.run(MAIN, "dialin-setup", "--slug", ava)
+        owned = voice_state.owned(project, session.org)
+        numbers = voice_numbers.said(session, owned, cli)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     refused = voice_setup.refusal(planned, facts.get("line"), facts.get("inputs"))
-    owned = voice_state.owned(project, session.org)
     yours = set(voice_state.flows_of(facts.get("line")).values())
     where = f"{session.org} ({facts['orgName']})" if facts.get("orgName") else session.org
     lines = [f"voice-enable --confirm-apply for {ava} in {where} would:"]
     lines += [_said(step, owned, yours) for step in _steps(planned)]
     lines.append(_tally(_steps(planned)))
-    lines += voice_numbers.said(session, owned)
+    lines += numbers
     if on:
         lines[0] = f"Voice testing is already on for {ava} in {where}; it uses:"
         refused = (

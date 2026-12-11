@@ -22,6 +22,7 @@ const TRUNK_PATH = '/api/v2/telephony/providers/edges/trunkbasesettings';
 const DID_POOL_PATH = '/api/v2/telephony/providers/edges/didpools';
 const SITE_PATH = '/api/v2/telephony/providers/edges/sites';
 const IVR_PATH = '/api/v2/architect/ivrs';
+const DID_PATH = '/api/v2/telephony/providers/edges/dids';  // edit 8
 const SCHEMA_PATH = '/api/v2/conversations/customattributes/schemas';
 const FLOW_PATH = '/api/v2/flows';
 const DEFAULT_DIAL_IN_NUMBER = '+442079460120';
@@ -170,7 +171,19 @@ function insideCallerBlock(config, number) {
 
 async function routesHolding(client, number) {
   const { body } = await client.request('GET', IVR_PATH, { query: { dnis: number, pageSize: 25 } });
-  return (body?.entities || []).filter((route) => routeHolds(route, number));
+  const seen = (body?.entities || []).filter((route) => routeHolds(route, number));
+  // Testing harness: a route in a division these credentials cannot see is missing above; the number's DID assignment is org-wide and names it (vendor/voice-uat/README.md, edit 8).
+  let dids = [];
+  try {
+    const answer = await client.request('GET', DID_PATH, { query: { phoneNumber: number, pageSize: 25 } });
+    dids = answer?.body?.entities || [];
+  } catch {
+    dids = [];
+  }
+  const hidden = dids
+    .filter((did) => did?.ownerType === 'IVR_CONFIG' && did.owner?.id && digits(did.phoneNumber) === digits(number) && !seen.some((route) => route.id === did.owner.id))
+    .map((did) => ({ id: did.owner.id, name: did.owner.name || null, dnis: [number], openHoursFlow: null, viaDid: true }));
+  return [...seen, ...hidden];
 }
 
 async function findFlow(client, name, type) {
@@ -326,7 +339,8 @@ async function planNumberAndPool({ client, config, voiceDir, explicitNumber, inb
   let number = String(explicitNumber || config.openai?.dial_in?.number || DEFAULT_DIAL_IN_NUMBER).trim();
   if (!E164_PATTERN.test(number)) throw new SafeError('The dial-in number must be E.164 (for example +442079460120).', 'DIAL_IN_CONFIG');
   if (insideCallerBlock(config, number)) throw new SafeError('The dial-in number lies inside config.openai.numbers, the caller ids that tell dial-in calls apart. Pick a number outside that block (--number).', 'DIAL_IN_CONFIG');
-  const ours = (route) => route.id === routeId || (inboundFlowId && route.openHoursFlow?.id === inboundFlowId);
+  const ours = (route) => route.id === routeId || (inboundFlowId && route.openHoursFlow?.id === inboundFlowId)
+    || (route.viaDid && Boolean(route.name) && route.name === configured(genesys.call_route?.name));  // edit 8: our own route, seen only by its DID
   let owners = await routesHolding(client, number);
   let foreign = owners.find((route) => !ours(route));
   if (foreign) {
@@ -479,10 +493,15 @@ async function planFlow({ client, config, voiceDir, key, type, target, label, st
   });
 }
 
-async function planRoute({ client, config, number, owners, inboundFlowId, steps }) {
+async function planRoute({ client, config, number, owners, inboundFlowId, steps, sleep }) {
   const genesys = config.genesys || {};
   const routeId = configured(genesys.call_route?.id);
   let route = routeId ? await getOptional(client, `${IVR_PATH}/${encodeURIComponent(routeId)}`) : null;
+  if (!route) {
+    // edit 9: our own route, seen only by its DID (not listed yet): read it by its id, never make a second
+    const mine = owners.find((candidate) => candidate.viaDid && candidate.name && candidate.name === configured(genesys.call_route?.name));
+    if (mine) route = (await getOptional(client, `${IVR_PATH}/${encodeURIComponent(mine.id)}`)) || mine;
+  }
   if (!route) route = owners.find((candidate) => !inboundFlowId || candidate.openHoursFlow?.id === inboundFlowId) || null;
   const baseName = configured(genesys.call_route?.name) || `Voice UAT - ${shortAvaName(config)} dial-in`;
   let name = baseName;
@@ -531,8 +550,8 @@ async function planRoute({ client, config, number, owners, inboundFlowId, steps 
     validate: (state) => (state.ids.inbound_flow ? { skill: 'gc-call-routing', args: ['create-route', '--name', name, '--flow-id', state.ids.inbound_flow, '--set-dnis', number] } : null),
     validateSkipReason: 'checked at apply time, once the inbound flow exists',
     resolve: async () => {
-      const created = (await routesHolding(client, number))[0];
-      return created ? { id: created.id, configValues: { 'genesys.call_route.id': created.id, 'genesys.call_route.name': created.name, 'genesys.call_route.created_by_skill': true } } : null;
+      const created = await waitFor(async () => (await routesHolding(client, number))[0], { attempts: 18, delayMs: 5000, sleep });  // edit 9
+      return created ? { id: created.id, configValues: { 'genesys.call_route.id': created.id, 'genesys.call_route.name': created.name || name, 'genesys.call_route.created_by_skill': true } } : null;
     },
   });
 }
@@ -549,9 +568,9 @@ async function planDialInSetup({ voiceDir, client, region, org, number = null, t
   await planInboundHost({ config, region, terminationId: usedTerminationId, inboundHost, probe, steps });
   const { number: dialNumber, owners } = await planNumberAndPool({ client, config, voiceDir, explicitNumber: number, inboundFlowId, steps, notes });
   await planSchema({ client, config, voiceDir, steps });
-  await planFlow({ client, config, voiceDir, key: 'bot_flow', type: 'bot', target: 'bot-flow', label: 'UAT bot flow (calls the AVA test copy)', steps, sleep });
+  await planFlow({ client, config, voiceDir, key: 'bot_flow', type: 'bot', target: 'bot-flow', label: 'UAT bot flow (calls the AVA)', steps, sleep });
   await planFlow({ client, config, voiceDir, key: 'inbound_flow', type: 'inboundcall', target: 'inbound-flow', label: 'Inbound UAT flow (answers GPT-Live)', steps, sleep });
-  await planRoute({ client, config, number: dialNumber, owners, inboundFlowId, steps });
+  await planRoute({ client, config, number: dialNumber, owners, inboundFlowId, steps, sleep });
   if (!configured(config.genesys?.queue?.id)) notes.push('No escalation queue is set: escalations are announced ("Escalation reached") instead of transferred.');
   return { config, steps, notes, number: dialNumber };
 }
@@ -685,6 +704,7 @@ module.exports = {
   inboundHostFor,
   planDialInSetup,
   probeTls,
+  routesHolding,  // exported for the harness's test (edit 8)
   runSibling,
   stepView,
   trunkNeeds,

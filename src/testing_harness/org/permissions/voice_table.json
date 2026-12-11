@@ -1,0 +1,211 @@
+{
+  "description": {
+    "read": "2026-12-11",
+    "source": "x-inin-requires-permissions in the OpenAPI files bundled under vendor/voice-uat/*/references/openapi/, for each request the bundled code sends (inventory of 2026-12-11); an operation those files state nothing for is \"stated\": false"
+  },
+  "tools": {
+    "voice setup": [
+      "GET /api/v2/telephony/providers/edges/trunkbasesettings",
+      "POST /api/v2/telephony/providers/edges/trunkbasesettings",
+      "GET /api/v2/telephony/providers/edges/sites/{}",
+      "GET /api/v2/telephony/providers/edges/dids",
+      "GET /api/v2/telephony/providers/edges/didpools",
+      "POST /api/v2/telephony/providers/edges/didpools",
+      "GET /api/v2/conversations/customattributes/schemas",
+      "POST /api/v2/conversations/customattributes/schemas",
+      "GET /api/v2/flows",
+      "GET /api/v2/agentic/virtualagents",
+      "GET /api/v2/architect/systemprompts/{}",
+      "POST /api/v2/flows/jobs",
+      "GET /api/v2/flows/jobs/{}",
+      "IMPORT a flow (the Archy job creates and publishes it)",
+      "GET /api/v2/architect/ivrs",
+      "POST /api/v2/architect/ivrs"
+    ],
+    "voice test": [
+      "POST /api/v2/analytics/conversations/details/query",
+      "GET /api/v2/analytics/botflows/{}/divisions/reportingturns",
+      "GET /api/v2/conversations/{}/recordings/{}",
+      "PUT /api/v2/conversations/{}/customattributes"
+    ],
+    "voice cleanup": [
+      "PUT /api/v2/architect/ivrs/{}",
+      "DELETE /api/v2/architect/ivrs/{}",
+      "GET /api/v2/architect/dependencytracking/consumingresources",
+      "POST /api/v2/flows/export/jobs",
+      "GET /api/v2/flows/export/jobs/{}",
+      "DELETE /api/v2/flows/{}",
+      "DELETE /api/v2/telephony/providers/edges/didpools/{}",
+      "DELETE /api/v2/telephony/providers/edges/trunkbasesettings/{}",
+      "DELETE /api/v2/conversations/customattributes/schemas/{}"
+    ]
+  },
+  "operations": {
+    "GET /api/v2/telephony/providers/edges/trunkbasesettings": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "POST /api/v2/telephony/providers/edges/trunkbasesettings": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/telephony/providers/edges/sites/{}": {
+      "permissions": [
+        "telephony:plugin:all",
+        "telephony:sites:view"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/telephony/providers/edges/dids": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/telephony/providers/edges/didpools": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "POST /api/v2/telephony/providers/edges/didpools": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/conversations/customattributes/schemas": {
+      "permissions": [
+        "conversation:customAttributes:schemaView"
+      ],
+      "type": "ANY"
+    },
+    "POST /api/v2/conversations/customattributes/schemas": {
+      "permissions": [
+        "conversation:customAttributes:schemaAdd"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/flows": {
+      "permissions": [
+        "architect:flow:view"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/agentic/virtualagents": {
+      "permissions": [
+        "agentic:virtualAgent:view"
+      ],
+      "type": "ALL"
+    },
+    "GET /api/v2/architect/systemprompts/{}": {
+      "permissions": [
+        "architect:systemPrompt:view"
+      ],
+      "type": "ALL"
+    },
+    "POST /api/v2/flows/jobs": {
+      "permissions": [
+        "architect:job:create"
+      ],
+      "type": "ALL"
+    },
+    "GET /api/v2/flows/jobs/{}": {
+      "permissions": [
+        "architect:job:view"
+      ],
+      "type": "ALL"
+    },
+    "IMPORT a flow (the Archy job creates and publishes it)": {
+      "stated": false
+    },
+    "GET /api/v2/architect/ivrs": {
+      "permissions": [
+        "routing:callRoute:view"
+      ],
+      "type": "ALL"
+    },
+    "POST /api/v2/architect/ivrs": {
+      "permissions": [
+        "routing:callRoute:add"
+      ],
+      "type": "ALL"
+    },
+    "POST /api/v2/analytics/conversations/details/query": {
+      "stated": false
+    },
+    "GET /api/v2/analytics/botflows/{}/divisions/reportingturns": {
+      "permissions": [
+        "analytics:botFlowDivisionAwareReportingTurn:view"
+      ],
+      "type": "ANY"
+    },
+    "GET /api/v2/conversations/{}/recordings/{}": {
+      "stated": false
+    },
+    "PUT /api/v2/conversations/{}/customattributes": {
+      "permissions": [
+        "conversation:customAttributes:edit"
+      ],
+      "type": "ANY"
+    },
+    "PUT /api/v2/architect/ivrs/{}": {
+      "permissions": [
+        "routing:callRoute:edit"
+      ],
+      "type": "ALL"
+    },
+    "DELETE /api/v2/architect/ivrs/{}": {
+      "permissions": [
+        "routing:callRoute:delete"
+      ],
+      "type": "ALL"
+    },
+    "GET /api/v2/architect/dependencytracking/consumingresources": {
+      "permissions": [
+        "architect:dependencyTracking:view"
+      ],
+      "type": "ALL"
+    },
+    "POST /api/v2/flows/export/jobs": {
+      "permissions": [
+        "architect:jobExport:create"
+      ],
+      "type": "ALL"
+    },
+    "GET /api/v2/flows/export/jobs/{}": {
+      "permissions": [
+        "architect:jobExport:view"
+      ],
+      "type": "ALL"
+    },
+    "DELETE /api/v2/flows/{}": {
+      "permissions": [
+        "architect:flow:delete"
+      ],
+      "type": "ANY"
+    },
+    "DELETE /api/v2/telephony/providers/edges/didpools/{}": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "DELETE /api/v2/telephony/providers/edges/trunkbasesettings/{}": {
+      "permissions": [
+        "telephony:plugin:all"
+      ],
+      "type": "ANY"
+    },
+    "DELETE /api/v2/conversations/customattributes/schemas/{}": {
+      "permissions": [
+        "conversation:customAttributes:schemaDelete"
+      ],
+      "type": "ANY"
+    }
+  }
+}
