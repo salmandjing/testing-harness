@@ -33,56 +33,126 @@ def needed(attempts: int) -> int:
     return max(1, math.ceil(voice_scenarios.SUCCESS_SHARE * attempts - 1e-9))
 
 
-def _box(x: float, y: float, w: float, label: str, sub: str = "", strong: bool = False) -> str:
-    tall = 44 if sub else 32
-    css = "m-box strong" if strong else "m-box"
-    top = y + (17 if sub else 20)
-    lines = f'<text x="{x + w / 2:g}" y="{top:g}" class="m-bt">{_e(_fit(label))}</text>'
-    if sub:
-        lines += f'<text x="{x + w / 2:g}" y="{top + 15:g}" class="m-bs">{_e(sub)}</text>'
+BOX_TALL = 46  # a box in the call's picture: its name over a one-line note
+STEP = 66  # from one Genesys box's top to the next one's
+ZONE_TALL = 105  # a zone holding one box under its heading
+HEAD = 8  # an arrowhead's length; its line stops where the head begins
+HEADINGS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
+
+
+def _box(x: float, y: float, w: float, label: str, sub: str, kind: str = "") -> str:
+    """One box: its name, cut to NAME_ROOM and kept whole in a title, over a note."""
     full = f"<title>{_e(label)}</title>" if len(label) > NAME_ROOM else ""
-    rect = f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{tall}" rx="9" class="{css}"/>'
-    return f"<g>{full}{rect}{lines}</g>"
+    return (
+        f'<g class="{f"m-node {kind}".strip()}">{full}'
+        f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{BOX_TALL}" rx="10" class="m-box"/>'
+        f'<text x="{x + 14:g}" y="{y + 20:g}" class="m-bt">{_e(_fit(label))}</text>'
+        f'<text x="{x + 14:g}" y="{y + 36:g}" class="m-bs">{_e(sub)}</text></g>'
+    )
 
 
 def _zone(x: float, y: float, w: float, h: float, label: str) -> str:
     return (
         f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="16" class="m-zone"/>'
-        f'<text x="{x + 16:g}" y="{y + 24:g}" class="m-zt">{_e(label)}</text>'
+        f'<text x="{x + 16:g}" y="{y + 27:g}" class="m-zt">{_e(label)}</text>'
     )
+
+
+def _line(d: str, kind: str, tip: tuple[float, float], toward: str) -> str:
+    """A connection, drawn by `d` up to its arrowhead, whose point is `tip` and which faces
+    `toward` the end the call or the data goes to. The head is a plain triangle, not a marker,
+    so the page references nothing by url."""
+    (x, y), (dx, dy) = tip, HEADINGS[toward]
+    bx, by = x - dx * HEAD, y - dy * HEAD
+    corners = f"{x:g},{y:g} {bx - dy * 3.5:g},{by + dx * 3.5:g} {bx + dy * 3.5:g},{by - dx * 3.5:g}"
+    return f'<path d="{d}" class="m-ln {kind}"/><polygon points="{corners}" class="m-ah {kind}"/>'
+
+
+def _label(x: float, y: float, words: str, anchor: str = "middle") -> str:
+    return f'<text x="{x:g}" y="{y:g}" class="m-lt" text-anchor="{anchor}">{_e(words)}</text>'
+
+
+def _genesys(x: float, y: float, w: float, ava: tuple[str, str]) -> list[str]:
+    """Genesys Cloud: the test line's path, top to bottom, ending at the AVA under test."""
+    steps = (
+        ("Fictional test number", "its own call route"),
+        ("Inbound flow", "answers, hands over"),
+        ("Bot flow", "calls the AVA"),
+    )
+    top, mid = y + 43, x + w / 2
+    parts = [_zone(x, y, w, 3 * STEP + BOX_TALL + 59, "Genesys Cloud")]
+    parts += [_box(x + 16, top + i * STEP, w - 32, *step) for i, step in enumerate(steps)]
+    parts.append(_box(x + 16, top + 3 * STEP, w - 32, *ava, "key"))
+    for i in range(3):
+        end = top + (i + 1) * STEP - 1  # just above the next box
+        start = top + i * STEP + BOX_TALL + 2
+        parts.append(_line(f"M{mid:g} {start:g}V{end - HEAD:g}", "call", (mid, end), "down"))
+    return parts
+
+
+def _svg(fig: str, size: str, desc: str, parts: list[str]) -> str:
+    """A drawing of the call, named without a hover tooltip and described for a screen reader."""
+    css = "wide" if fig == "w" else "tall"
+    return (
+        f'<svg class="m-pic {css}" viewBox="0 0 {size}" role="img" aria-label="One test call" '
+        f'aria-describedby="m-pic-{fig}"><desc id="m-pic-{fig}">{desc}</desc>'
+        f"{''.join(parts)}</svg>"
+    )
+
+
+def _wide(ava: tuple[str, str], caller: tuple[str, str], desc: str) -> str:
+    """Side by side: Genesys Cloud on the left, the caller over this tool on the right."""
+    parts = [
+        *_genesys(1, 1, 298, ava),
+        _zone(453, 1, 306, ZONE_TALL, "OpenAI"),
+        _box(469, 44, 274, *caller, "strong"),
+        _zone(453, 199, 306, ZONE_TALL, "This tool, on this machine"),
+        _box(469, 242, 274, "Places, steers, judges", "outbound connections only"),
+        _line("M467 67H293", "call", (285, 67), "left"),
+        _label(376, 58, "SIP: the caller dials in"),
+        _line("M716 240V99", "side", (716, 91), "up"),
+        _label(704, 156, "Live sideband", "end"),
+        _line("M286 265H459", "read", (467, 265), "right"),
+        _label(376, 256, "records, recordings"),
+    ]
+    return _svg("w", "760 306", desc, parts)
+
+
+def _tall(ava: tuple[str, str], caller: tuple[str, str], desc: str) -> str:
+    """Stacked for a phone: the caller, then Genesys Cloud, then this tool; the sideband runs
+    up the right-hand edge."""
+    parts = [
+        _zone(1, 1, 278, ZONE_TALL, "OpenAI"),
+        _box(17, 44, 246, *caller, "strong"),
+        *_genesys(1, 156, 278, ava),
+        _zone(1, 509, 278, ZONE_TALL, "This tool, on this machine"),
+        _box(17, 552, 246, "Places, steers, judges", "outbound connections only"),
+        _line("M140 92V190", "call", (140, 198), "down"),
+        _label(150, 136, "SIP: the caller dials in", "start"),
+        _line("M230 445V543", "read", (230, 551), "down"),
+        _label(220, 488, "records, recordings", "end"),
+        _line("M265 575H300a10 10 0 0 0 10-10V77a10 10 0 0 0-10-10H273", "side", (265, 67), "left"),
+        '<rect x="302" y="279" width="16" height="84" rx="4" class="m-lbg"/>',
+        '<text x="310" y="321" dy=".35em" class="m-lt" text-anchor="middle" '
+        'transform="rotate(-90 310 321)">Live sideband</text>',
+    ]
+    return _svg("t", "340 616", desc, parts)
 
 
 def picture(ava_name: str, version: str | None, caller: str | None, language: str | None) -> str:
-    """One test call: the test line's path through the org, the caller and this tool."""
+    """One test call: the test line's path through the org, the caller and this tool. Drawn
+    twice, side by side and stacked; the stylesheet shows the one that fits the screen."""
     spoken = voice_language.name(language) if language else "the AVA's language"
     ava = f"{ava_name}, version {version}" if version else ava_name
     shown = f"version {version}" if version else "the AVA under test"
-    parts = [
-        _zone(8, 8, 300, 274, "Genesys Cloud"),
-        _box(28, 48, 260, "Fictional test number", "its own call route"),
-        _box(28, 108, 260, "Inbound flow", "answers, hands over"),
-        _box(28, 168, 260, "Bot flow", "calls the AVA"),
-        _box(28, 220, 260, ava_name, shown, strong=True),
-        '<path d="M158 92v16M158 152v16M158 212v8" class="m-step"/>',
-        _zone(396, 8, 236, 112, "OpenAI"),
-        _box(414, 48, 200, f"{caller or 'GPT-Live'} caller", f"lines in {spoken}", strong=True),
-        _zone(396, 170, 236, 112, "This tool, on this machine"),
-        _box(414, 210, 200, "Places, steers, judges", "outbound connections only"),
-        '<path d="M414 70 C360 70 340 70 288 70" class="m-link"/>',
-        '<text x="351" y="60" class="m-lt">SIP: the caller dials in</text>',
-        '<path d="M514 92 L514 210" class="m-link"/>',
-        '<text x="522" y="155" class="m-lt" text-anchor="start">Live sideband</text>',
-        '<path d="M414 236 C360 236 340 242 288 242" class="m-link dash"/>',
-        '<text x="351" y="232" class="m-lt">records, recordings</text>',
-    ]
-    return (
-        '<svg class="m-pic" viewBox="0 0 640 290" role="img" aria-labelledby="m-pic-t m-pic-d">'
-        '<title id="m-pic-t">One test call</title>'
-        f'<desc id="m-pic-d">OpenAI\'s {_e(caller or "GPT-Live")} caller dials a fictional test '
-        "number in Genesys Cloud. Its call route, inbound flow and bot flow hand the call to "
-        f"{_e(ava)}. This tool steers the caller over the Live sideband and reads the "
-        f"conversation's records and recording from Genesys Cloud.</desc>{''.join(parts)}</svg>"
+    desc = (
+        f"OpenAI's {_e(caller or 'GPT-Live')} caller dials a fictional test number in Genesys "
+        f"Cloud. Its call route, inbound flow and bot flow hand the call to {_e(ava)}. This tool "
+        "steers the caller over the Live sideband and reads the conversation's records and "
+        "recording from Genesys Cloud."
     )
+    boxes = (ava_name, shown), (f"{caller or 'GPT-Live'} caller", f"lines in {spoken}")
+    return _wide(*boxes, desc) + _tall(*boxes, desc)
 
 
 def _who() -> str:
@@ -140,7 +210,7 @@ def _passes(attempts: int | None, bars: dict) -> str:
         '<section class="m-card"><h3>When a call passes</h3><ol class="m-four">'
         "<li>Every check holds</li><li>Every judged sentence passes</li>"
         "<li>Every voice score meets its bar</li><li>It ends as the scenario expects</li></ol>"
-        f'<p class="small">{_e(rule)} Timing never fails a call.</p>{_bars_table(bars)}</section>'
+        f'<p class="m-note">{_e(rule)} Timing never fails a call.</p>{_bars_table(bars)}</section>'
     )
 
 
@@ -207,9 +277,8 @@ def dialog(evidence: dict, ava_name: str, *, recordings: bool = False) -> str:
         "</button></div>"
         '<div class="sheet-body">'
         f'<section class="m-card wide"><h3>One test call</h3>'
-        f'<div class="m-pic-wrap" tabindex="0" role="group" aria-label="One test call, scrolls '
-        f'sideways on a narrow screen">{picture(ava_name, version, caller, language)}</div>'
-        f'<p class="small">{_e(said)}</p></section>'
+        f'<div class="m-pic-wrap">{picture(ava_name, version, caller, language)}</div>'
+        f'<p class="m-lede">{_e(said)}</p></section>'
         f"{_who()}{_passes(count, bars)}{_is_not(evidence, count, language, recordings)}"
         "</div></dialog>"
     )

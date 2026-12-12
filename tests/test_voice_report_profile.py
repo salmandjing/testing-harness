@@ -144,6 +144,15 @@ def test_a_long_ava_name_is_cut_in_its_box_and_kept_whole_in_its_title():
     assert f"<title>{name}</title>" in drawn and "…" in drawn
 
 
+def test_the_call_picture_is_named_without_a_tooltip_and_references_nothing():
+    drawn = voice_report_method.picture("Orders", "3.0", "gpt-live-1.1", "en-US")
+
+    assert "<title>" not in drawn  # a short name needs no title, and the picture has none
+    assert drawn.count('aria-label="One test call"') == 2  # side by side, and stacked
+    assert '<desc id="m-pic-w">' in drawn and '<desc id="m-pic-t">' in drawn
+    assert "url(" not in drawn and "<marker" not in drawn  # arrowheads are plain triangles
+
+
 # --- the record ---------------------------------------------------------------------------------
 
 
