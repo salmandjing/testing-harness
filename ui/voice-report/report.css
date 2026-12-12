@@ -324,3 +324,58 @@ body:has(dialog.sheet[open]){overflow:hidden}
   .m-pic{min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .m-pic.wide{display:block}.m-pic.tall{display:none}
 }
+
+/* the result first: what did not pass, open; what passed, one line each; the run in a footer */
+.docline{font-size:13px;color:#C9D4E2}
+.dock .said{font-size:18px}
+.group{display:grid;gap:16px;margin-top:8px}
+.group+.group{margin-top:44px}
+.group-title{font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--muted)}
+.scenario-head h3{scroll-margin-top:24px;font-size:21px;font-weight:500;line-height:1.2;color:var(--ink);overflow-wrap:anywhere}
+.call h3{font-size:13px;font-weight:600;color:var(--muted)}
+.failures{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.failure{display:grid;gap:10px;padding:16px 18px;border-radius:var(--r-md);background:var(--surface);
+  box-shadow:inset 3px 0 0 var(--fail),0 0 0 1px var(--line-2)}
+.failure .req{color:var(--ink);font-size:15px;font-weight:500;line-height:1.45}
+.label{display:block;margin-bottom:4px;font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
+.quote{margin:0;padding:10px 14px;border-radius:var(--r-sm);background:var(--subtle);border-left:3px solid var(--azure)}
+.quote .who{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.quote p:last-child{color:var(--ink);font-size:15px;line-height:1.45}
+.why{font-size:13px;color:var(--muted);line-height:1.5}
+.why b{font-weight:600;color:var(--text);margin-right:4px}
+.seek{all:unset;box-sizing:border-box;justify-self:start;display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  padding:7px 14px 7px 10px;border-radius:999px;background-image:var(--thumb);box-shadow:var(--thumb-rim);color:var(--on-thumb);
+  font-size:13px;font-weight:600;transition:transform .2s var(--ease)}
+.seek svg{width:14px;height:14px;fill:currentColor}
+.seek:hover{transform:translateY(-1px)}
+.seek:active{transform:scale(.97)}
+.seek:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.caveat{padding:10px 14px;border-radius:var(--r-sm);background:var(--warn-wash);color:var(--ink);font-size:13.5px;line-height:1.5}
+.caveat b{font-weight:700;color:var(--warn)}
+.below,.flag{font-size:13.5px;color:var(--text);line-height:1.5}
+.below .note{color:var(--muted)}
+.flag::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--warn);vertical-align:1px}
+.passes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.passline{border-radius:var(--r-md);background:var(--surface);box-shadow:var(--card)}
+.passline summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:12px;align-items:center;
+  padding:12px 16px;border-radius:var(--r-md)}
+.passline summary::-webkit-details-marker{display:none}
+.passline summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.passline .st{width:26px;height:26px}.passline .st svg{width:15px;height:15px}
+.pl-title{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.pl-state{color:var(--muted);font-size:13px;white-space:nowrap}
+.passline summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);
+  transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s var(--ease)}
+.passline[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.pl-body{display:grid;gap:12px;padding:0 16px 16px}
+.passline .ids{margin:0}
+.about{padding-top:8px;padding-bottom:64px;color:var(--muted)}
+.about h2{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:12px;padding-top:20px;border-top:1px solid var(--line-2)}
+.about-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 28px;font-size:13px}
+.about-list div{display:grid;gap:2px;align-content:start}
+.about-list dt{font-size:12px;font-weight:600;color:var(--faint)}
+.about-list dd{color:var(--text);line-height:1.5}
+.m-profile .rd{margin:0}
+@media (max-width:520px){.passline summary{grid-template-columns:auto minmax(0,1fr) auto auto}.passline .ids{display:none}}
+@media (prefers-reduced-motion:reduce){.seek,.passline summary::after{transition:none}}
+@media print{.seek{display:none}.passline .pl-body{display:grid}.failure,.passline{break-inside:avoid}}

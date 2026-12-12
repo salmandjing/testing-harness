@@ -20,9 +20,9 @@ from voice_kit import ACTOR, AT, TOOLS, _project
 
 from testing_harness import (
     voice_report,
+    voice_report_bits,
     voice_report_look,
     voice_results,
-    voice_scores,
 )
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
@@ -261,33 +261,42 @@ def test_the_page_says_the_run_in_voice_results_words_and_figures():
 
     # Assert
     assert len(said) == 3
-    assert html.escape(evidence["summary"]) in page
+    # the verdict leads, plain and without money; the run's notes follow it
+    assert '<p class="said">2 of 3 calls passed. 1 scenario not run, to stay under the cap.' in page
+    assert page.index('class="said"') < page.index("$") if "$" in page else True
     for line in said:
         assert html.escape(line) in page
-    # the round's timing: voice_timing's figures and words, one cell each
-    assert "medians of 3 calls, from the recording, to about 150 ms" in page
-    for figure in ("1.8 s", "2.3 s", "4.7 s", "12.2 s"):
-        assert f"<dd>{figure}</dd>" in page
-    assert "1.42 USD" in page and "1.40 USD" in page and "3.00 USD" in page
-    assert "584 s of calls, 0.94 USD judging; prices as of 2026-12-03" in page
-    assert "3.33" in page  # the recorded mean, as it is
+    # the run's facts are the footer's: timing in plain words, the money last
+    footer = page[page.index('<footer class="about') :]
+    assert "A typical answer came after 1.8 s" in footer
+    assert (
+        "the longest silence was 2.3 s (medians of 3 calls, measured on the recordings)" in footer
+    )
+    assert "1.42 USD of a 3.00 USD cap (estimated 1.40)" in footer
+    assert "584 s of calls and 0.94 USD of judging, at list prices as of 2026-12-03" in footer
+    assert "USD" not in page[: page.index('<footer class="about')].split("</style>", 1)[1]
+    assert "3.33" in page  # the recorded mean, as it is (the Method dialog's profile)
 
 
-def test_checked_findings_come_first_then_judged_ones_under_their_heading_then_each_call():
+def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_on():
     # Act
     page = _render(_evidence())
 
-    # Assert
+    # Assert: the failed scenario open, each finding with its own call, then what passed
     order = [
-        voice_report.CHECKED,
+        "What didn't pass",
+        "Golden scenario s-uat-01",
+        "<h3>Call 1</h3>",
         "Response gap (p90): 4100 ms (limit 3000 ms)",
-        html.escape(voice_scores.JUDGED_HEADING),
+        "<h3>Call 2</h3>",
         html.escape("Turn-taking 3 < 4"),
-        "Call 1 <code>UAT-01-A1</code>",
-        "Call 2 <code>UAT-01-A2</code>",
+        "What passed",
+        "Golden scenario s-uat-02",
     ]
-    at = [page.index(text, page.index("Golden scenario s-uat-01")) for text in order]
+    main = page.index("<main")  # past the result bar, whose beads name every scenario
+    at = [page.index(text, main) for text in order]
     assert at == sorted(at)
+    assert '<details class="passline" id="scenario-2">' in page  # a pass is one closed line
 
 
 def test_a_scenario_failed_on_judged_scores_only_says_so():
@@ -310,9 +319,9 @@ def test_a_conversation_is_named_beside_a_call_only_when_every_call_of_its_scena
     untied = _render(_evidence(scenarios=[partial]))
 
     # Assert
-    assert 'Call 1 <code>UAT-01-A1</code></h3><p class="conversation">conversation ' in tied
+    assert '<h3>Call 1</h3><p class="conversation">conversation <code>conv-uat-01-a1</code>' in tied
     assert '<p class="conversation">conversation <code>conv-only-one</code></p>' in untied
-    assert untied.index("conv-only-one") < untied.index("Call 1 <code>UAT-01-A1</code>")
+    assert untied.index("conv-only-one") < untied.index("<h3>Call 1</h3>")
 
 
 def test_the_document_fetches_nothing_and_its_one_script_is_the_player(tmp_path):
@@ -403,7 +412,7 @@ def test_an_oversize_or_non_regular_recording_is_left_out_and_named(
     project, folder = _folder(tmp_path)
     target = folder / "UAT-01-A1.mp3"
     if kind == "oversize":
-        monkeypatch.setattr(voice_report, "MAX_RECORDING_BYTES", len(MP3) - 1)
+        monkeypatch.setattr(voice_report_bits, "MAX_RECORDING_BYTES", len(MP3) - 1)
         target.write_bytes(MP3)
     elif kind == "link":
         outside = tmp_path / "elsewhere.mp3"
@@ -425,14 +434,14 @@ def test_an_oversize_or_non_regular_recording_is_left_out_and_named(
 def test_write_overwrites_an_earlier_report_of_the_same_name(tmp_path):
     # Arrange
     project, _ = _folder(tmp_path)
-    first, _ = _write(project, _evidence(summary="the first"))
+    first, _ = _write(project, _evidence(version="first"))
 
     # Act
-    again, _ = _write(project, _evidence(summary="the second"))
+    again, _ = _write(project, _evidence(version="second"))
 
     # Assert
     assert again == first
-    assert "the second" in again.read_text(encoding="utf-8")
+    assert "<dd>second</dd>" in again.read_text(encoding="utf-8")
     assert [p.name for p in again.parent.iterdir()] == [again.name]
 
 
@@ -464,7 +473,7 @@ def test_the_recorded_time_reads_as_a_day_and_a_minute_in_utc():
 
     assert ">2026-12-10 16:48 UTC</time>" in page
     assert 'datetime="2026-12-10T11:48:35-05:00"' in page
-    assert voice_report._when("yesterday") == "yesterday"
+    assert voice_report_bits.when("yesterday") == "yesterday"
 
 
 def test_the_report_wears_the_project_pages_look_and_keeps_the_browsers_player_without_script(
@@ -501,23 +510,23 @@ def test_a_copy_without_the_fonts_falls_back_to_system_fonts(monkeypatch, tmp_pa
     assert found == ""
 
 
-def test_the_beads_say_what_they_count_and_a_scenario_never_played_is_hollow():
+def test_each_bead_names_its_scenario_and_a_scenario_never_played_is_hollow():
     # Arrange: five scenarios passed, one incomplete, four dropped for the cap
     scenarios = [{"status": "incomplete"}] + [{"status": "pass"}] * 5 + [{"status": "not run"}] * 4
 
     # Act
-    said = voice_report._tally(scenarios)
-    tones = [voice_report._bead(s["status"]) for s in scenarios]
+    tones = [voice_report_bits.bead(s["status"]) for s in scenarios]
+    page = _render(_evidence())
 
-    # Assert: the line names scenarios, not calls, and each status once
-    assert said == "10 scenarios: 5 passed, 1 incomplete, 4 not run"
+    # Assert
     assert tones == ["other"] + ["pass"] * 5 + ["notrun"] * 4
-    assert voice_report._tally([{"status": "fail"}]) == "1 scenario: 1 failed"
+    assert 'title="Golden scenario s-uat-01: fail"' in page
 
 
-def test_the_calls_line_says_placed_and_planned_when_a_run_was_cut():
-    cut = voice_report._rate({"planned": 10, "placed": 6, "judged": 6, "passed": 5})
-    whole = voice_report._rate({"planned": 10, "placed": 10, "judged": 10, "passed": 9})
+def test_a_cut_run_says_its_calls_placed_and_planned_in_the_footer_and_passes_of_placed_up_top():
+    cut = _evidence(calls={"planned": 10, "placed": 6, "judged": 6, "passed": 5}, dropped=[])
 
-    assert "5 of the 6 calls placed passed; 10 were planned" in cut
-    assert "9 of 10 calls passed" in whole
+    page = _render(cut)
+
+    assert '<p class="said">5 of 6 calls passed.' in page
+    assert "<dd>6 of 10 placed, 6 judged</dd>" in page
