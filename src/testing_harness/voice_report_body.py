@@ -55,6 +55,11 @@ DOUBT = {
     "judge": "The judge was unsure of its own reading of this call.",
 }
 CHECK = "Listen to the moment, or run the call again, before changing anything."
+OPENING = (
+    "Listen to the opening first. The test line plays its own greeting before the AVA speaks: if "
+    "that greeting does what the requirement asks, the AVA is fine and the requirement needs "
+    "rewording, or testing on the flow."
+)
 
 WAIT_FLAG_MS = 5000  # an answer the AVA took this long or longer to start is raised
 ANSWER_FLAG_MS = 3000  # one answer in ten slower than this, when the files do not say which
@@ -69,17 +74,20 @@ def _seek(slot: str, at: float) -> str:
     )
 
 
-def _moment(found: dict | None, slot: str, unsure: bool) -> str:
+def _moment(found: dict | None, slot: str, unsure: bool, shaky: bool = False) -> str:
     """What happened at a failed requirement: the turn Genesys recorded and a button that plays
     the call from just before it, the judge's reason, and the change it proposes: to check first
-    when the judge doubted the call."""
+    when the judge doubted the call, or when the turn is the AVA's first on a line that greets
+    callers itself (the greeting may be what the requirement asks for). `shaky`: the call's
+    timeline did not line up, so its times are approximate."""
     if not found:
         return ""
     at = found.get("at") if isinstance(found.get("at"), int | float) else None
     parts = []
     if found.get("said"):
         who = moments.WHO.get(str(found.get("who")), "The call")
-        heard = f"{who} said" + (f", at {_clock(at)}" if at is not None else "")
+        about = "around " if shaky else "at "
+        heard = f"{who} said" + (f", {about}{_clock(at)}" if at is not None else "")
         parts.append(
             f'<blockquote class="quote"><p class="who">{e(heard)}</p>'
             f"<p>{e(found['said'])}</p></blockquote>"
@@ -90,9 +98,11 @@ def _moment(found: dict | None, slot: str, unsure: bool) -> str:
         reason = _plainly(found["judged"], str(found.get("said") or ""))
         parts.append(f'<p class="why"><b>Why it failed</b> {e(reason)}</p>')
     change = str(found.get("change") or "")
-    if unsure:
+    if unsure or found.get("opening"):
+        first = OPENING if found.get("opening") else CHECK
         then = f" If it holds: {change}" if change else ""
-        parts.append(f'<p class="change check"><b>Check first</b> {e(CHECK + then)}</p>')
+        then = f" If no greeting plays: {change}" if change and found.get("opening") else then
+        parts.append(f'<p class="change check"><b>Check first</b> {e(first + then)}</p>')
     elif change:
         parts.append(f'<p class="change"><b>What to change</b> {e(change)}</p>')
     return "".join(parts)
@@ -131,9 +141,10 @@ def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = 
     if said is None:
         return f'<li class="failure"><p class="req">{e(finding)}</p></li>'
     held = (found or {}).get("failed", {}).get(said[1]) if slot else None
+    shaky = (found or {}).get("doubt") == "timeline"
     return (
         f'<li class="failure"><p class="req"><span class="label">Required</span>'
-        f"{e(said[3])}</p>{_moment(held, slot or '', unsure)}</li>"
+        f"{e(said[3])}</p>{_moment(held, slot or '', unsure, shaky)}</li>"
     )
 
 
@@ -160,7 +171,8 @@ def _flag(timing: dict | None, wait: dict | None = None, slot: str = "") -> str:
         if seconds is None or seconds * 1000 < WAIT_FLAG_MS:
             return ""
         began = amount(wait.get("at"))
-        said = f"The AVA took {voice_timing.seconds(seconds * 1000)} s to answer" + (
+        what = "give its closing line" if wait.get("closing") else "answer"
+        said = f"The AVA took {voice_timing.seconds(seconds * 1000)} s to {what}" + (
             f" at {_clock(began)}" if began is not None else ""
         )
         after = str(wait.get("after") or "")

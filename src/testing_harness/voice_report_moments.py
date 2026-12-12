@@ -73,7 +73,8 @@ def _turns(pack: str | None) -> dict[int, dict]:
 
 def _wait(pack: str | None, turns: dict[int, dict]) -> dict | None:
     """The AVA's slowest answer: `seconds`, `at` (when the silence began), `from` (when the caller
-    began the turn it answers) and `after` (what the caller said); None when the pack marks none."""
+    began the turn it answers), `after` (what the caller said) and `closing` when the answer was
+    the AVA's last turn; None when the pack marks none."""
     waits = []
     for found in _GAP.finditer(pack or ""):
         start, length, before, after = found.groups()
@@ -83,12 +84,14 @@ def _wait(pack: str | None, turns: dict[int, dict]) -> dict | None:
             continue
         if began is None:
             continue
+        last = int(after) == max(n for n, t in turns.items() if t["who"] == "ava")
         waits.append(
             {
                 "seconds": float(length),
                 "at": began,
                 "after": said["said"],
                 **({"from": said["at"]} if "at" in said else {}),
+                **({"closing": True} if last else {}),
             }
         )
     return max(waits, key=lambda w: w["seconds"], default=None)
@@ -113,9 +116,10 @@ def of_call(round_dir: Path, slot: str) -> dict:
     """What the round's files say of one call, empty when they are not there:
     `failed`, by assertion id, each assertion the judge failed: `judged` (its reason), `change`
     (its proposed change) and, when it cites a turn the pack holds, `who`, `said` and `at`
-    (seconds into the call); `doubt`, "timeline" when the pack found the caller's transcript and
-    Genesys's turns did not line up, "judge" when only the judge was unsure; `wait`, the AVA's
-    slowest answer (_wait)."""
+    (seconds into the call), and `opening` when that turn is the AVA's first on a line that plays
+    its own greeting before the AVA; `doubt`, "timeline" when the pack found the caller's
+    transcript and Genesys's turns did not line up, "judge" when only the judge was unsure;
+    `wait`, the AVA's slowest answer (_wait)."""
     if not SLOT.fullmatch(slot):
         return {}
     raw = _text(round_dir / "judge" / f"{slot}.json")
@@ -134,8 +138,17 @@ def of_call(round_dir: Path, slot: str) -> dict:
         ident = str(verdict.get("id") or "")
         reason = " ".join(str(verdict.get("evidence") or verdict.get("reason") or "").split())
         cited = _CITED.search(reason)
-        turn = turns.get(int(cited.group(1))) if cited else None
+        number = int(cited.group(1)) if cited else None
+        turn = turns.get(number) if number is not None else None
+        # the AVA's first turn, on a line that plays its own greeting before the AVA
+        opening = (
+            turn is not None
+            and turn["who"] == "ava"
+            and number == min(n for n, t in turns.items() if t["who"] == "ava")
+            and any(t["who"] == "flow" for t in turns.values())
+        )
         failed[ident] = {
+            **({"opening": True} if opening else {}),
             **({"judged": reason[:JUDGED_MAX]} if reason else {}),
             **({"change": changes[ident]} if ident in changes else {}),
             **(turn or {}),
