@@ -26,6 +26,7 @@ import copy
 import re
 from collections.abc import Mapping, Sequence
 
+from testing_harness import voice_language
 from testing_harness.endings import ENDED_BY_AVA
 from testing_harness.scenarios import (
     CALLS_IN_ORDER,
@@ -55,7 +56,7 @@ EXTRA_SILENT = "UAT-901"
 EXTRA_INTERRUPTS = "UAT-902"
 NAMES = ("Alex", "Priya", "Mateo", "Grace", "Omar", "Lena", "Kofi", "Rosa", "Ivan", "Mei")
 
-LANGUAGE = "en-US"
+LANGUAGE = voice_language.DEFAULT  # a suite's language when none is given
 X_EVAL_SCHEMA = "ava-test/x_eval@1"
 SPEAKING_STYLE = "natural phone speech, contractions, no script reading"
 SCENARIO_BRIEF = "You are phoning the company about the request in your opening line."
@@ -352,9 +353,12 @@ def convert(
     spec: Spec,
     refs: Mapping[str, str],
     tool_names: Mapping[str, str],
+    *,
+    language: str = LANGUAGE,
 ) -> dict:
     """One voice scenario (the bundled CLI's uats/<id>.json shape) from a scenario, the
-    `index`th of the test set (0 gives UAT-01). `spec` is read through `refs`, its rule ids."""
+    `index`th of the test set (0 gives UAT-01). `spec` is read through `refs`, its rule ids. The
+    caller speaks `language` (a tag, as voice_language.parse gives it)."""
     if not scenario.turns:
         raise ValueError(f"scenario {scenario.id!r} has no turns: a call needs a first line")
     opening_line, situation, beats, keypad = _script(scenario)
@@ -370,7 +374,7 @@ def convert(
         "category": "escalation" if escalates else "functional",
         "critical": False,
         "emotional_load": "neutral",
-        "language": LANGUAGE,
+        "language": language,
         "source": {"type": "authored", "ref": scenario.id, "changes": []},
         "why_voice": WHY_VOICE,
         "persona": _persona(opening_line, index),
@@ -440,22 +444,31 @@ def voice_only(base: dict, uat_id: str, title: str, event: dict, assertion: dict
 
 
 def extras(
-    scenario: Scenario, spec: Spec, refs: Mapping[str, str], tool_names: Mapping[str, str]
+    scenario: Scenario,
+    spec: Spec,
+    refs: Mapping[str, str],
+    tool_names: Mapping[str, str],
+    *,
+    language: str = LANGUAGE,
 ) -> list[dict]:
     """The silent caller and the interrupting caller, built from a scenario that calls a tool and
     whose caller only speaks; none from a scenario that calls none, or that presses keys (an
     extra's own voice event takes the place of the scenario's, and its pause or interruption
     would fall on the turn the keys answer). The silence is checked against the happy path, whose
-    rule it cites."""
+    rule it cites. In a language other than English only the silent caller: the interrupting
+    caller's line (_BARGE_IN) is English words."""
     if not _calls_a_tool(scenario) or presses_keys(scenario):
         return []
-    base = convert(scenario, 0, spec, refs, tool_names)
+    base = convert(scenario, 0, spec, refs, tool_names, language=language)
     happy = refs.get("happy")
     if happy is None:
         raise ValueError("the test set says nothing the silent caller's re-prompt can cite")
     reprompts = {**_REPROMPTS, "rule_refs": [happy]}
+    silent = voice_only(base, EXTRA_SILENT, "Caller goes quiet", _SILENCE, reprompts)
+    if not voice_language.is_english(language):
+        return [silent]
     return [
-        voice_only(base, EXTRA_SILENT, "Caller goes quiet", _SILENCE, reprompts),
+        silent,
         voice_only(base, EXTRA_INTERRUPTS, "Caller interrupts the answer", _BARGE_IN, _STOPS),
     ]
 
@@ -470,6 +483,7 @@ def _suite_file(
     tool_names: Mapping[str, str],
     ids: list[str],
     attempts: int,
+    language: str,
 ) -> dict:
     return {
         "schema_version": 1,
@@ -477,7 +491,7 @@ def _suite_file(
             "slug": slug,
             "name": ava_name,
             "company": company,
-            "language": LANGUAGE,
+            "language": language,
             "voice_profile": "standard",
             "keyterms": [company, *sorted(set(tool_names.values()))],
         },
@@ -509,8 +523,10 @@ def suite(
     ava_name: str,
     company: str,
     attempts: int = 1,
+    language: str = LANGUAGE,
 ) -> tuple[str, list[dict], dict]:
-    """(rules markdown, voice scenarios in order with the extras last, the suite.json content).
+    """(rules markdown, voice scenarios in order with the extras last, the suite.json content),
+    every caller speaking `language` and the judge expecting it.
     The extras come from the first scenario that calls a tool and whose caller only speaks; a test
     set with none gets none. Each scenario is called `attempts` times (1 to MAX_ATTEMPTS)."""
     if isinstance(attempts, bool) or not isinstance(attempts, int):
@@ -520,9 +536,12 @@ def suite(
     if len(scenarios) > _MAX_SCENARIOS:
         raise ValueError(f"{len(scenarios)} scenarios: a suite takes {_MAX_SCENARIOS} at most")
     text, refs = rules(spec)
-    uats = [convert(s, index, spec, refs, tool_names) for index, s in enumerate(scenarios)]
+    uats = [
+        convert(s, index, spec, refs, tool_names, language=language)
+        for index, s in enumerate(scenarios)
+    ]
     base = next((s for s in scenarios if _calls_a_tool(s) and not presses_keys(s)), None)
     if base is not None:
-        uats = [*uats, *extras(base, spec, refs, tool_names)]
+        uats = [*uats, *extras(base, spec, refs, tool_names, language=language)]
     ids = [uat["id"] for uat in uats]
-    return text, uats, _suite_file(slug, ava_name, company, tool_names, ids, attempts)
+    return text, uats, _suite_file(slug, ava_name, company, tool_names, ids, attempts, language)

@@ -32,6 +32,7 @@ from testing_harness import (
     voice_config,
     voice_golden,
     voice_inputs,
+    voice_language,
     voice_state,
 )
 from testing_harness.harness.client import HarnessError, McpHarnessReader
@@ -51,7 +52,8 @@ _HOME = "Home"
 BOT_NOTE = "made from the bundled template: it calls the AVA and returns its exit reason"
 FLOW_DIVISION = FLOW_DIVISION_ENV  # set from the credentials file's "Flow division" line
 # The bundled template's speech settings: the platform's default voice, barge-in on, a re-prompt
-# after seven seconds of silence.
+# after seven seconds of silence. The language here is the default: a line takes the one its
+# Voice target record holds (voice_language), in config().
 TEMPLATE = LineSettings(
     division=None,
     language="en-us",
@@ -65,7 +67,8 @@ TEMPLATE = LineSettings(
 
 
 # A line through flows already in the org: the flows' own settings apply, and none is known here.
-# The language stays the bundled default; no re-prompt time is claimed (the template's is its own).
+# The flows' own language applies (the one set here is the target's, for the caller and judge);
+# no re-prompt time is claimed (the template's is its own).
 EXISTING = LineSettings(
     division=None,
     language="en-us",
@@ -102,13 +105,30 @@ def required(project: Project, ava: str, org: str) -> Record:
 
 
 def name(
-    project: Project, ava: str, session: Session, agent_id: str, *, at: str
+    project: Project,
+    ava: str,
+    session: Session,
+    agent_id: str,
+    *,
+    at: str,
+    language: str | None = None,
 ) -> tuple[Project, list[str]]:
-    """Record the AVA with `agent_id` in the session's org as what `ava` calls. Reads the org and
-    writes nothing there. Refused for an AVA with no ProductionReady version (a call reaches that
-    version, and this tool never publishes an AVA)."""
+    """Record the AVA with `agent_id` in the session's org as what `ava` calls, in `language`
+    (voice_language: the one named before when None, else en-US). Reads the org and writes
+    nothing there. Refused for an AVA with no ProductionReady version (a call reaches that
+    version, and this tool never publishes an AVA), and for another language while its test line
+    is up from the template (its flows were made in the one named before)."""
     earlier = target(project, ava, session.org) if ava in project.avas else None
     on = voice_state.enabled(project, ava, session.org) if ava in project.avas else None
+    spoken = _language(language, earlier)
+    was = voice_language.held(earlier.evidence) if earlier is not None else spoken
+    if spoken != was and _template_line_up(project, ava, session.org):
+        raise VoiceRefused(
+            f"{ava}'s test line in {session.org} was made in {voice_language.name(was)}, so "
+            f"its flows answer in that language. To test in {voice_language.name(spoken)}, take "
+            f"the line down first (voice-cleanup --ava {ava} --line-only keeps the shared "
+            "objects), then name the language again and enable. Nothing was changed."
+        )
     if earlier is not None and on is not None and earlier.evidence.get("agentId") != agent_id:
         # the test line was made for the AVA named first: its bot flow calls that one
         raise VoiceRefused(
@@ -128,7 +148,7 @@ def name(
             "call reaches the latest ProductionReady version, so there is nothing to phone. Its "
             "owner publishes it; nothing was read further or written."
         )
-    evidence = _evidence(agent_id, agent_name, version, session.org_id)
+    evidence = {**_evidence(agent_id, agent_name, version, session.org_id), "language": spoken}
     before = project.with_ava(ava, agent_name)
     # who callers phone, from the AVA's own role, when no brand was given (brand.py)
     found = None if project.brand else brand.from_role(_definition(version).get("role"))
@@ -138,6 +158,27 @@ def name(
         before, ava, session, at=at, stage=VOICE_TARGET_STAGE, passed=True, evidence=evidence
     )
     return after, _named_lines(ava, session.org, evidence, found)
+
+
+def _template_line_up(project: Project, ava: str, org: str) -> bool:
+    """Whether a template line of this AVA may still be in the org, its flows made in the
+    language named before: a setup, passed or failed, with no passing cleanup of its line after it
+    (voice_state.line). A line through flows already in the org keeps their own language, so it
+    does not count."""
+    if ava not in project.avas:
+        return False
+    held = voice_state.line(project, ava, org)
+    return held is not None and not voice_state.flows_of(held)
+
+
+def _language(given: str | None, earlier: Record | None) -> str:
+    """The language to record: the one given, else the one named before, else en-US."""
+    if given is None:
+        return voice_language.held(earlier.evidence if earlier is not None else None)
+    try:
+        return voice_language.parse(given)
+    except voice_language.LanguageRefused as refused:
+        raise VoiceRefused(f"{refused}. Nothing was read or written.") from None
 
 
 def _definition(version: dict) -> dict:
@@ -237,10 +278,22 @@ def _named_lines(ava: str, org: str, evidence: dict, brand_found: str | None = N
         f"  its tools: {tools}",
         *extra,
         *takes,
+        *_spoken_lines(voice_language.held(evidence)),
         "  every test call runs these tools for real: go on only when each is safe to run with "
         "made-up callers",
         "  read only: the AVA was not changed, and a voice test never changes it",
     ]
+
+
+def _spoken_lines(tag: str) -> list[str]:
+    said = (
+        f"  callers speak {voice_language.name(tag)}: the test line, the caller and the judge "
+        "all use it"
+    )
+    if tag == voice_language.DEFAULT:
+        said += " (voice-target --language fr-CA, for one, names another)"
+    doubt = voice_language.unproven(tag)
+    return [said, *([f"  {doubt}"] if doubt else [])]
 
 
 # --- the test line ------------------------------------------------------------------------------
@@ -254,11 +307,19 @@ def line_check(project: Project, ava: str, org: str, *, existing: bool = False) 
         fix = f"voice-target --ava {ava} --org {org} --agent-id <id>"
         return False, f"missing: an AVA to call for {ava} in {org} ({fix})", {}
     held = found.evidence
-    line = _EXISTING_NOTE if existing else "the test line is made for it from the bundled template"
+    tag = voice_language.held(held)
+    line = (
+        f"{_EXISTING_NOTE} (its own language applies; the caller speaks {voice_language.name(tag)})"
+        if existing
+        else "the test line is made for it from the bundled template, in "
+        + voice_language.name(tag)
+    )
     text = (
         f"{ava} calls {held['agentName']} ({held['agentId']}), ProductionReady version "
         f"{held['version']}: {line}"
     )
+    if voice_language.unproven(tag):
+        text += " (unproven: no voice test in it has passed here yet)"
     return True, f"ok: {text}", {"target": dict(held)}
 
 
@@ -296,7 +357,7 @@ def config(held: dict, facts: dict, session: Session) -> dict:
         org_name=facts["orgName"],
         division=division(),
         site=facts["site"],
-        settings=TEMPLATE,
+        settings=replace(TEMPLATE, language=voice_language.line(voice_language.held(aimed))),
         end_phrases=list(aimed.get("endPhrases") or []),
     )
     genesys = dict(filled["genesys"])
@@ -508,7 +569,7 @@ def existing_config(held: dict, facts: dict, session: Session) -> dict:
         org_name=facts["orgName"],
         division=division(),
         site=facts["site"],
-        settings=EXISTING,
+        settings=replace(EXISTING, language=voice_language.line(voice_language.held(aimed))),
         end_phrases=list(aimed.get("endPhrases") or []),
     )
     return voice_config.on_existing(
@@ -557,6 +618,11 @@ def source(
     held = required(project, ava, org).evidence
     golden = voice_golden.load(voice_golden.path(workspace.parent, ava))
     text, uats, suite_file = voice_golden.suite(
-        golden, held["tools"], slug=ava, ava_name=held["agentName"], attempts=attempts
+        golden,
+        held["tools"],
+        slug=ava,
+        ava_name=held["agentName"],
+        attempts=attempts,
+        language=voice_language.held(held),
     )
     return held["version"], (text, tuple(uats), suite_file)

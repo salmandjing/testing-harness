@@ -23,9 +23,10 @@ file in their editor for them (`open -t`) is fine, since you never see what is i
 2. **Which project.** `ls projects/` when it exists. To go on with one, run
    `uv run th <ID> status` and continue from where it stands. For a new one, ask in **one
    message**, before anything else: which AVA they want to watch or test (its name is fine, or a
-   part of it) and whether the org it lives in is `production` (it takes real callers) or `test`.
-   Say what follows from the purpose: the Monitor reads either; voice testing runs in a test org
-   only. Never guess the purpose. Make the project id from the AVA they named (letters, digits,
+   part of it), whether the org it lives in is `production` (it takes real callers) or `test`,
+   and, for a voice test, the language its callers speak when it is not US English (as a language
+   and a region: `fr-CA`, `ja-JP`). Say what follows from the purpose: the Monitor reads either;
+   voice testing runs in a test org only. Never guess the purpose. Make the project id from the AVA they named (letters, digits,
    dashes, upper case: "ascension health" becomes `ASCENSION-HEALTH`) and say it, so they can
    change it; do not ask for a brand (naming the AVA reads it from the AVA's role). Then:
    ```bash
@@ -56,12 +57,13 @@ file in their editor for them (`open -t`) is fine, since you never see what is i
 5. **Name it** under a short key (the AVA's own short word, `ascension`; say it so they can
    change it), for what they want (the Monitor, a voice test, or both):
    ```bash
-   uv run th <ID> voice-target --ava <key> --agent-id <id>     # a voice test
+   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language fr-CA]   # a voice test
    uv run th <ID> monitor-target --ava <key> --agent-id <id>   # the Monitor
    ```
    Read back what it printed in one message and ask them to confirm it is the AVA they meant:
    its name and id, the version a call reaches and when it was published, what it is `about:`,
-   and the brand it read (`callers think they phone ...`). A wrong AVA found here costs nothing;
+   the brand it read (`callers think they phone ...`), and the language (`callers speak ...`,
+   with its `unproven` line when it prints one). A wrong AVA found here costs nothing;
    found after the test set, it costs the test set.
 6. **What next.** The `/monitor` skill takes over for the Monitor, `/voice-test` for a voice
    test. Do not start a voice test yourself.

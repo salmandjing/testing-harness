@@ -153,7 +153,7 @@ It needs:
 Then, with Claude Code, type `/voice-test`. By hand, the order is:
 
 ```bash
-uv run th ACME-01 voice-target --ava appointments --agent-id <the AVA's id>
+uv run th ACME-01 voice-target --ava appointments --agent-id <the AVA's id>   # --language fr-CA for French callers
 uv run th ACME-01 voice-golden --ava appointments --from my-test-set.json
 uv run th ACME-01 voice-enable --ava appointments            # a scan: writes nothing
 uv run th ACME-01 voice-enable --ava appointments --confirm-apply
