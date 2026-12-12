@@ -226,9 +226,7 @@ def _is_not(evidence: dict, attempts: int | None, language: str | None, recordin
         + (": one call a scenario is indicative." if one else "; repeated calls steady them."),
         "Every call is a real Genesys Cloud conversation"
         + (", listed with its id." if _conversations(evidence) else "."),
-        "Costs are computed from call seconds and token counts at list prices"
-        + (f" as of {prices}" if prices else "")
-        + ". The OpenAI dashboard has the bill.",
+        _cost(obj(evidence.get("cost")), prices),
     ]
     if recordings:
         said.append("The recordings are inside this file: share it as you would the calls.")
@@ -240,6 +238,24 @@ def _is_not(evidence: dict, attempts: int | None, language: str | None, recordin
         '<section class="m-card wide"><h3>What this report is, and is not</h3>'
         f'<ul class="m-is">{items}</ul></section>'
     )
+
+
+def _cost(cost: dict, prices: str | None) -> str:
+    """How the footer's cost was counted: the estimate, the call seconds and the judging, at list
+    prices, and what was left out."""
+    figures = [amount(cost.get(k)) for k in ("estimateUsd", "callSeconds", "judgeUsd")]
+    said = "Costs are computed from call seconds and token counts at list prices" + (
+        f" as of {prices}" if prices else ""
+    )
+    if None not in figures:
+        estimate, seconds, judging = figures
+        said += (
+            f": estimated {estimate:.2f} USD before the run; {seconds:.0f} s of calls and "
+            f"{judging:.2f} USD of judging"
+        )
+    held = [str(n) for n in cost.get("notCounted") or [] if isinstance(n, str) and n]
+    said += ". Not counted: " + "; ".join(held) if held else ""
+    return said + ". The OpenAI dashboard has the bill."
 
 
 def _conversations(evidence: dict) -> bool:

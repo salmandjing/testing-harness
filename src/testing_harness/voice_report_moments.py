@@ -1,14 +1,19 @@
-"""What happened at each failed requirement of a call, for the report (voice_report): the turn the
-judge cites, quoted as Genesys Cloud recorded it, with its time in the call.
+"""What the round's own files say of a call, for the report (voice_report): at each requirement
+the judge failed, the turn it cites, quoted as Genesys Cloud recorded it, with its time in the call,
+and the change the judge proposes for it; why the judge doubted the call, when it did; and the
+AVA's slowest answer, with where it was and what the caller had just said.
 
 Read at report time from the round's own files on this machine, never from the record: the record
 holds nothing said on a call (voice_results). The judge's verdict (judge/<slot>.json) names the
 turn it rests on, "table turn N (Genesys 00:06.9)"; the call's evidence pack
 (evidence/<slot>.md), the table the judge read, holds that turn: who spoke, when, and what Genesys
 recorded. The quote is that row's text, not the judge's paraphrase; the judge's sentence is kept
-beside it as its reason. A file that is missing, a link, not a regular file or larger than
-MAX_BYTES is not read, and a verdict that cites no turn found there has no quote. Nothing here
-writes, and nothing reaches an org or OpenAI."""
+beside it as its reason. The change is the judge's own improvement for the area it blames the
+failure on (its `root_cause_area`), each used once. The slowest answer is the longest silence the
+pack marks between a caller's turn and the AVA's next one: a silence after the AVA's own turn is
+the caller's, and one after the line's greeting is the greeting playing. A file that is missing,
+a link, not a regular file or larger than MAX_BYTES is not read, and a verdict that cites no turn
+found there has no quote. Nothing here writes, and nothing reaches an org or OpenAI."""
 
 from __future__ import annotations
 
@@ -26,6 +31,14 @@ _ROW = re.compile(
     re.MULTILINE,
 )
 _CLOCK = re.compile(r"(\d{1,2}):(\d{2}(?:\.\d+)?)")
+# "[SILENCE GAP: 00:56.8–01:04.4 (7.7s between table turns 10 and 11)]"
+_GAP = re.compile(
+    r"\[SILENCE GAP: (\d{1,2}:\d{2}(?:\.\d+)?)\s*[–-]\s*\d{1,2}:\d{2}(?:\.\d+)?\s*"
+    r"\((\d+(?:\.\d+)?)s between table turns (\d+) and (\d+)\)\]"
+)
+# The pack's own word that the caller's transcript and Genesys's turns did not line up.
+TIMELINE_DOUBT = "**Timeline unreliable**"
+CHANGE_MAX = 400  # characters of a change the judge proposes
 WHO = {"ava": "The AVA", "caller": "The caller", "flow": "The line"}
 
 
@@ -58,34 +71,91 @@ def _turns(pack: str | None) -> dict[int, dict]:
     return rows
 
 
-def of_call(round_dir: Path, slot: str) -> dict[str, dict]:
-    """By assertion id, each assertion the judge failed on this call: `judged` (the judge's
-    reason) and, when it cites a turn the pack holds, `who`, `said` and `at` (seconds into the
-    call). Empty when the files are not there."""
+def _wait(pack: str | None, turns: dict[int, dict]) -> dict | None:
+    """The AVA's slowest answer: `seconds`, `at` (when the silence began), `from` (when the caller
+    began the turn it answers) and `after` (what the caller said); None when the pack marks none."""
+    waits = []
+    for found in _GAP.finditer(pack or ""):
+        start, length, before, after = found.groups()
+        said, answer = turns.get(int(before)), turns.get(int(after))
+        began = _seconds(start)
+        if not said or not answer or said["who"] != "caller" or answer["who"] != "ava":
+            continue
+        if began is None:
+            continue
+        waits.append(
+            {
+                "seconds": float(length),
+                "at": began,
+                "after": said["said"],
+                **({"from": said["at"]} if "at" in said else {}),
+            }
+        )
+    return max(waits, key=lambda w: w["seconds"], default=None)
+
+
+def _changes(judge: dict, failed: list[dict]) -> dict[str, str]:
+    """By assertion id, the judge's proposed change for the area it blames, each used once."""
+    left = [i for i in judge.get("improvements") or [] if isinstance(i, dict)]
+    out = {}
+    for verdict in failed:
+        area = verdict.get("root_cause_area")
+        match = next((i for i in left if area and i.get("area") == area), None)
+        change = " ".join(str((match or {}).get("change") or "").split())
+        if match is None or not change:
+            continue
+        left.remove(match)
+        out[str(verdict.get("id") or "")] = change[:CHANGE_MAX]
+    return out
+
+
+def of_call(round_dir: Path, slot: str) -> dict:
+    """What the round's files say of one call, empty when they are not there:
+    `failed`, by assertion id, each assertion the judge failed: `judged` (its reason), `change`
+    (its proposed change) and, when it cites a turn the pack holds, `who`, `said` and `at`
+    (seconds into the call); `doubt`, "timeline" when the pack found the caller's transcript and
+    Genesys's turns did not line up, "judge" when only the judge was unsure; `wait`, the AVA's
+    slowest answer (_wait)."""
     if not SLOT.fullmatch(slot):
         return {}
     raw = _text(round_dir / "judge" / f"{slot}.json")
     try:
         judge = json.loads(raw) if raw else {}
     except ValueError:
-        return {}
-    turns = _turns(_text(round_dir / "evidence" / f"{slot}.md"))
-    out: dict[str, dict] = {}
-    for verdict in judge.get("assertions") or [] if isinstance(judge, dict) else []:
-        if not isinstance(verdict, dict) or verdict.get("verdict") != "fail":
-            continue
+        judge = {}
+    judge = judge if isinstance(judge, dict) else {}
+    pack = _text(round_dir / "evidence" / f"{slot}.md")
+    turns = _turns(pack)
+    verdicts = [v for v in judge.get("assertions") or [] if isinstance(v, dict)]
+    failed_ones = [v for v in verdicts if v.get("verdict") == "fail"]
+    changes = _changes(judge, failed_ones)
+    failed: dict[str, dict] = {}
+    for verdict in failed_ones:
         ident = str(verdict.get("id") or "")
         reason = " ".join(str(verdict.get("evidence") or verdict.get("reason") or "").split())
         cited = _CITED.search(reason)
         turn = turns.get(int(cited.group(1))) if cited else None
-        out[ident] = {
+        failed[ident] = {
             **({"judged": reason[:JUDGED_MAX]} if reason else {}),
+            **({"change": changes[ident]} if ident in changes else {}),
             **(turn or {}),
         }
-    return out
+    doubt = (
+        "timeline"
+        if pack and TIMELINE_DOUBT in pack
+        else "judge"
+        if judge.get("evaluation_reliable") is False
+        else None
+    )
+    wait = _wait(pack, turns)
+    return {
+        **({"failed": failed} if failed else {}),
+        **({"doubt": doubt} if doubt else {}),
+        **({"wait": wait} if wait else {}),
+    }
 
 
-def of_round(round_dir: Path | None, slots: list[str]) -> dict[str, dict[str, dict]]:
+def of_round(round_dir: Path | None, slots: list[str]) -> dict[str, dict]:
     """of_call for each slot that has any, by slot."""
     if round_dir is None:
         return {}

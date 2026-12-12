@@ -379,3 +379,24 @@ body:has(dialog.sheet[open]){overflow:hidden}
 @media (max-width:520px){.passline summary{grid-template-columns:auto minmax(0,1fr) auto auto}.passline .ids{display:none}}
 @media (prefers-reduced-motion:reduce){.seek,.passline summary::after{transition:none}}
 @media print{.seek{display:none}.passline .pl-body{display:grid}.failure,.passline{break-inside:avoid}}
+
+/* one story: a shorter header, the verdict as the loudest line, the change under each failure */
+.head .wrap{gap:10px;padding-top:18px;padding-bottom:56px}
+h1{font-size:clamp(20px,2.6vw,26px);line-height:1.2;font-weight:500;letter-spacing:0}
+.doctitle p{margin-bottom:4px}
+.dock .said{font-size:19px;line-height:1.4}
+.beads-wrap{display:flex;align-items:center;gap:8px}
+.beads-label{font-size:12px;color:var(--muted)}
+.scenario-head{grid-template-columns:auto minmax(0,1fr) auto}
+.call>.call-head{font-size:13px;font-weight:600;color:var(--muted)}
+.change{padding:10px 14px;border-radius:var(--r-sm);background:var(--pass-wash);color:var(--ink);font-size:14px;line-height:1.5}
+.change b{display:block;margin-bottom:2px;font-size:12px;font-weight:700;color:var(--pass)}
+.change.check{background:var(--warn-wash)}
+.change.check b{color:var(--warn)}
+.flag-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.passline summary{grid-template-columns:auto minmax(0,1fr) auto auto}
+.about-list{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.about-talks{margin-top:16px;font-size:13px}
+.about-talks h3{font-size:12px;font-weight:600;color:var(--faint);margin-bottom:4px}
+.talks{display:grid;gap:2px;color:var(--text)}
+@media (max-width:520px){.passline summary{grid-template-columns:auto minmax(0,1fr) auto}.passline .pl-state{display:none}}

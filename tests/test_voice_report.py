@@ -269,11 +269,12 @@ def test_the_page_says_the_run_in_voice_results_words_and_figures():
     # the run's facts are the footer's: timing in plain words, the money last
     footer = page[page.index('<footer class="about') :]
     assert "A typical answer came after 1.8 s" in footer
-    assert (
-        "the longest silence was 2.3 s (medians of 3 calls, measured on the recordings)" in footer
-    )
-    assert "1.42 USD of a 3.00 USD cap (estimated 1.40)" in footer
-    assert "584 s of calls and 0.94 USD of judging, at list prices as of 2026-12-03" in footer
+    assert "measured on the recordings." in footer and "longest silence" not in footer
+    assert "1.42 USD of a 3.00 USD cap</dd>" in footer
+    # how it was counted is the Method dialog's
+    dialog = page[page.index('<dialog id="method"') :]
+    assert "estimated 1.40 USD before the run; 584 s of calls and 0.94 USD of judging" in dialog
+    assert "list prices as of 2026-12-03" in dialog
     assert "USD" not in page[: page.index('<footer class="about')].split("</style>", 1)[1]
     assert "3.33" in page  # the recorded mean, as it is (the Method dialog's profile)
 
@@ -286,9 +287,9 @@ def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_
     order = [
         "What didn't pass",
         "Golden scenario s-uat-01",
-        "<h3>Call 1</h3>",
+        '<h3 class="call-head">Call 1 of 2</h3>',
         "Response gap (p90): 4100 ms (limit 3000 ms)",
-        "<h3>Call 2</h3>",
+        '<h3 class="call-head">Call 2 of 2</h3>',
         html.escape("Turn-taking 3 < 4"),
         "What passed",
         "Golden scenario s-uat-02",
@@ -307,21 +308,21 @@ def test_a_scenario_failed_on_judged_scores_only_says_so():
     page = _render(_evidence(scenarios=[only]))
 
     # Assert
-    assert "0 of 1 passed (on judged scores only)" in page
+    assert "<span>on judged scores only</span>" in page
 
 
-def test_a_conversation_is_named_beside_a_call_only_when_every_call_of_its_scenario_had_one():
-    # Arrange: two calls, only the second had a conversation, so it cannot be told whose it is
-    partial = _scenario("UAT-01", "fail", attempts=2, conversations=["conv-only-one"])
-
+def test_the_ids_are_the_footers_with_their_scenario_not_the_pages():
     # Act
-    tied = _render(_evidence())
-    untied = _render(_evidence(scenarios=[partial]))
+    page = _render(_evidence())
 
-    # Assert
-    assert '<h3>Call 1</h3><p class="conversation">conversation <code>conv-uat-01-a1</code>' in tied
-    assert '<p class="conversation">conversation <code>conv-only-one</code></p>' in untied
-    assert untied.index("conv-only-one") < untied.index("<h3>Call 1</h3>")
+    # Assert: no test id or conversation id above the footer; the footer names both
+    footer = page.index('<footer class="about')
+    body = page.split("</style>", 1)[1]
+    above = body[: body.index('<footer class="about')]
+    assert "conv-uat-01-a1" not in above and ">UAT-01<" not in above
+    talks = page[footer:]
+    assert "Scenarios and their Genesys Cloud conversations" in talks
+    assert "Golden scenario s-uat-01 (UAT-01" in talks and "<code>conv-uat-01-a1</code>" in talks
 
 
 def test_the_document_fetches_nothing_and_its_one_script_is_the_player(tmp_path):
