@@ -157,6 +157,29 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
 
+### Language
+
+A voice test is in one language: the test line's flows, every simulated caller and the judge all
+use it. Name it with the AVA, as a language and a region (US English when left out):
+
+```bash
+uv run th ACME-01 voice-target --ava billing --agent-id <id> --language fr-CA
+```
+
+- The AVA itself records no language; the calling flow sets it. So give the one your production
+  flow sets.
+- Any of the 57 languages the caller model speaks is accepted. Only US English has passed a voice
+  test on this tool so far: another is marked unproven, since a failure may come from the test
+  line's default voice and speech recognition for that language rather than from the AVA.
+- A bilingual AVA is tested one language at a time. Today a caller who switches language mid-call
+  restarts the AVA, so a mixed-language call would only show that known gap.
+- In a language other than English, the tool adds only the caller who goes quiet; the other
+  voice-only extras speak English lines, so they are left out.
+- The test line's own fallback lines stay in English: its error message and the "Escalation
+  reached" it says when the AVA hands over.
+- The language is built into the test line. To change it, `voice-cleanup --line-only`, then
+  `voice-target --language` and `voice-enable` again.
+
 ### Start values
 
 Some AVAs expect values from the flow that calls them, such as a lead's id or a caller's name.

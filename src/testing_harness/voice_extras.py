@@ -35,7 +35,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from itertools import pairwise
 from typing import NamedTuple
 
-from testing_harness import voice_scenarios
+from testing_harness import voice_language, voice_scenarios
 from testing_harness.scenarios import CALLS_TOOL, Expectation, Scenario, Spec
 from testing_harness.voice_scenarios import (
     WRITTEN_DOWN,
@@ -79,7 +79,9 @@ _CATEGORY = {EXTRA_SPELLS: "accessibility"}  # the bundled CLI's category for sp
 # A few seconds: well short of the silent caller's 18 s, and below the 8 s from which the bundled
 # CLI expects a re-prompt after a silence (suite.js validateUat).
 HESITATION_SECONDS = 5
-# The bundled CLI's English silence cue (briefs.js SILENCE_CUES.en): the suite's language is en-US.
+# The bundled CLI's English silence cue (briefs.js SILENCE_CUES.en). The four extras put English
+# words in the caller's lines (CUE, "sorry, I mean", MARKS, JOIN), so a suite in another language
+# offers none of them (suite).
 CUE = "Hold on a moment"
 SPELL_MAX = 12  # letters and digits, at most, in a value a caller is asked to spell
 MARKS = {"-": "dash", ".": "dot", "/": "slash", "_": "underscore"}
@@ -374,15 +376,19 @@ def suite(
     ava_name: str,
     company: str,
     attempts: int = 1,
+    language: str = voice_scenarios.LANGUAGE,
 ) -> tuple[str, list[dict], dict]:
     """The whole suite a run writes: voice_scenarios.suite, then the optional extras the test
     set offers, in id order, listed in suite.json too. A run's selection reaches the bundled CLI as
-    its --only, so an optional extra on disk is played only when it is named."""
+    its --only, so an optional extra on disk is played only when it is named. The optional extras
+    are English lines, so a suite in another `language` has none."""
     text, uats, suite_file = voice_scenarios.suite(
         spec, scenarios, tool_names, slug=slug, ava_name=ava_name, company=company,
-        attempts=attempts,
+        attempts=attempts, language=language,
     )  # fmt: skip
     _, refs = voice_scenarios.rules(spec)
-    added = optional(scenarios, spec, refs, tool_names)
+    english = voice_language.is_english(language)
+    found = optional(scenarios, spec, refs, tool_names) if english else []
+    added = [{**uat, "language": language} for uat in found]
     ids = [*suite_file["uats"], *(uat["id"] for uat in added)]
     return text, [*uats, *added], {**suite_file, "uats": ids}

@@ -93,6 +93,7 @@ def planned(
     edited = _edited(folder)
     if edited:
         scenarios = _from_disk(folder)
+        _same_language(folder, scenarios, written[2])
     else:
         generated = written
         scenarios = list(generated[1])
@@ -194,6 +195,24 @@ def _edited(folder: Path) -> bool:
     except OSError:
         return False
     return _disk_digest(folder) != stored
+
+
+def _same_language(folder: Path, scenarios: list[dict], suite_file: dict) -> None:
+    """Refuse an edited suite whose callers speak another language than the voice target's:
+    the files on disk were written for the language named before."""
+    wanted = (suite_file.get("ava") or {}).get("language")
+    try:
+        held = (_json(folder / SUITE).get("ava") or {}).get("language")
+    except (OSError, ValueError, AttributeError):
+        held = None
+    spoken = {s.get("language") or held for s in scenarios} | {held}
+    if wanted and spoken != {wanted}:
+        found = ", ".join(sorted(str(x) for x in spoken))
+        raise VoiceRefused(
+            f"the voice files in {folder} were changed by hand and are in {found}, but the AVA "
+            f"is named in {wanted} now: change their language, or delete {DIGEST} there to "
+            "have them written from the test set again. Nothing was dialled."
+        )
 
 
 def _from_disk(folder: Path) -> list[dict]:

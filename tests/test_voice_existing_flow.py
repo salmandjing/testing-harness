@@ -113,7 +113,8 @@ def test_the_scan_names_the_existing_flow_and_what_running_it_means(tmp_path, fo
     main, bot = f"{MAIN_LINE['name']} ({MAIN_LINE['id']})", f"{OWN_BOT['name']} ({OWN_BOT['id']})"
     assert lines[4:7] == [
         f"ok: orders calls {AVA_NAME} ({AGENTS['orders']}), ProductionReady version 3.0: the "
-        "test calls reach it through an inbound flow that is already in the org",
+        "test calls reach it through an inbound flow that is already in the org (its own "
+        "language applies; the caller speaks English (en-US))",
         f"ok: inbound flow {main} is published in test: it is used as it is",
         f"ok: bot flow {bot} carries the AVA's turns (named with --bot-flow)",
     ]

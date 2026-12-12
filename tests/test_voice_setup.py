@@ -133,7 +133,7 @@ READY_SCAN = [
     "ok: the OpenAI key in openai.env: OpenAI accepts it and offers the caller and judge models",
     f"ok: the credentials reach test: {ORG_NAME} ({ORG_ID})",
     f"ok: orders calls {AVA_NAME} ({AGENTS['orders']}), ProductionReady version 3.0: the test "
-    "line is made for it from the bundled template",
+    "line is made for it from the bundled template, in English (en-US)",
     "ok: test offers BYOC Cloud trunks (BYOC carrier)",
     "ok: site Example Site takes the test calls",
     "ok: the OAuth client holds the permissions voice testing needs to set the test line up, run "

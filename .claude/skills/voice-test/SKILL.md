@@ -61,9 +61,17 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    Several: they say which, by its id. Never take the nearest match.
 2. **Name it** under a short key of theirs (`appointments`):
    ```bash
-   uv run th <ID> voice-target --ava <key> --agent-id <id>
+   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language <tag>]
    ```
-   It reads the AVA and writes nothing to the org. Read back what it printed: the AVA, the
+   It reads the AVA and writes nothing to the org. **The language** callers speak, as a language
+   and a region (`fr-CA`, `ja-JP`; en-US when left out, and the one named before on a rerun),
+   sets the test line, every caller and the judge. The AVA does not record one, so ask when the
+   user has not said it and the AVA's role or the test set is not in US English. A bilingual AVA
+   is tested one language at a time: a caller switching language mid-call restarts the AVA today,
+   so a mixed call tests that known gap, not the AVA. A language other than en-US prints an
+   `unproven` line: read it back (no test in it has passed on this harness yet, so a failure may
+   be the line's speech settings for it). Another language while the line is on is refused: take
+   the line down with `voice-cleanup --ava <key> --line-only` first. Read back what it printed: the AVA, the
    version a call reaches and when it was published, what it is `about:` (they confirm it is the
    AVA they meant: a wrong one found later costs the test set), its tools, `what callers give its
    tools`, and its start values when it lists any. **Start values**
@@ -91,7 +99,8 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    is in README.md, "The test set".
    - `caller` is what the caller says, in order; the first line opens the call. Where the set
      gives only a goal, write the lines in a caller's plain words and mark them as yours when
-     you show them.
+     you show them. Write them in the voice target's language (`callers speak ...`); the judged
+     sentences in `expect` may stay in English, since the judge is told the call's language.
    - Each thing in `expect` is one thing that must happen. A sentence is judged from the call.
      `{"tool": ...}` is checked against what the org recorded: use it only when the set names
      the tool, or they say which of the AVA's tools (step 2) an expected action is.
@@ -197,7 +206,8 @@ schema for the next line. The same goes for new start values on a template line.
    Show its output as it is, never rounded or restated: the version callers reach, each
    scenario, the call count, the figures with what each assumes, and the line saying they are
    computed, not the bill. The scenarios marked "voice-only extra" are callers the tool adds
-   when a scenario uses a tool: one who goes quiet and one who interrupts. Its "Spent on voice
+   when a scenario uses a tool: one who goes quiet and one who interrupts (in a language other
+   than English only the quiet one, and no optional extras: their lines are English). Its "Spent on voice
    tests ... so far" line is what earlier runs cost: read it back as printed, and never take it
    for the estimate or a cap.
    - `--attempts 3` plays each scenario three times (the two-of-three rule) at three times the
