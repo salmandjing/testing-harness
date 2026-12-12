@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import math
 import re
-import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,7 +63,6 @@ CALL_END_SECONDS = 30
 ENRICH_BATCH, ENRICH_POLL_SECONDS, ENRICH_RETRY_SECONDS = 6, 300, 240
 STEP_SECONDS = 600  # any other bundled step (voice_cli's own default)
 JUDGE_SECONDS = 1200  # one batch: four calls judged at once, each a pass and maybe a second
-REPORT = "report.html"  # the bundled CLI's own report, copied into the voice folder
 # What a bundled call can raise, each recorded as the run's reason by its class name:
 # VoiceCliError (a RuntimeError: no JSON, a timeout), VoiceRefused, the runner's own RuntimeError
 # (a credential folder it could not remove) and an OSError starting the child.
@@ -104,13 +102,11 @@ class _Progress:
     """What the paid part has done so far, kept up to date step by step so that an interrupt
     arriving between any two lines still leaves what to record: the bundled command running (or
     last run), the first reason the run stopped early, judging spent on calls that left no judge
-    file, whether this run wrote its report, and why each call left unjudged was. Mutable for that
-    reason."""
+    file, and why each call left unjudged was. Mutable for that reason."""
 
     step: str = "run-round"
     reason: str | None = None
     lost_usd: float = 0.0
-    reported: bool = False
     unjudged: dict[str, str] = field(default_factory=dict)
 
     def stop(self, why: str | None) -> None:
@@ -128,12 +124,12 @@ class _Progress:
 @dataclass(frozen=True)
 class Spent:
     """What the paid part of a run left: why it stopped early (or None), judging spent on calls
-    that got no judge file, whether this run wrote the report, and why each call it left
-    unjudged was, by slot (an error code or our own words)."""
+    that got no judge file, and why each call it left unjudged was, by slot (an error code or
+    our own words). The report is this tool's own (voice_report), written once the run is
+    recorded; the bundled CLI's report step is never run."""
 
     reason: str | None
     lost_usd: float
-    reported: bool
     unjudged: dict[str, str] = field(default_factory=dict)
 
 
@@ -334,27 +330,25 @@ def _lint_failure(answer: dict) -> str | None:
 
 def _closing(run: Round, progress: _Progress, command: str, *extra: str) -> str | None:
     progress.step = command
-    scope = () if command == "report" else ("--round", run.round_id)
     try:
-        answer = run.cli.run(MAIN, command, "--slug", run.ava, *scope, *extra)
+        answer = run.cli.run(MAIN, command, "--slug", run.ava, "--round", run.round_id, *extra)
     except _BUNDLED_ERRORS as exc:
         return f"{command} stopped ({type(exc).__name__})"
     if answer.get("ok") is True:
-        progress.reported = progress.reported or command == "report"
         return None
     return _lint_failure(answer) if command == "judge-lint" else f"{command} failed"
 
 
 def _close(run: Round, progress: _Progress) -> None:
-    """judge-lint, score, round-persist (each call's scores saved on its conversation) and the
-    report, each run whatever the one before said (none of them spends money, and the record
-    needs the scorecard)."""
+    """judge-lint, score and round-persist (each call's scores saved on its conversation), each
+    run whatever the one before said (none of them spends money, and the record needs the
+    scorecard). The bundled CLI's own report is not made: this tool's report (voice_report) is
+    the one report a run writes."""
     run.teller.say(voice_progress.CLOSING)
     for command, extra in (
         ("judge-lint", ()),
         ("score", ()),
         ("round-persist", ("--confirm-apply",)),
-        ("report", ("--skip-rescore",)),
     ):
         progress.stop(_closing(run, progress, command, *extra))
 
@@ -417,17 +411,4 @@ def _interrupted(progress: _Progress) -> None:
 
 
 def _spent(progress: _Progress) -> Spent:
-    return Spent(progress.reason, progress.lost_usd, progress.reported, dict(progress.unjudged))
-
-
-def report(run: Round, workspace: Path, reported: bool) -> str | None:
-    """This run's report copied into the voice folder, and its path from the project folder; None
-    when this run wrote none (a report of an earlier run is never named) or it cannot be copied."""
-    source = run.folder / "report" / "voice-uat-report.html"
-    if not reported or not source.is_file():
-        return None
-    try:
-        shutil.copyfile(source, workspace / REPORT)
-    except OSError:
-        return None
-    return (workspace / REPORT).relative_to(workspace.parent).as_posix()
+    return Spent(progress.reason, progress.lost_usd, dict(progress.unjudged))

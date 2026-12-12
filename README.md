@@ -295,10 +295,14 @@ the schema for the next line. A later `voice-cleanup` without `--line-only` remo
 
 ### The result
 
-`voice-report` writes one HTML file with the result, each scenario, each call's findings, scores
-and timing, and each call's recording as a player. It opens anywhere with nothing beside it.
-Findings come in two kinds: those that were checked or measured, and those "scored by a model
-from listening", which are advisory. Whether the file leaves your machine is your decision.
+Every `voice-test` writes one HTML file, `voice/reports/<ava>-<round>.html`: the result, the
+voice profile (the eight voice scores as one shape against their pass bars), each scenario, each
+call's findings, scores and timing, and each call's recording as a player. The Method button at
+its top right explains how the calls were placed, checked and judged. It opens anywhere with
+nothing beside it. Findings come in two kinds: those that were checked or measured, and those
+"scored by a model from listening", which are advisory. `voice-report` writes it again, for an
+earlier round with `--round`. This is the tool's only report: the bundled CLI's own is never
+made. Whether the file leaves your machine is your decision.
 
 When you are done, `voice-cleanup` lists what it would remove from the org, and
 `--confirm-delete` removes it: only what this project created, by id. The test calls'

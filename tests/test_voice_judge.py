@@ -110,12 +110,12 @@ def test_voice_judge_judges_only_the_calls_a_round_left_and_places_no_call(
     assert fake.round.judged == [["UAT-03-A1"]]
     ran = {command for _, command in fake.commands()}
     assert not ran & CALLING
-    assert fake.commands()[-4:] == [
+    assert fake.commands()[-3:] == [
         (MAIN, "judge-lint"),
         (MAIN, "score"),
         (MAIN, "round-persist"),
-        (MAIN, "report"),
     ]
+    assert (MAIN, "report") not in fake.commands()  # this tool's report is the only one
     record = _records(folder)[-1]
     assert (record.stage, record.status, record.attempt) == ("Voice test", "pass", 2)
     evidence = record.evidence

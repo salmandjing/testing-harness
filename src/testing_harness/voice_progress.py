@@ -38,8 +38,9 @@ POLL_SECONDS = 3.0
 JOIN_SECONDS = 2.0
 THREAD_NAME = "voice-progress"
 CHECKING = "Checking the voice files and the dial-in path."
-CLOSING = "Scoring the calls and writing the report."
+CLOSING = "Scoring the calls."
 COPYING = "Copying the recordings."
+REPORTING = "Writing the report."
 _NOTE = "Progress lines stopped ({}); the run goes on."
 _WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 

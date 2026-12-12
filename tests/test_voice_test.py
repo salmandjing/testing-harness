@@ -45,6 +45,7 @@ from testing_harness import (
     voice_cost,
     voice_lock,
     voice_plan,
+    voice_report,
     voice_test,
     voice_unrecorded,
 )
@@ -344,7 +345,7 @@ def test_the_result_says_what_voice_tests_cost_in_this_project_after_its_cost_li
     assert said[at + 1] == (
         f"{SPENT_SO_FAR}: 1.22 USD in 2 runs (9 calls); 0.50 USD this month. {NOT_THE_BILL}"
     )
-    assert said[at + 2] == "Report: voice/report.html"
+    assert said[at + 2] == "Report: voice/reports/orders-R01.html"
 
 
 def test_the_estimate_refuses_a_production_org(tmp_path, folder, root, monkeypatch, capsys):
@@ -463,19 +464,20 @@ def test_a_run_where_every_scenario_passes_records_a_pass(
         f"Estimate {guess:.2f} USD, cap 3.00 USD, actual 0.72 USD (300 s of calls, 0.47 USD "
         f"judging; prices as of 2026-12-03; not counted: {CLIP})"
     ) in said
-    assert "Report: voice/report.html" in said
-    assert (folder / "voice" / "report.html").read_text() == "<html>voice report</html>"
-    assert fake.commands()[-4:] == [
+    assert "Report: voice/reports/orders-R01.html" in said
+    # the one report is this tool's own: the bundled CLI's report step never runs
+    assert (folder / "voice/reports/orders-R01.html").read_text().startswith("<!doctype html>")
+    assert not (folder / "voice" / "report.html").exists()
+    assert fake.commands()[-3:] == [
         (MAIN, "judge-lint"),
         (MAIN, "score"),
         (MAIN, "round-persist"),
-        (MAIN, "report"),
     ]
+    assert (MAIN, "report") not in fake.commands()
     assert "--confirm-apply" in fake.args_of(MAIN, "round-persist")[0]
-    assert fake.args_of(MAIN, "report")[0] == ("--slug", "orders", "--skip-rescore")
     # This round left no recording, so nothing names one.
     assert "recordings" not in record.evidence
-    assert said[-2] == "Report: voice/report.html"  # then the record's own line
+    assert said[-2] == "Report: voice/reports/orders-R01.html"  # then the record's own line
     assert not any(line.startswith("Recordings") for line in said)
 
 
@@ -502,7 +504,7 @@ def test_each_calls_recording_is_copied_to_the_visible_folder_and_named_by_its_s
         [f"{VISIBLE}/{voice_id}-A1.wav"] for voice_id in VOICE_IDS
     ]
     said = _out(capsys).splitlines()
-    assert said[-3] == "Report: voice/report.html"
+    assert said[-3] == "Report: voice/reports/orders-R01.html"
     assert said[-2] == f"Recordings: {VISIBLE} (5 calls, wav; {KEPT})"
     assert said[-1].startswith("record ")
     assert len(list((folder / RECORDINGS).glob("*.live-stereo.wav"))) == 5
@@ -791,26 +793,33 @@ def test_a_closing_step_that_fails_is_recorded_and_the_rest_still_runs(
     ]
     fake = _run_fake(folder, judge_lint={"ok": False, "results": rows})
     assert _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "3") == 1
-    assert (MAIN, "score") in fake.commands() and (MAIN, "report") in fake.commands()
+    assert (MAIN, "score") in fake.commands() and (MAIN, "round-persist") in fake.commands()
     assert _record(folder).evidence["reason"] == "judge-lint failed for UAT-01-A1, UAT-03-A1"
 
 
-def test_an_earlier_runs_report_is_never_named_as_this_runs(
+def test_a_report_that_cannot_be_written_keeps_the_run_and_says_how_to_write_it(
     tmp_path, folder, root, monkeypatch, capsys
 ):
-    # Arrange: a first run wrote a report; the second one's report step fails.
+    # Arrange: writing the report fails, after the paid run is recorded
+    def broken(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(voice_report, "_written", broken)
     fake = _run_fake(folder)
-    assert _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "3") == 0
-    failing = _run_fake(folder, report={"ok": False, "error": {"message": "branding missing"}})
 
     # Act
-    assert _cli(monkeypatch, tmp_path, folder, root, None, failing, *TEST, "--max-usd", "3") == 1
+    assert _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "3") == 0
 
-    # Assert
-    evidence = _record(folder).evidence
-    assert evidence["report"] is None
-    assert evidence["reason"] == "report failed"
-    assert "No report was written." in _out(capsys)
+    # Assert: the run is recorded as it was, naming no report; the failure is said, with the fix
+    record = _record(folder)
+    assert (record.stage, record.status) == ("Voice test", "pass")
+    assert record.evidence["report"] is None
+    said = _out(capsys)
+    assert "No report was written." in said
+    assert (
+        "the report was not written (OSError: disk full); voice-report --ava orders --org test"
+    ) in said
+    assert not (folder / "voice/reports/orders-R01.html").exists()
 
 
 def test_judging_that_failed_after_spending_counts_in_the_spend(
@@ -859,7 +868,7 @@ def test_a_call_whose_judging_failed_is_left_unjudged_with_its_code_and_the_rest
     assert evidence["calls"] == {"planned": 8, "placed": 8, "judged": 7, "passed": 7}
     statuses = [s["status"] for s in evidence["scenarios"]]
     assert statuses == ["not judged", "pass", "pass", "pass"]  # UAT-01, -02, -03 and -901
-    assert evidence["report"] == "voice/report.html"
+    assert evidence["report"] == "voice/reports/orders-R01.html"
     said = _out(capsys)
     assert (
         "  7 of 8 calls judged; not judged in round R01: UAT-01-A1 (judge_no_audio_available)"

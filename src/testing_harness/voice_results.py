@@ -287,6 +287,24 @@ def _measures(scenarios: list[dict]) -> dict:
     return {**({"timing": timing} if timing else {}), **({"scoreMeans": means} if means else {})}
 
 
+def _bars(card) -> dict:
+    """`scoreBars`: each voice score's bar the scorecard held (voice_scores.bars), when any."""
+    found = voice_scores.bars(list(card[0].values())) if card is not None else {}
+    return {"scoreBars": found} if found else {}
+
+
+def _spoken(plan: Planned) -> dict:
+    """The run's `language` (its scenarios' own, when they name one) and `direction`: outbound
+    when a caller answers first (voice_scenarios.answered), else inbound."""
+    held = [s for s in plan.scenarios if isinstance(s, dict)]
+    language = next((s["language"] for s in held if isinstance(s.get("language"), str)), None)
+    outbound = any(s.get("caller_speaks_first") is True for s in held)
+    return {
+        **({"language": language} if language else {}),
+        "direction": "outbound" if outbound else "inbound",
+    }
+
+
 def _summary(calls: dict, cost: dict, dropped: Sequence[str]) -> str:
     held = f", {_count(len(dropped), 'scenario')} dropped for the cap" if dropped else ""
     return (
@@ -358,6 +376,8 @@ def evidence(
         "calls": calls,
         "scenarios": scenarios,
         **_measures(scenarios),
+        **_bars(card),
+        **_spoken(plan),
         "cost": cost,
         "dropped": list(dropped),
         "unjudged": list(unjudged),
