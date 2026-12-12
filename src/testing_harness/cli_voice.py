@@ -118,6 +118,12 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         help="the language callers speak to it, with its region (fr-CA, ja-JP): the test line, "
         "the caller and the judge use it. The one named before when left out, else en-US",
     )
+    aimed.add_argument(
+        "--direction",
+        choices=("inbound", "outbound"),
+        help="outbound when the AVA places the calls: the person called answers first. The one "
+        "named before when left out, else inbound",
+    )
     golden = commands.add_parser(
         "voice-golden",
         parents=[common],
@@ -417,6 +423,7 @@ def _target(ctx: Context) -> int:
             ctx.args.agent_id,
             at=ctx.now(),
             language=ctx.args.language,
+            direction=ctx.args.direction,
         )
         print("\n".join(lines))
         return after
@@ -437,7 +444,13 @@ def _golden(ctx: Context) -> int:
     golden = voice_golden.load(given or held)
     listed = voice_golden.listing(golden, aimed["tools"])  # refuses a tool the AVA lacks
     spoken = voice_language.name(voice_language.held(aimed))
-    listed = [*listed[:1], f"  the caller speaks {spoken}: every caller line is in it", *listed[1:]]
+    said = [f"  the caller speaks {spoken}: every caller line is in it"]
+    if voice_only.is_outbound(aimed):
+        said.append(
+            "  the AVA places these calls: the person called answers with each scenario's first "
+            'caller line, such as "Hello?"'
+        )
+    listed = [*listed[:1], *said, *listed[1:]]
     if given is not None:
         held.parent.mkdir(exist_ok=True)
         held.write_text(given.read_text(encoding="utf-8"), encoding="utf-8")

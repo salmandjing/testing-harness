@@ -180,6 +180,30 @@ uv run th ACME-01 voice-target --ava billing --agent-id <id> --language fr-CA
 - The language is built into the test line. To change it, `voice-cleanup --line-only`, then
   `voice-target --language` and `voice-enable` again.
 
+### Outbound AVAs
+
+An AVA that places calls (to a lead, for a reminder, for a callback) is tested on the same test
+line: the simulated person still dials in, but plays the one being called. Name it so:
+
+```bash
+uv run th ACME-01 voice-target --ava callback --agent-id <id> --direction outbound
+```
+
+- The person called answers first, with each scenario's first caller line: write it as someone
+  picking up the phone would say it ("Hello?", "Allô?"). Then the AVA speaks, and the person
+  follows the rest of their lines.
+- What the AVA needs to know about the call, such as why it is calling or who it is calling,
+  comes from its start values (below), as your outbound flow or campaign passes them:
+  `--input call_reason=... --input first_name=...`.
+- In a campaign, call analysis hears the first "Hello?" before the AVA starts. On the test line
+  the AVA hears it, so keep that line short.
+- The voice-only extra "two requests in one breath" is left out: an outbound call's first line is
+  a greeting, not a request.
+- A scenario that presses keys is refused: the person called picks up straight into the AVA, with
+  no menu before it.
+- `voice-target` hints at outbound when the AVA's name or role says it places calls, but the
+  choice is yours; it stays as named until you name it again.
+
 ### Start values
 
 Some AVAs expect values from the flow that calls them, such as a lead's id or a caller's name.

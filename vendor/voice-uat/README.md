@@ -54,7 +54,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The nine edits to his code
+## The ten edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -142,6 +142,11 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    DID (edit 8), by its id instead of planning a second one, and a route read back with no name
    keeps the planned one. The bot flow's step label stops saying "calls the AVA test copy": this
    tool calls the AVA itself.
+10. `aux-ava-voice-tests/scripts/lib/briefs.js`: a scenario with `caller_speaks_first: true` is a
+   call an outbound AVA places. The simulated person has just answered a call from the company:
+   the brief says so, has them say their first line as soon as the call connects and then let
+   the agent lead, and the first-speech nudge fires after 0.7 s instead of 9 s. Without it, the
+   caller always believed it had phoned the company and waited for the agent to speak.
 
 Nothing else in his files is changed.
 
@@ -156,7 +161,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the nine edits there, and stops naming the edit if its target is not found exactly
+3. applies the ten edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

@@ -22,6 +22,7 @@ recorded id) reads the target from here."""
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -48,6 +49,21 @@ _OWN = (BOT_FLOW, INBOUND_FLOW, CALL_ROUTE)
 _NAME_AT = {BOT_FLOW: "bot_flow", INBOUND_FLOW: "inbound_flow", CALL_ROUTE: "call_route"}
 _END_EVENTS = ("UserExit", "Escalation")  # the AVA's own last words: the caller hangs up on them
 _HOME = "Home"
+# Who starts the call: an inbound AVA answers callers; an outbound one places calls, and the
+# person it calls answers first (voice_scenarios.answered).
+INBOUND, OUTBOUND = "inbound", "outbound"
+DIRECTIONS = (INBOUND, OUTBOUND)
+# What in an AVA's name or role says it places calls: a hint the readback gives, never a choice.
+_PLACES_CALLS = re.compile(
+    r"\boutbound\b"
+    r"|\b(?:place|places|make|makes|placing|making)\s+(?:an?\s+)?(?:outbound\s+|voice\s+"
+    r"|phone\s+)*calls?\s+to\b"
+    r"|\byou(?:'re| are) calling\b"
+    r"|\b(?:reminder|follow-up|courtesy|collections?)\s+calls?\b"
+    r"|\b(?:call|calls|calling|dial|dials|dialing|phone|phones|phoning)\s+(?:the\s+|our\s+)?"
+    r"(?:leads?|prospects?|patients?|customers?|members?|clients?|policyholders?|borrowers?)\b",
+    re.IGNORECASE,
+)
 # What the scan says of the test line's bot flow.
 BOT_NOTE = "made from the bundled template: it calls the AVA and returns its exit reason"
 FLOW_DIVISION = FLOW_DIVISION_ENV  # set from the credentials file's "Flow division" line
@@ -112,12 +128,14 @@ def name(
     *,
     at: str,
     language: str | None = None,
+    direction: str | None = None,
 ) -> tuple[Project, list[str]]:
     """Record the AVA with `agent_id` in the session's org as what `ava` calls, in `language`
-    (voice_language: the one named before when None, else en-US). Reads the org and writes
-    nothing there. Refused for an AVA with no ProductionReady version (a call reaches that
-    version, and this tool never publishes an AVA), and for another language while its test line
-    is up from the template (its flows were made in the one named before)."""
+    (voice_language: the one named before when None, else en-US), placing or answering calls as
+    `direction` says (DIRECTIONS: the one named before when None, else inbound). Reads the org
+    and writes nothing there. Refused for an AVA with no ProductionReady version (a call reaches
+    that version, and this tool never publishes an AVA), and for another language while its test
+    line is up from the template (its flows were made in the one named before)."""
     earlier = target(project, ava, session.org) if ava in project.avas else None
     on = voice_state.enabled(project, ava, session.org) if ava in project.avas else None
     spoken = _language(language, earlier)
@@ -148,7 +166,15 @@ def name(
             "call reaches the latest ProductionReady version, so there is nothing to phone. Its "
             "owner publishes it; nothing was read further or written."
         )
-    evidence = {**_evidence(agent_id, agent_name, version, session.org_id), "language": spoken}
+    calls = direction or (earlier.evidence.get("direction") if earlier else None) or INBOUND
+    if calls not in DIRECTIONS:
+        raise VoiceRefused(f"--direction is inbound or outbound, not {calls}. Nothing was read.")
+    evidence = {
+        **_evidence(agent_id, agent_name, version, session.org_id),
+        "language": spoken,
+        "direction": calls,
+    }
+    places = bool(_PLACES_CALLS.search(f"{agent_name} {_definition(version).get('role') or ''}"))
     before = project.with_ava(ava, agent_name)
     # who callers phone, from the AVA's own role, when no brand was given (brand.py)
     found = None if project.brand else brand.from_role(_definition(version).get("role"))
@@ -157,7 +183,7 @@ def name(
     after, _ = voice_state.append(
         before, ava, session, at=at, stage=VOICE_TARGET_STAGE, passed=True, evidence=evidence
     )
-    return after, _named_lines(ava, session.org, evidence, found)
+    return after, _named_lines(ava, session.org, evidence, found, places_calls=places)
 
 
 def _template_line_up(project: Project, ava: str, org: str) -> bool:
@@ -248,7 +274,35 @@ def _about(definition: dict) -> str:
     return first[:160] + ("..." if len(first) > 160 else "")
 
 
-def _named_lines(ava: str, org: str, evidence: dict, brand_found: str | None = None) -> list[str]:
+def is_outbound(evidence: dict | None) -> bool:
+    """Whether a Voice target record names an AVA that places calls; inbound when it predates
+    directions."""
+    return (evidence or {}).get("direction") == OUTBOUND
+
+
+def _direction_lines(evidence: dict, places_calls: bool) -> list[str]:
+    if is_outbound(evidence):
+        return [
+            "  it places calls: the person it calls answers with each scenario's first caller "
+            "line, then the AVA speaks. A start value that says why it calls (a call reason) is "
+            "still a voice-enable --input"
+        ]
+    if places_calls:
+        return [
+            "  its name or role says it places calls: if it phones people, name it again with "
+            "--direction outbound, so the person called answers first"
+        ]
+    return []
+
+
+def _named_lines(
+    ava: str,
+    org: str,
+    evidence: dict,
+    brand_found: str | None = None,
+    *,
+    places_calls: bool = False,
+) -> list[str]:
     tools = ", ".join(evidence["tools"]) or "none"
     given = evidence.get("callerInputs") or {}
     extra = [f"  about: {evidence['about']}"] if evidence.get("about") else []
@@ -279,6 +333,7 @@ def _named_lines(ava: str, org: str, evidence: dict, brand_found: str | None = N
         *extra,
         *takes,
         *_spoken_lines(voice_language.held(evidence)),
+        *_direction_lines(evidence, places_calls),
         "  every test call runs these tools for real: go on only when each is safe to run with "
         "made-up callers",
         "  read only: the AVA was not changed, and a voice test never changes it",
@@ -624,5 +679,6 @@ def source(
         ava_name=held["agentName"],
         attempts=attempts,
         language=voice_language.held(held),
+        outbound=is_outbound(held),
     )
     return held["version"], (text, tuple(uats), suite_file)

@@ -94,6 +94,7 @@ def planned(
     if edited:
         scenarios = _from_disk(folder)
         _same_language(folder, scenarios, written[2])
+        _same_direction(folder, scenarios, written[1])
     else:
         generated = written
         scenarios = list(generated[1])
@@ -212,6 +213,21 @@ def _same_language(folder: Path, scenarios: list[dict], suite_file: dict) -> Non
             f"the voice files in {folder} were changed by hand and are in {found}, but the AVA "
             f"is named in {wanted} now: change their language, or delete {DIGEST} there to "
             "have them written from the test set again. Nothing was dialled."
+        )
+
+
+def _same_direction(folder: Path, scenarios: list[dict], generated: tuple[dict, ...]) -> None:
+    """Refuse an edited suite whose callers answer first where the voice target's do not, or the
+    other way round: the files on disk were written for the direction named before."""
+    wanted = any(s.get("caller_speaks_first") is True for s in generated)
+    held = {s.get("caller_speaks_first") is True for s in scenarios}
+    if held != {wanted}:
+        now = "places its calls" if wanted else "answers its calls"
+        raise VoiceRefused(
+            f"the voice files in {folder} were changed by hand for an AVA that "
+            f"{'answers' if wanted else 'places'} its calls, but it is named as one that {now} "
+            f"now: delete {DIGEST} there to have them written from the test set again. Nothing "
+            "was dialled."
         )
 
 

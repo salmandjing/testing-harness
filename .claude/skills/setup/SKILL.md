@@ -57,13 +57,15 @@ file in their editor for them (`open -t`) is fine, since you never see what is i
 5. **Name it** under a short key (the AVA's own short word, `ascension`; say it so they can
    change it), for what they want (the Monitor, a voice test, or both):
    ```bash
-   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language fr-CA]   # a voice test
+   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language fr-CA] [--direction outbound]  # a voice test
    uv run th <ID> monitor-target --ava <key> --agent-id <id>   # the Monitor
    ```
    Read back what it printed in one message and ask them to confirm it is the AVA they meant:
    its name and id, the version a call reaches and when it was published, what it is `about:`,
    the brand it read (`callers think they phone ...`), and the language (`callers speak ...`,
-   with its `unproven` line when it prints one). A wrong AVA found here costs nothing;
+   with its `unproven` line when it prints one). When it says the AVA's name or role places
+   calls, ask whether it phones people; on a yes, run the same command with `--direction
+   outbound`. A wrong AVA found here costs nothing;
    found after the test set, it costs the test set.
 6. **What next.** The `/monitor` skill takes over for the Monitor, `/voice-test` for a voice
    test. Do not start a voice test yourself.

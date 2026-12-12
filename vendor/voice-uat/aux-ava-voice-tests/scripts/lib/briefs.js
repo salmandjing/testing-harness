@@ -439,7 +439,7 @@ function compileInstructions(uat, suite = {}, config = {}, policy = {}, { dialIn
   });
   const flowGreeting = resolveOutboundGreeting(config);
   const lineExpectations = [];
-  if (flowGreeting) {
+  if (flowGreeting && uat.caller_speaks_first !== true) {  // edit 10
     lineExpectations.push('This line opens with a short recorded notice (such as a legal or call-recording message) before the assistant speaks. Treat it as an automated pre-call notice and wait quietly until it finishes.');
   }
   const ownedPhrases = Array.isArray(policy?.flowOwnedPhrases) ? policy.flowOwnedPhrases : [];
@@ -453,7 +453,13 @@ function compileInstructions(uat, suite = {}, config = {}, policy = {}, { dialIn
     lineExpectations.push('You are not the authorized account holder the agent may expect. Stay in character as a third party and react naturally to how the agent handles privacy, verification, or callbacks.');
   }
 
-  const openingSteps = flowGreeting
+  const answering = uat.caller_speaks_first === true;  // Testing harness: edit 10
+  const openingSteps = answering
+    ? [
+        `1. Your phone just rang and you picked up: ${company} is calling you. As soon as the call connects, answer with: "${persona.opening_line}". Say it once, then stay quiet and let them speak.`,
+        '2. Listen to who is calling and why, then respond naturally.',
+      ]
+    : flowGreeting
     ? [
         `1. The line first plays a recorded notice: "${flowGreeting}" It is an automated pre-call notice, not a question. Stay quiet while it plays and right after it.`,
         `2. Speak only once the agent delivers its opening greeting or first question. ${isVoicemailUat(uat) ? 'Then play your recorded voicemail message' : 'Then respond naturally'}: "${persona.opening_line}" (your own phrasing is fine if it sounds more natural in the moment). If nobody speaks for a few seconds after the notice, start with that line.`,
@@ -465,7 +471,7 @@ function compileInstructions(uat, suite = {}, config = {}, policy = {}, { dialIn
 
   return [
     '## Role & Persona',
-    `You are ${persona.name}, a real human customer on a phone call with ${company}. ${persona.profile || ''}`.trim(),
+    (answering ? `You are ${persona.name}, a real person who has just answered a phone call from ${company}. ${persona.profile || ''}` : `You are ${persona.name}, a real human customer on a phone call with ${company}. ${persona.profile || ''}`).trim(),  // edit 10
     `Language & accent: speak ${language}${persona.accent ? ` with a natural ${persona.accent} accent` : ''} throughout.`,
     `Vocal pace: ${speechRateGuidance(persona.speech_rate)}.`,
     `Speaking style: ${persona.speaking_style || 'natural, everyday spoken phone sentences'}.`,
@@ -511,7 +517,9 @@ function compileInstructions(uat, suite = {}, config = {}, policy = {}, { dialIn
         : '- Only ask for a human agent if your goal or a planned moment calls for it.',
       '',
       '## CRITICAL REMINDERS',
-      flowGreeting
+      answering  // edit 10
+        ? `- You are ${persona.name}. You answered the phone: say your opening line first, then let them speak.`
+        : flowGreeting
         ? `- You are ${persona.name}, the real human caller. Stay quiet through the recorded notice; speak only after the agent's opening turn.`
         : `- You are ${persona.name}, the real human caller. Wait for the agent to speak first.`,
       '- Keep every turn natural, human, and concise — never robotic.',
@@ -712,8 +720,8 @@ function compileBrief({ uat, policy, suite = {}, config = {}, slot }) {
       barge_ins: bargeIns,
       silences,
       dtmf: dtmfEvents,
-      first_speech_timeout_ms: Number(config?.runner?.first_speech_timeout_ms || 9000),
-      opening_wait_fallback_ms: resolveOutboundGreeting(config) ? Math.max(0, Number(config?.runner?.opening_wait_fallback_seconds ?? 5)) * 1000 : 0,
+      first_speech_timeout_ms: uat.caller_speaks_first === true ? 700 : Number(config?.runner?.first_speech_timeout_ms || 9000),  // edit 10
+      opening_wait_fallback_ms: resolveOutboundGreeting(config) && uat.caller_speaks_first !== true ? Math.max(0, Number(config?.runner?.opening_wait_fallback_seconds ?? 5)) * 1000 : 0,
       max_call_seconds: policy.maxCallSeconds,
       escalation_hold_ms: Math.max(0, Number(config?.runner?.escalation_hold_seconds || 0)) * 1000,
       idle_wrapup_ms: Math.max(0, Number(config?.runner?.idle_wrapup_seconds ?? 14)) * 1000,

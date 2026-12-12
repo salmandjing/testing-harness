@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_nine_edits_to_his_code_are_in_place():
+def test_the_ten_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -63,6 +63,10 @@ def test_the_nine_edits_to_his_code_are_in_place():
     assert client.count("new Set([202, 400, 404, ") == 1 and client.count("retries = 7,") == 1
     setup = (MAIN / "scripts" / "lib" / "dialin-setup.js").read_text()
     assert setup.count("const DID_PATH = ") == 1 and setup.count("routesHolding,  // exported") == 1
+    briefs = (MAIN / "scripts" / "lib" / "briefs.js").read_text()
+    assert briefs.count("const answering = uat.caller_speaks_first === true;") == 1
+    assert briefs.count("uat.caller_speaks_first === true ? 700 :") == 1
+    assert briefs.count("if (flowGreeting && uat.caller_speaks_first !== true) {") == 1
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -477,3 +481,64 @@ def test_a_new_route_is_waited_for_like_a_new_flow():
     setup = (MAIN / "scripts" / "lib" / "dialin-setup.js").read_text()
     assert setup.count("await waitFor(async () => (await routesHolding(client, number))[0]") == 1
     assert "calls the AVA test copy" not in setup
+
+
+ANSWERS = """
+const { compileBrief } = require(process.argv[1]);
+const uat = JSON.parse(process.argv[2]);
+const brief = compileBrief({ uat, policy: {}, suite: { ava: { company: 'Northwind' } }, config: {},
+  slot: { slot_id: 's1', testNumber: '+1' } });
+console.log(JSON.stringify({ text: brief.instructions || brief.session?.instructions || '',
+  wait: brief.schedule.first_speech_timeout_ms }));
+"""
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+@pytest.mark.parametrize("answers", [True, False])
+def test_the_person_called_does_not_wait_through_a_recorded_notice(answers):
+    uat = {"id": "UAT-01", "persona": {"name": "Sam", "opening_line": "Hello?"}, "goal": "g",
+           "scenario": "s", "language": "en-US", "assertions": [],
+           **({"caller_speaks_first": True} if answers else {})}  # fmt: skip
+    script = ANSWERS.replace(
+        "config: {}", "config: { genesys: { outbound_greeting: 'Recorded.' } }"
+    )
+
+    out = subprocess.run(
+        ["node", "-e", script, str(MAIN / "scripts" / "lib" / "briefs.js"), json.dumps(uat)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+
+    assert out.returncode == 0, out.stderr[-400:]
+    brief = json.loads(out.stdout)
+    assert ("wait quietly" in brief["text"]) is not answers
+    assert brief["wait"] == (700 if answers else 9000)
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+@pytest.mark.parametrize("answers", [True, False])
+def test_the_person_an_outbound_ava_calls_answers_first(answers):
+    # Arrange
+    uat = {"id": "UAT-01", "persona": {"name": "Sam", "opening_line": "Hello?"}, "goal": "g",
+           "scenario": "s", "language": "en-US", "assertions": []}  # fmt: skip
+    if answers:
+        uat["caller_speaks_first"] = True
+
+    # Act
+    out = subprocess.run(
+        ["node", "-e", ANSWERS, str(MAIN / "scripts" / "lib" / "briefs.js"), json.dumps(uat)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+
+    # Assert
+    assert out.returncode == 0, out.stderr[-400:]
+    brief = json.loads(out.stdout)
+    picked_up = (
+        "you picked up: Northwind is calling you. As soon as the call connects, answer with: "
+        '"Hello?"'
+    )
+    if answers:
+        assert picked_up in brief["text"] and brief["wait"] == 700
+        assert "Wait for the agent to speak first" not in brief["text"]
+    else:
+        assert picked_up not in brief["text"] and brief["wait"] == 9000
+        assert "Wait for the agent to speak first" in brief["text"]

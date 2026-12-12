@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the nine
+that differ only in case), extracts the kept files into a temporary folder and applies the ten
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -251,6 +251,53 @@ START_VALUE_EDITS = (
 )
 
 
+BRIEFS_JS = f"{MAIN}/scripts/lib/briefs.js"
+# Edit 10: a scenario with `caller_speaks_first: true` is a call the AVA places (an outbound AVA):
+# the simulated person has just answered a call from the company, says their first line as soon
+# as the call connects, then lets the agent lead. The caller brief always had the caller phoning
+# the company and waiting for the agent; the first-speech nudge waited 9 s.
+CALLED_EDITS = (
+    (
+        "  const openingSteps = flowGreeting\n",
+        "  const answering = uat.caller_speaks_first === true;  // Testing harness: edit 10\n"
+        "  const openingSteps = answering\n"
+        "    ? [\n"
+        "        `1. Your phone just rang and you picked up: ${company} is calling you. As soon as the call connects, answer with: \"${persona.opening_line}\". Say it once, then stay quiet and let them speak.`,\n"  # noqa: E501
+        "        '2. Listen to who is calling and why, then respond naturally.',\n"
+        "      ]\n"
+        "    : flowGreeting\n",
+    ),
+    (
+        "    `You are ${persona.name}, a real human customer on a phone call with ${company}. ${persona.profile || ''}`.trim(),\n",  # noqa: E501
+        "    (answering ? `You are ${persona.name}, a real person who has just answered a phone call from ${company}. ${persona.profile || ''}` : `You are ${persona.name}, a real human customer on a phone call with ${company}. ${persona.profile || ''}`).trim(),  // edit 10\n",  # noqa: E501
+    ),
+    (
+        "      flowGreeting\n"
+        "        ? `- You are ${persona.name}, the real human caller. Stay quiet through the recorded notice; speak only after the agent's opening turn.`\n",  # noqa: E501
+        "      answering  // edit 10\n"
+        "        ? `- You are ${persona.name}. You answered the phone: say your opening line first, then let them speak.`\n"  # noqa: E501
+        "        : flowGreeting\n"
+        "        ? `- You are ${persona.name}, the real human caller. Stay quiet through the recorded notice; speak only after the agent's opening turn.`\n",  # noqa: E501
+    ),
+    (
+        "      first_speech_timeout_ms: Number(config?.runner?.first_speech_timeout_ms || 9000),\n",
+        "      first_speech_timeout_ms: uat.caller_speaks_first === true ? 700 : Number(config?.runner?.first_speech_timeout_ms || 9000),  // edit 10\n",  # noqa: E501
+    ),
+)
+# The same edit, for a line that plays a recorded notice first: the person who answers does not
+# wait through it (its note and the opening wait are for a caller who phoned in).
+CALLED_NOTICE_EDITS = (
+    (
+        "  if (flowGreeting) {\n    lineExpectations.push(",
+        "  if (flowGreeting && uat.caller_speaks_first !== true) {  // edit 10\n    lineExpectations.push(",  # noqa: E501
+    ),
+    (
+        "      opening_wait_fallback_ms: resolveOutboundGreeting(config) ? ",
+        "      opening_wait_fallback_ms: resolveOutboundGreeting(config) && uat.caller_speaks_first !== true ? ",  # noqa: E501
+    ),
+)
+
+
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
@@ -418,6 +465,12 @@ def wait_for_the_new_route(root: Path) -> None:
     _apply(root, DIALIN_SETUP_JS, ROUTE_WAIT_EDITS, "edit 9 (dialin-setup.js route wait)")
 
 
+def answer_the_phone_when_called(root: Path) -> None:
+    """Edit 10: briefs.js lets the person an outbound AVA calls answer first."""
+    _apply(root, BRIEFS_JS, CALLED_EDITS, "edit 10 (briefs.js the called person answers)")
+    _apply(root, BRIEFS_JS, CALLED_NOTICE_EDITS, "edit 10 (briefs.js no wait through a notice)")
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -449,6 +502,7 @@ def main(argv: list[str]) -> None:
         wait_for_the_stereo_recording(work)
         see_routes_in_other_divisions(work)
         wait_for_the_new_route(work)
+        answer_the_phone_when_called(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
