@@ -109,3 +109,14 @@ def test_every_language_with_apologies_has_all_five():
     assert len(keys) == 5
     assert all(set(held) == keys for held in voice_language.APOLOGIES.values())
     assert all(code in voice_language.SPOKEN for code in voice_language.APOLOGIES)
+
+
+def test_the_speech_recognition_engine_reaches_the_line_and_the_scan(tmp_path):
+    speech = voice_speech.parsed(None, None, None, "Deepgram Flux")
+
+    _, line, _ = voice_speech.check({"language": "fr-CA"}, speech)
+    genesys = _config(tmp_path, "fr-CA", speech)
+
+    assert speech == {"sttEngine": "Deepgram Flux"}
+    assert "hears callers with Deepgram Flux" in line
+    assert genesys["stt"] == {"engine": "Deepgram Flux"}

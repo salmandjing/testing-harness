@@ -523,6 +523,8 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
         lines.append(f'  played before the AVA: "{speech["greeting"]}"')
     if speech.get("ttsEngine"):
         lines.append(f"  the line's voice: {speech['ttsEngine']}, {speech['ttsVoice']}")
+    if speech.get("sttEngine"):
+        lines.append(f"  the line's speech recognition: {speech['sttEngine']}")
     if not passed:
         lines.append(f"  reason: {evidence['reason']}")
     for key in OBJECTS:

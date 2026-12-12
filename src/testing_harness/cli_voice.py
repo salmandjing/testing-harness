@@ -115,6 +115,11 @@ def _line_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--tts-voice", metavar="NAME", help="with --tts-engine: the voice your production flow uses"
     )
+    parser.add_argument(
+        "--stt-engine",
+        metavar="NAME",
+        help="the speech recognition engine your production bot flow names (e.g. Deepgram Flux)",
+    )
 
 
 def register(commands: argparse._SubParsersAction, common: argparse.ArgumentParser) -> None:
@@ -562,10 +567,13 @@ def _line(ctx: Context, org: str) -> dict[str, object]:
     for flag, value in (("--inbound-flow", inbound), ("--bot-flow", bot)):
         if value is not None and not value.strip():
             raise Refused(f"{flag} is empty: give a flow's name or its id")
-    speech = voice_speech.parsed(ctx.args.greeting, ctx.args.tts_engine, ctx.args.tts_voice)
+    speech = voice_speech.parsed(
+        ctx.args.greeting, ctx.args.tts_engine, ctx.args.tts_voice, ctx.args.stt_engine
+    )
     if inbound is not None and speech:
         raise Refused(
-            "--greeting, --tts-engine and --tts-voice set how a template test line speaks: "
+            "--greeting, --tts-engine, --tts-voice and --stt-engine set how a template test line "
+            "speaks: "
             "through --inbound-flow, your flow's own apply. Leave them out"
         )
     voice_only.refuse_switch(ctx.held(), ctx.args.ava, org, existing=inbound is not None)

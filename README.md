@@ -212,9 +212,12 @@ speaks with another voice (an ElevenLabs one, say), give the line the same:
 
 ```bash
 uv run th ACME-01 voice-enable --ava callback --greeting "Hello, this is Acme's virtual agent." \
-  --tts-engine "ElevenLabs V4 TTS" --tts-voice "Alexandra - Conversational and Natural"
+  --tts-engine "ElevenLabs V4 TTS" --tts-voice "Alexandra - Conversational and Natural" \
+  --stt-engine "Deepgram Flux"
 ```
 
+- `--stt-engine` is the speech recognition your production bot flow names for the language (its
+  speech-to-text engine); without it the line uses the platform's default.
 - Copy the engine and voice names from your production flow's settings for the line's language,
   exactly as Architect shows them: an engine is an integration of your org, named by whoever set
   it up. A name the org does not hold stops the line's setup, which says why.
