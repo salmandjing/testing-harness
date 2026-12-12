@@ -409,6 +409,7 @@ def _template_settings(aimed: dict, speech: dict) -> LineSettings:
         greeting=speech.get("greeting"),
         tts_engine=speech.get("ttsEngine"),
         tts_voice=speech.get("ttsVoice"),
+        stt_engine=speech.get("sttEngine"),
     )
 
 

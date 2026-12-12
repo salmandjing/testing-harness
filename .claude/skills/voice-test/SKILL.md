@@ -87,10 +87,11 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    through their own call flow (step 4): that flow passes its own. **The line's greeting and
    voice** (README.md, "The line's greeting and voice"): in the same message, ask whether their
    production flow plays anything before the AVA (a greeting, an introduction, a recording
-   notice) and which text-to-speech engine and voice it uses, as their flow's settings name them.
+   notice), which text-to-speech engine and voice it uses, and which speech recognition engine its
+   bot flow uses, as their flows' settings name them.
    Ask especially when the AVA's instructions say the call has already played a greeting, or
    its lines carry voice tags such as `[professional]`. What they give is `--greeting "<text>"`,
-   and `--tts-engine "<name>" --tts-voice "<name>"`, on the scan, on `voice-reuse` and on the
+   `--tts-engine "<name>" --tts-voice "<name>"` and `--stt-engine "<name>"`, on the scan, on `voice-reuse` and on the
    command in step 4.4. Never guess a name or write a greeting yourself. Nothing given is fine:
    the scan says the line uses the platform's voice. Now ask the tools question of
    step 1, naming each tool. An AVA with no published version is refused: its owner publishes

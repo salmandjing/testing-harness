@@ -1,5 +1,6 @@
 """How a template test line speaks, copied from your production flow: what it plays before the
-AVA (voice-enable --greeting) and the voice it speaks with (--tts-engine with --tts-voice).
+AVA (voice-enable --greeting), the voice it speaks with (--tts-engine with --tts-voice) and the
+speech recognition it hears callers with (--stt-engine, the production bot flow's engine).
 
 Without them the line plays nothing before the AVA and speaks with the platform's default voice.
 An AVA whose instructions say "the call has just played our greeting" then never introduces itself
@@ -43,10 +44,14 @@ def _clean(text: str | None, flag: str, limit: int) -> str | None:
     return said
 
 
-def parsed(greeting: str | None, engine: str | None, voice: str | None) -> dict:
+def parsed(
+    greeting: str | None, engine: str | None, voice: str | None, stt: str | None = None
+) -> dict:
     """The options as the scan's facts hold them; {} when none is given. --tts-engine and
-    --tts-voice go together."""
+    --tts-voice go together; --stt-engine names the speech recognition the production bot flow
+    uses (its `speechToText` engine, such as Deepgram Flux)."""
     said = _clean(greeting, "--greeting", GREETING_MAX)
+    heard = _clean(stt, "--stt-engine", NAME_MAX)
     engine, voice = _clean(engine, "--tts-engine", NAME_MAX), _clean(voice, "--tts-voice", NAME_MAX)
     if (engine is None) != (voice is None):
         raise VoiceRefused(
@@ -56,6 +61,7 @@ def parsed(greeting: str | None, engine: str | None, voice: str | None) -> dict:
     return {
         **({"greeting": said} if said else {}),
         **({"ttsEngine": engine, "ttsVoice": voice} if engine else {}),
+        **({"sttEngine": heard} if heard else {}),
     }
 
 
@@ -71,6 +77,8 @@ def check(target: dict, speech: dict) -> _Check:
             f"speaks with {speech['ttsEngine']}, voice {speech['ttsVoice']} (as named: one the org "
             "does not hold stops the line's publish, and the setup says why)"
         )
+    if speech.get("sttEngine"):
+        parts.append(f"hears callers with {speech['sttEngine']}")
     if not parts:
         said = (
             f"ok: the test line plays nothing before the AVA and speaks with the platform's "
