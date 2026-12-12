@@ -450,6 +450,10 @@ def _golden(ctx: Context) -> int:
             "  the AVA places these calls: the person called answers with each scenario's first "
             'caller line, such as "Hello?"'
         )
+        # the person answers a call from the company: it does not phone it
+        listed = [
+            line.replace("  the caller phones: ", "  the call comes from: ", 1) for line in listed
+        ]
     listed = [*listed[:1], *said, *listed[1:]]
     if given is not None:
         held.parent.mkdir(exist_ok=True)
