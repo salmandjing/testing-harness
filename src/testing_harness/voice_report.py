@@ -25,6 +25,7 @@ from pathlib import Path, PurePosixPath
 from testing_harness import (
     voice_audio,
     voice_cli,
+    voice_language,
     voice_only,
     voice_results,
     voice_state,
@@ -117,10 +118,17 @@ def _recordings(
     return found, [slot for slot in slots if slot not in paths], left
 
 
-def _hero(ava_name: str, recorded_at: str) -> str:
-    """The page's header: the brand bar with the Method button, the AVA's name and when the run
-    was. Where it ran (org, round, version) is in the footer: a reader comes for the result."""
-    at = f'<time datetime="{e(recorded_at)}">{e(when(recorded_at))}</time>'
+def _hero(ava_name: str, recorded_at: str, evidence: dict) -> str:
+    """The page's header: the brand bar with the Method button, the AVA's name, when the run was,
+    and the language and the direction of its calls. Where it ran (org, round, version) is in the
+    footer: a reader comes for the result, which the dock under the header says."""
+    language = plain(evidence.get("language"))
+    said = [
+        f'<time datetime="{e(recorded_at)}">{e(when(recorded_at))}</time>',
+        e(voice_language.name(language)) if language else "",
+        "the AVA places the call" if evidence.get("direction") == "outbound" else "",
+    ]
+    at = f"<span>{' · '.join(x for x in said if x)}</span>"
     return (
         '<div class="hero"><header class="appbar"><div class="wrap"><div class="mark">'
         f"<span>AVA Testing Harness</span></div>{method.opener()}</div></header>"
@@ -130,8 +138,9 @@ def _hero(ava_name: str, recorded_at: str) -> str:
 
 
 def verdict(evidence: dict) -> str:
-    """The result in one plain sentence: how many calls passed, and the scenarios the cap left
-    out. No money: the cost is in the footer."""
+    """The result in plain sentences: how many calls passed, the scenarios the cap left out, and
+    what was not met, the requirements the judge was unsure of said apart. No money: the cost is
+    in the footer."""
     calls = obj(evidence.get("calls"))
     passed, placed = number(calls.get("passed")), number(calls.get("placed"))
     if placed is None or passed is None:
@@ -143,15 +152,26 @@ def verdict(evidence: dict) -> str:
     dropped = len(texts(evidence.get("dropped")))
     if dropped:
         said += f" {count(dropped, 'scenario')} not run, to stay under the cap."
+    held = body.requirements(evidence)
+    sure, unsure = [r for r, doubt in held if not doubt], [r for r, doubt in held if doubt]
+    if sure:
+        said += f" Not met: {_some(sure)}."
+    if unsure:
+        said += f" Not met, though the judge was unsure: {_some(unsure)}."
     missed = [
         plain(s.get("title")) or plain(s.get("id")) or "a scenario"
         for s in objects(evidence.get("scenarios"))
         if s.get("status") not in ("pass", NOT_RUN)
     ]
-    if missed:
-        named = ", ".join(missed[:2]) + (f" and {len(missed) - 2} more" if len(missed) > 2 else "")
-        said += f" Didn't pass: {named}."
+    if missed and not held:
+        said += f" Didn't pass: {_some(missed, ', ')}."
     return said
+
+
+def _some(named: list[str], between: str = "; ") -> str:
+    """The first two, and how many more."""
+    more = f" and {len(named) - 2} more" if len(named) > 2 else ""
+    return between.join(named[:2]) + more
 
 
 def _dock(evidence: dict, status: str, scenarios: Sequence[dict]) -> str:
@@ -168,7 +188,8 @@ def _dock(evidence: dict, status: str, scenarios: Sequence[dict]) -> str:
     return (
         '<nav class="dock wrap" aria-label="Result and scenarios"><div class="glass">'
         f'{badge(status)}<p class="said">{e(verdict(evidence))}</p>'
-        f'<ul class="beads">{"".join(beads)}</ul></div></nav>'
+        f'<div class="beads-wrap"><span class="beads-label">Scenarios</span>'
+        f'<ul class="beads">{"".join(beads)}</ul></div></div></nav>'
     )
 
 
@@ -202,7 +223,7 @@ def render(
     scenarios = objects(evidence["scenarios"])
     parts = [
         f"{HEAD}<title>{e(title)}</title><style>{look.fonts()}{look.style()}</style></head><body>",
-        _hero(ava_name, recorded_at),
+        _hero(ava_name, recorded_at, evidence),
         _dock(evidence, status, scenarios),
         f'<main class="wrap">{_notes(evidence, status)}',
         body.groups(evidence, scenarios, audio, dict(found or {})),
