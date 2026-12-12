@@ -377,18 +377,30 @@ def suite(
     company: str,
     attempts: int = 1,
     language: str = voice_scenarios.LANGUAGE,
+    outbound: bool = False,
 ) -> tuple[str, list[dict], dict]:
     """The whole suite a run writes: voice_scenarios.suite, then the optional extras the test
     set offers, in id order, listed in suite.json too. A run's selection reaches the bundled CLI as
     its --only, so an optional extra on disk is played only when it is named. The optional extras
-    are English lines, so a suite in another `language` has none."""
+    are English lines, so a suite in another `language` has none. An `outbound` AVA places the
+    calls: every person called answers first (voice_scenarios.answered), and the two requests in
+    one breath are left out (their first line is a greeting the person answers with)."""
     text, uats, suite_file = voice_scenarios.suite(
         spec, scenarios, tool_names, slug=slug, ava_name=ava_name, company=company,
         attempts=attempts, language=language,
     )  # fmt: skip
+    keyed = [scenario.id for scenario in scenarios if presses_keys(scenario)]
+    if outbound and keyed:
+        raise ValueError(
+            f"scenario {keyed[0]} presses keys, but this AVA places its calls: the person it calls "
+            "picks up straight into the AVA, with no menu before it. Take the keys out of the test "
+            "set, or name the AVA inbound (voice-target --direction inbound)"
+        )
     _, refs = voice_scenarios.rules(spec)
     english = voice_language.is_english(language)
     found = optional(scenarios, spec, refs, tool_names) if english else []
     added = [{**uat, "language": language} for uat in found]
-    ids = [*suite_file["uats"], *(uat["id"] for uat in added)]
-    return text, [*uats, *added], {**suite_file, "uats": ids}
+    whole = [*uats, *added]
+    if outbound:
+        whole = [voice_scenarios.answered(uat) for uat in whole if uat["id"] != EXTRA_TWO_ASKS]
+    return text, whole, {**suite_file, "uats": [uat["id"] for uat in whole]}

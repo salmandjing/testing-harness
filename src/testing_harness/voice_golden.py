@@ -389,16 +389,17 @@ def suite(
     ava_name: str,
     attempts: int = 1,
     language: str = voice_scenarios.LANGUAGE,
+    outbound: bool = False,
 ) -> tuple[str, list[dict], dict]:
     """(rules markdown, voice scenarios, suite.json content) for the bundled CLI, as
     voice_extras.suite gives them. `tools` are the AVA's tools by name; every caller speaks
-    `language`."""
+    `language`; an `outbound` AVA's are people it calls, who answer first."""
     _check_tools(golden, tools)
     spec, scenarios = _as_spec(golden)
     tool_names = {tool: tool for tool in tools}
     text, uats, suite_file = voice_extras.suite(
         spec, scenarios, tool_names, slug=slug, ava_name=ava_name, company=golden.company,
-        attempts=attempts, language=language,
+        attempts=attempts, language=language, outbound=outbound,
     )  # fmt: skip
     _, refs = voice_scenarios.rules(spec)
     held = {scenario.id: scenario for scenario in golden.scenarios}

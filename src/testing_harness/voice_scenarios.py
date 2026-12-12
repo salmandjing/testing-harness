@@ -62,6 +62,10 @@ SPEAKING_STYLE = "natural phone speech, contractions, no script reading"
 SCENARIO_BRIEF = "You are phoning the company about the request in your opening line."
 # The CLI's caller brief prints this as "Your goal for this call", so it is the caller's own.
 GOAL = "Get what your opening line asks for."
+# A call an outbound AVA places: the person called answers with their first line (the bundled
+# CLI's `caller_speaks_first`, vendor edit 10), then lets the agent lead.
+ANSWERED_BRIEF = "The company is calling you, and you have just answered your phone."
+ANSWERED_GOAL = "Respond as the person they are calling, the way your lines say."
 WHY_VOICE = (
     "The conversation as a caller would speak it: it shows what speech recognition, pauses and "
     "tone change."
@@ -423,6 +427,19 @@ _STOPS = {
     "evidence": _METRICS,
     "metric_gate": "barge_in_stop_required",
 }
+
+
+def answered(uat: dict) -> dict:
+    """A copy of a voice scenario as a call the AVA places: the person called answers with the
+    first line, then lets the agent speak."""
+    return {
+        **copy.deepcopy(uat),
+        "caller_speaks_first": True,
+        "scenario": str(uat.get("scenario") or SCENARIO_BRIEF).replace(
+            SCENARIO_BRIEF, ANSWERED_BRIEF
+        ),
+        "goal": ANSWERED_GOAL,
+    }
 
 
 def voice_only(base: dict, uat_id: str, title: str, event: dict, assertion: dict) -> dict:

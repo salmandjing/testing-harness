@@ -61,7 +61,7 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    Several: they say which, by its id. Never take the nearest match.
 2. **Name it** under a short key of theirs (`appointments`):
    ```bash
-   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language <tag>]
+   uv run th <ID> voice-target --ava <key> --agent-id <id> [--language <tag>] [--direction outbound]
    ```
    It reads the AVA and writes nothing to the org. **The language** callers speak, as a language
    and a region (`fr-CA`, `ja-JP`; en-US when left out, and the one named before on a rerun),
@@ -71,7 +71,12 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    so a mixed call tests that known gap, not the AVA. A language other than en-US prints an
    `unproven` line: read it back (no test in it has passed on this harness yet, so a failure may
    be the line's speech settings for it). Another language while the line is on is refused: take
-   the line down with `voice-cleanup --ava <key> --line-only` first. Read back what it printed: the AVA, the
+   the line down with `voice-cleanup --ava <key> --line-only` first.
+   **Outbound.** When the AVA places calls (the user says so, or the readback hints it from its
+   name or role), ask whether it does and, on a yes, name it again with `--direction outbound`.
+   Never decide it yourself. The person called then answers first with each scenario's first
+   caller line, and the AVA speaks next. Its start values (say, `call_reason`) matter most here:
+   ask which ones the outbound flow or campaign passes for the calls they want to test. Read back what it printed: the AVA, the
    version a call reaches and when it was published, what it is `about:` (they confirm it is the
    AVA they meant: a wrong one found later costs the test set), its tools, `what callers give its
    tools`, and its start values when it lists any. **Start values**
@@ -99,7 +104,9 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    is in README.md, "The test set".
    - `caller` is what the caller says, in order; the first line opens the call. Where the set
      gives only a goal, write the lines in a caller's plain words and mark them as yours when
-     you show them. Write them in the voice target's language (`callers speak ...`); the judged
+     you show them. For an outbound AVA the first line is how the person picks up ("Hello?",
+     "Allô?"); add one when the set has none, and mark it as yours. Write them in the voice
+     target's language (`callers speak ...`); the judged
      sentences in `expect` may stay in English, since the judge is told the call's language.
    - Each thing in `expect` is one thing that must happen. A sentence is judged from the call.
      `{"tool": ...}` is checked against what the org recorded: use it only when the set names
