@@ -48,6 +48,7 @@ from testing_harness import (
     voice_report,
     voice_reuse,
     voice_setup,
+    voice_speech,
     voice_state,
     voice_test,
 )
@@ -98,6 +99,21 @@ def _line_options(parser: argparse.ArgumentParser) -> None:
         metavar="NAME=VALUE",
         help="a start value the template test line passes the AVA, as a production flow would "
         "(lead_id=1234); once per value, each checked against the AVA's own inputs",
+    )
+    parser.add_argument(
+        "--greeting",
+        metavar="TEXT",
+        help="what your production flow plays before the AVA (a greeting, an introduction, a "
+        "recording notice): the template test line plays it too",
+    )
+    parser.add_argument(
+        "--tts-engine",
+        metavar="NAME",
+        help="with --tts-voice: the text-to-speech engine your production flow names for the "
+        "line's language (as its Architect settings show it, e.g. ElevenLabs V4 TTS)",
+    )
+    parser.add_argument(
+        "--tts-voice", metavar="NAME", help="with --tts-engine: the voice your production flow uses"
     )
 
 
@@ -546,8 +562,14 @@ def _line(ctx: Context, org: str) -> dict[str, object]:
     for flag, value in (("--inbound-flow", inbound), ("--bot-flow", bot)):
         if value is not None and not value.strip():
             raise Refused(f"{flag} is empty: give a flow's name or its id")
+    speech = voice_speech.parsed(ctx.args.greeting, ctx.args.tts_engine, ctx.args.tts_voice)
+    if inbound is not None and speech:
+        raise Refused(
+            "--greeting, --tts-engine and --tts-voice set how a template test line speaks: "
+            "through --inbound-flow, your flow's own apply. Leave them out"
+        )
     voice_only.refuse_switch(ctx.held(), ctx.args.ava, org, existing=inbound is not None)
-    return {"inbound_flow": inbound, "bot_flow": bot, "inputs": inputs}
+    return {"inbound_flow": inbound, "bot_flow": bot, "inputs": inputs, "speech": speech}
 
 
 @_refusing

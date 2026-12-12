@@ -139,6 +139,9 @@ READY_SCAN = [
     "ok: the OAuth client holds the permissions voice testing needs to set the test line up, run "
     "a test and turn it off, in Home",
     "ok: the AVA takes no start values",
+    "ok: the test line plays nothing before the AVA and speaks with the platform's default voice "
+    "for English (en-US). When your production flow plays a greeting or notice first, or speaks "
+    "with another voice, give them with --greeting, and --tts-engine with --tts-voice",
     f"Enabling would create in test ({ORG_NAME}):",
     "  BYOC trunk: Voice UAT - OpenAI dial-in (one for every AVA voice-tested in the org, reused "
     "when it is there)",

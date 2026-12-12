@@ -84,7 +84,15 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    start value. Never make one up or take one from the AVA's instructions. Each one they give
    is an `--input NAME=VALUE` on the scan, on `voice-reuse` and on the command in step 4.4.
    None given is fine: the calls then start without them, and the scan says so. Not on a line
-   through their own call flow (step 4): that flow passes its own. Now ask the tools question of
+   through their own call flow (step 4): that flow passes its own. **The line's greeting and
+   voice** (README.md, "The line's greeting and voice"): in the same message, ask whether their
+   production flow plays anything before the AVA (a greeting, an introduction, a recording
+   notice) and which text-to-speech engine and voice it uses, as their flow's settings name them.
+   Ask especially when the AVA's instructions say the call has already played a greeting, or
+   its lines carry voice tags such as `[professional]`. What they give is `--greeting "<text>"`,
+   and `--tts-engine "<name>" --tts-voice "<name>"`, on the scan, on `voice-reuse` and on the
+   command in step 4.4. Never guess a name or write a greeting yourself. Nothing given is fine:
+   the scan says the line uses the platform's voice. Now ask the tools question of
    step 1, naming each tool. An AVA with no published version is refused: its owner publishes
    it; never offer to.
 3. **What it needs, before the test set.** Run the scan now (step 4.1; it writes nothing) and

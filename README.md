@@ -204,6 +204,30 @@ uv run th ACME-01 voice-target --ava callback --agent-id <id> --direction outbou
 - `voice-target` hints at outbound when the AVA's name or role says it places calls, but the
   choice is yours; it stays as named until you name it again.
 
+### The line's greeting and voice
+
+The template test line plays nothing before the AVA and speaks with the platform's default voice.
+When your production flow plays a greeting, an introduction or a recording notice first, or
+speaks with another voice (an ElevenLabs one, say), give the line the same:
+
+```bash
+uv run th ACME-01 voice-enable --ava callback --greeting "Hello, this is Acme's virtual agent." \
+  --tts-engine "ElevenLabs V4 TTS" --tts-voice "Alexandra - Conversational and Natural"
+```
+
+- Copy the engine and voice names from your production flow's settings for the line's language,
+  exactly as Architect shows them: an engine is an integration of your org, named by whoever set
+  it up. A name the org does not hold stops the line's setup, which says why.
+- Why it matters: an AVA told "the call has just played our greeting" never introduces itself on
+  a line that plays none, and one that writes voice tags for its production voice
+  (`[professional]`) has them read aloud by the default voice. Both are the line, not the AVA.
+- In French, Spanish, German, Italian, Portuguese, Dutch and Japanese the line's re-prompt
+  apologies ("Sorry, I didn't hear you") are in that language (this tool's own wording); in other
+  languages they stay English, and the scan says so.
+- They are built into the test line, like start values: to change them, `voice-cleanup
+  --line-only`, then `voice-enable` again. A line through your own flow (`--inbound-flow`) takes
+  neither: its own greeting and voice apply.
+
 ### Start values
 
 Some AVAs expect values from the flow that calls them, such as a lead's id or a caller's name.

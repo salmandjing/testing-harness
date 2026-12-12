@@ -74,6 +74,22 @@ function avaInputBlock(inputs) {
   return `inputs:\n${lines.join('\n')}`;
 }
 
+// Testing harness: the bot flow's re-prompt apologies, in the line's language (README, edit 11).
+const APOLOGIES = Object.freeze({
+  APOLOGY_NO_MATCH: ['no_match', 'Sorry.'],
+  APOLOGY_NO_INPUT: ['no_input', "Sorry, I didn't hear you."],
+  APOLOGY_NO_TO_CONFIRMATION: ['no_to_confirmation', 'My mistake.'],
+  APOLOGY_CONFIRMATION_NO_MATCH: ['confirmation_no_match', 'Sorry, please say yes or no.'],
+  APOLOGY_CONFIRMATION_NO_INPUT: ['confirmation_no_input', "Sorry, I didn't hear you. Please say yes or no."],
+});
+function apologyBlocks(given) {
+  const said = given && typeof given === 'object' ? given : {};
+  return Object.fromEntries(Object.entries(APOLOGIES).map(([block, [key, english]]) => {
+    const text = typeof said[key] === 'string' && said[key].trim() ? said[key] : english;
+    return [block, `exp: "${yamlEscape(`MakeCommunication("${architectString(text)}")`)}"`];
+  }));
+}
+
 function inboundStartActions(genesys) {
   const actions = [];
   if (genesys.outbound_transcription === true || genesys.inbound_transcription === true) {
@@ -94,6 +110,7 @@ function renderBlocks(config, { lead = null, missing = new Set() } = {}) {
   const genesys = config.genesys || {};
   const blocks = { ...botCallBlocks(genesys.bot_flow?.call, lead, missing) };
   blocks.AVA_INPUTS = avaInputBlock(genesys.bot_flow?.ava_inputs);  // edit 6
+  Object.assign(blocks, apologyBlocks(genesys.bot_settings?.apologies));  // edit 11
   const start = inboundStartActions(genesys);
   if (start) {
     blocks.OUTBOUND_START_ACTIONS = start;

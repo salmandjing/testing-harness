@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the ten
+that differ only in case), extracts the kept files into a temporary folder and applies the eleven
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -298,6 +298,65 @@ CALLED_NOTICE_EDITS = (
 )
 
 
+# Edit 11: the template bot flow's five re-prompt apologies were English on every line, so a French
+# line said "Sorry, I didn't hear you." in a French voice (seen 2026-12-12). Each is now a block
+# render.js fills from config.genesys.bot_settings.apologies, his English wording when none is set.
+APOLOGY_EDITS = (
+    (
+        BOT_TEMPLATE,
+        '    noMatchApology:\r\n      exp: "MakeCommunication(\\"Sorry.\\")"\r\n',  # noqa: E501
+        '    noMatchApology:\r\n      {{APOLOGY_NO_MATCH}}\r\n',
+    ),
+    (
+        BOT_TEMPLATE,
+        '    noInputApology:\r\n      exp: "MakeCommunication(\\"Sorry, I didn\'t hear you.\\")"\r\n',  # noqa: E501
+        '    noInputApology:\r\n      {{APOLOGY_NO_INPUT}}\r\n',
+    ),
+    (
+        BOT_TEMPLATE,
+        '    noToConfirmationApology:\r\n      exp: "MakeCommunication(\\"My mistake.\\")"\r\n',  # noqa: E501
+        '    noToConfirmationApology:\r\n      {{APOLOGY_NO_TO_CONFIRMATION}}\r\n',
+    ),
+    (
+        BOT_TEMPLATE,
+        '    confirmationNoMatchApology:\r\n      exp: "MakeCommunication(\\"Sorry, please say yes or no.\\")"\r\n',  # noqa: E501
+        '    confirmationNoMatchApology:\r\n      {{APOLOGY_CONFIRMATION_NO_MATCH}}\r\n',
+    ),
+    (
+        BOT_TEMPLATE,
+        '    confirmationNoInputApology:\r\n      exp: "MakeCommunication(\\"Sorry, I didn\'t hear you. Please say yes or no.\\")"\r\n',  # noqa: E501
+        '    confirmationNoInputApology:\r\n      {{APOLOGY_CONFIRMATION_NO_INPUT}}\r\n',
+    ),
+    (
+        RENDER_JS,
+        "function inboundStartActions(genesys) {\n",
+        "// Testing harness: the bot flow's re-prompt apologies, in the line's language (README, edit 11).\n"  # noqa: E501
+        "const APOLOGIES = Object.freeze({\n"
+        "  APOLOGY_NO_MATCH: ['no_match', 'Sorry.'],\n"
+        "  APOLOGY_NO_INPUT: ['no_input', \"Sorry, I didn't hear you.\"],\n"
+        "  APOLOGY_NO_TO_CONFIRMATION: ['no_to_confirmation', 'My mistake.'],\n"
+        "  APOLOGY_CONFIRMATION_NO_MATCH: ['confirmation_no_match', 'Sorry, please say yes or no.'],\n"  # noqa: E501
+        "  APOLOGY_CONFIRMATION_NO_INPUT: ['confirmation_no_input', \"Sorry, I didn't hear you. Please say yes or no.\"],\n"  # noqa: E501
+        "});\n"
+        "function apologyBlocks(given) {\n"
+        "  const said = given && typeof given === 'object' ? given : {};\n"
+        "  return Object.fromEntries(Object.entries(APOLOGIES).map(([block, [key, english]]) => {\n"
+        "    const text = typeof said[key] === 'string' && said[key].trim() ? said[key] : english;\n"
+        "    return [block, `exp: \"${yamlEscape(`MakeCommunication(\"${architectString(text)}\")`)}\"`];\n"  # noqa: E501
+        "  }));\n"
+        "}\n"
+        "\n"
+        "function inboundStartActions(genesys) {\n",
+    ),
+    (
+        RENDER_JS,
+        "  blocks.AVA_INPUTS = avaInputBlock(genesys.bot_flow?.ava_inputs);  // edit 6\n",
+        "  blocks.AVA_INPUTS = avaInputBlock(genesys.bot_flow?.ava_inputs);  // edit 6\n"
+        "  Object.assign(blocks, apologyBlocks(genesys.bot_settings?.apologies));  // edit 11\n",
+    ),
+)
+
+
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
@@ -471,6 +530,12 @@ def answer_the_phone_when_called(root: Path) -> None:
     _apply(root, BRIEFS_JS, CALLED_NOTICE_EDITS, "edit 10 (briefs.js no wait through a notice)")
 
 
+def say_sorry_in_the_lines_language(root: Path) -> None:
+    """Edit 11: the template bot flow's apologies come from config.json, English by default."""
+    for name, old, new in APOLOGY_EDITS:
+        _apply(root, name, ((old, new),), f"edit 11 (apologies, {PurePosixPath(name).name})")
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -503,6 +568,7 @@ def main(argv: list[str]) -> None:
         see_routes_in_other_divisions(work)
         wait_for_the_new_route(work)
         answer_the_phone_when_called(work)
+        say_sorry_in_the_lines_language(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

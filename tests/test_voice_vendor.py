@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_ten_edits_to_his_code_are_in_place():
+def test_the_eleven_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -67,6 +67,14 @@ def test_the_ten_edits_to_his_code_are_in_place():
     assert briefs.count("const answering = uat.caller_speaks_first === true;") == 1
     assert briefs.count("uat.caller_speaks_first === true ? 700 :") == 1
     assert briefs.count("if (flowGreeting && uat.caller_speaks_first !== true) {") == 1
+    bot = (MAIN / "templates" / "flows" / "uat-bot.yaml").read_text()
+    assert (
+        "MakeCommunication"
+        not in bot.split("settingsUserInput", 1)[1].split("settingsKnowledge")[0]
+    )
+    assert (
+        render.count("Object.assign(blocks, apologyBlocks(genesys.bot_settings?.apologies));") == 1
+    )
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -542,3 +550,51 @@ def test_the_person_an_outbound_ava_calls_answers_first(answers):
     else:
         assert picked_up not in brief["text"] and brief["wait"] == 9000
         assert "Wait for the agent to speak first" in brief["text"]
+
+
+APOLOGIZE = """
+const fs = require('fs'), path = require('path'), Module = require('module');
+const file = path.resolve(process.argv[1]);
+const m = new Module(file);
+m.filename = file;
+m.paths = Module._nodeModulePaths(path.dirname(file));
+m._compile(fs.readFileSync(file, 'utf8') + '\\nmodule.exports.__a = apologyBlocks;', file);
+console.log(JSON.stringify(m.exports.__a(JSON.parse(process.argv[2]))));
+"""
+# His template's own five apologies, as uat-bot.yaml held them before edit 11.
+HIS = {
+    "APOLOGY_NO_MATCH": 'exp: "MakeCommunication(\\"Sorry.\\")"',
+    "APOLOGY_NO_INPUT": 'exp: "MakeCommunication(\\"Sorry, I didn\'t hear you.\\")"',
+    "APOLOGY_NO_TO_CONFIRMATION": 'exp: "MakeCommunication(\\"My mistake.\\")"',
+    "APOLOGY_CONFIRMATION_NO_MATCH": 'exp: "MakeCommunication(\\"Sorry, please say yes or no.\\")"',
+    "APOLOGY_CONFIRMATION_NO_INPUT": (
+        'exp: "MakeCommunication(\\"Sorry, I didn\'t hear you. Please say yes or no.\\")"'
+    ),
+}
+
+
+RENDER_FILE = MAIN / "scripts" / "lib" / "render.js"
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_the_apologies_are_his_english_unless_the_line_gives_its_own():
+    from testing_harness import voice_language
+
+    def blocks(given):
+        out = subprocess.run(
+            ["node", "-e", APOLOGIZE, str(RENDER_FILE), json.dumps(given)],
+            capture_output=True, text=True, timeout=60, check=False,
+        )  # fmt: skip
+        assert out.returncode == 0, out.stderr[-400:]
+        return json.loads(out.stdout)
+
+    assert blocks(None) == HIS
+    french = blocks(voice_language.apologies("fr-CA"))
+    assert (
+        french["APOLOGY_NO_INPUT"]
+        == 'exp: "MakeCommunication(\\"Pardon, je n\'ai pas entendu.\\")"'
+    )
+    # the keys the tool writes are the ones render.js reads
+    render = (MAIN / "scripts" / "lib" / "render.js").read_text()
+    for key in voice_language.APOLOGIES["fr"]:
+        assert f"['{key}', " in render
