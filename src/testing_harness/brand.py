@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import re
 
-_NAME = r"([A-Z][\w&'-]*(?:\s+(?:[A-Z][\w&'-]*|of|and|&|the)){0,5})"
+# A capitalised word, or one like "iA" or "eBay" (a lower-case letter, then a capital), never
+# begun inside another word ("iA" is not "A").
+_WORD = r"(?:[A-Z]|[a-z][A-Z])[\w&'-]*"
+_NAME = r"(?<![\w&'-])(" + _WORD + r"(?:\s+(?:" + _WORD + r"|of|and|&|the)){0,5})"
 _ROLE = r"(?:virtual |digital |AI |voice |automated |friendly |phone )*(?:assistant|agent|receptionist|concierge)"  # noqa: E501
 _PATTERNS = (
     re.compile(_NAME + r"(?:'s|’s)\s+" + _ROLE),

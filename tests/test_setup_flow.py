@@ -36,6 +36,12 @@ AGENT = "aaaaaaaa-0000-4000-8000-0000000000a1"
         ("You are an agent for Healthcare members.", None),
         ("You are the Customer's agent for billing.", None),
         ("You are the assistant for Acme's customers.", "Acme"),
+        (
+            "You are iA Financial Group's virtual agent (« l'agent virtuel » in French).",
+            "iA Financial Group",
+        ),
+        ("You are the voice agent for eBay Motors.", "eBay Motors"),
+        ("You are Kai, the assistant of nA Travel.", "nA Travel"),
         ("", None),
     ],
 )

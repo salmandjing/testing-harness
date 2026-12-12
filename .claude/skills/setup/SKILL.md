@@ -25,9 +25,12 @@ file in their editor for them (`open -t`) is fine, since you never see what is i
    message**, before anything else: which AVA they want to watch or test (its name is fine, or a
    part of it), whether the org it lives in is `production` (it takes real callers) or `test`,
    and, for a voice test, the language its callers speak when it is not US English (as a language
-   and a region: `fr-CA`, `ja-JP`). Say what follows from the purpose: the Monitor reads either;
-   voice testing runs in a test org only. Never guess the purpose. Make the project id from the AVA they named (letters, digits,
-   dashes, upper case: "ascension health" becomes `ASCENSION-HEALTH`) and say it, so they can
+   and a region: `fr-CA`, `ja-JP`) and whether it answers calls or places them (outbound: it
+   phones people, such as leads or reminders). Say what follows from the purpose: the Monitor
+   reads either; voice testing runs in a test org only. Never guess the purpose, and never guess
+   outbound: an answer of "places them" is `--direction outbound` in step 5. Make the project id
+   from the AVA they named (letters, digits, dashes, upper case: "ascension health" becomes
+   `ASCENSION-HEALTH`) and say it, so they can
    change it; do not ask for a brand (naming the AVA reads it from the AVA's role). Then:
    ```bash
    uv run th <ID> start
@@ -64,8 +67,8 @@ file in their editor for them (`open -t`) is fine, since you never see what is i
    its name and id, the version a call reaches and when it was published, what it is `about:`,
    the brand it read (`callers think they phone ...`), and the language (`callers speak ...`,
    with its `unproven` line when it prints one). When it says the AVA's name or role places
-   calls, ask whether it phones people; on a yes, run the same command with `--direction
-   outbound`. A wrong AVA found here costs nothing;
+   calls and they said it answers them (or the other way round), ask which is right; for one that
+   places calls, run the same command with `--direction outbound`. A wrong AVA found here costs nothing;
    found after the test set, it costs the test set.
 6. **What next.** The `/monitor` skill takes over for the Monitor, `/voice-test` for a voice
    test. Do not start a voice test yourself.
