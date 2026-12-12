@@ -221,6 +221,31 @@ def test_a_production_org_is_refused_with_an_existing_flow_too(
     assert "voice testing runs in a test org only" in _out(capsys)
 
 
+@pytest.mark.parametrize(
+    "speech", [("--greeting", "Hello."), ("--tts-engine", "E", "--tts-voice", "V")]
+)
+def test_the_production_greeting_and_voice_are_refused_with_an_existing_flow(
+    tmp_path, folder, root, monkeypatch, capsys, speech
+):
+    fake = _fake(folder, ENABLE_EXISTING)
+    org = _org()
+    argv = (*ENABLE_ARGV, *speech)
+    assert _cli(monkeypatch, tmp_path, folder, root, _project(), fake, *argv, org=org) == 2
+    assert fake.calls == [] and org.asked == []
+    assert "your flow's own apply" in _out(capsys)
+
+
+def test_a_voice_engine_without_its_voice_is_refused_before_anything_runs(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    fake = _fake(folder)
+    org = _org()
+    argv = ("voice-enable", "--ava", "orders", "--org", "test", "--tts-engine", "ElevenLabs V4 TTS")
+    assert _cli(monkeypatch, tmp_path, folder, root, _project(), fake, *argv, org=org) == 2
+    assert fake.calls == [] and org.asked == []
+    assert "--tts-engine and --tts-voice go together" in _out(capsys)
+
+
 # --- an AVA not named yet -----------------------------------------------------------------------
 
 

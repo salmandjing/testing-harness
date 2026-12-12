@@ -56,7 +56,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The ten edits to his code
+## The eleven edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -149,6 +149,11 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    the brief says so, has them say their first line as soon as the call connects and then let
    the agent lead, and the first-speech nudge fires after 0.7 s instead of 9 s. Without it, the
    caller always believed it had phoned the company and waited for the agent to speak.
+11. `aux-ava-voice-tests/templates/flows/uat-bot.yaml` and `scripts/lib/render.js`: the template
+   bot flow's five re-prompt apologies ("Sorry, I didn't hear you." and the rest) are blocks
+   render.js fills from `config.genesys.bot_settings.apologies`, his English wording when none
+   is given. They were English on every line, so a French line said "Sorry, he didn't hear you"
+   in a French voice and the judge failed "speaks French the whole call" on it (seen 2026-12-12).
 
 Nothing else in his files is changed.
 
@@ -163,7 +168,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the ten edits there, and stops naming the edit if its target is not found exactly
+3. applies the eleven edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

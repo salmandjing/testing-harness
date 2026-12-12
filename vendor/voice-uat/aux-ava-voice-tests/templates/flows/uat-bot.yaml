@@ -75,15 +75,15 @@ botFlow:
     confirmationLowConfidenceThreshold:
       lit: 40
     noMatchApology:
-      exp: "MakeCommunication(\"Sorry.\")"
+      {{APOLOGY_NO_MATCH}}
     noInputApology:
-      exp: "MakeCommunication(\"Sorry, I didn't hear you.\")"
+      {{APOLOGY_NO_INPUT}}
     noToConfirmationApology:
-      exp: "MakeCommunication(\"My mistake.\")"
+      {{APOLOGY_NO_TO_CONFIRMATION}}
     confirmationNoMatchApology:
-      exp: "MakeCommunication(\"Sorry, please say yes or no.\")"
+      {{APOLOGY_CONFIRMATION_NO_MATCH}}
     confirmationNoInputApology:
-      exp: "MakeCommunication(\"Sorry, I didn't hear you. Please say yes or no.\")"
+      {{APOLOGY_CONFIRMATION_NO_INPUT}}
   settingsKnowledge:
     none: true
   settingsVirtualAgent:

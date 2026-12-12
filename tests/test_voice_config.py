@@ -152,6 +152,7 @@ def test_filled_sets_the_test_lines_speech_settings():
         "enable_barge_in": False,
         "no_inputs_timeout_seconds": 9,
         "no_input_apology": None,
+        "apologies": None,
     }
 
 

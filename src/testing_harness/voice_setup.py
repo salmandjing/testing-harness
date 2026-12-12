@@ -112,9 +112,11 @@ def enable(
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
     inputs: Mapping[str, str] | None = None,
+    speech: Mapping[str, str] | None = None,
 ) -> tuple[Project, list[str]]:
     """Turn voice testing on for `ava` in the session's org and record it: on a template test
-    line (passing the AVA the start values `inputs`, voice_inputs), or with `inbound_flow`
+    line (passing the AVA the start values `inputs`, voice_inputs, and speaking as `speech` says,
+    voice_speech), or with `inbound_flow`
     through that inbound call flow of the org (and `bot_flow`, the bot flow that carries the
     AVA's turns), both used as they are. A refusal before the dry run writes nothing to the org
     or the project file."""
@@ -130,7 +132,7 @@ def enable(
     refuse_elsewhere(project, ava, org)
     ready, lines, facts = scan(
         project, ava, session, cli, root=root, site=site, inbound_flow=inbound_flow,
-        bot_flow=bot_flow, inputs=inputs,
+        bot_flow=bot_flow, inputs=inputs, speech=speech,
     )  # fmt: skip
     if not ready:
         missing = "\n".join(line for line in lines if line.startswith("missing:"))
@@ -474,6 +476,7 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         "created": [key for key in OBJECTS if key in mine],
         **({"line": dict(line)} if yours else {}),
         **({"startValues": _start_values(facts)} if facts.get("inputs") else {}),
+        **({"speech": dict(facts["speech"])} if facts.get("speech") else {}),
         **({"reason": reason} if reason else {}),
     }
     after, attempt = voice_state.append(
@@ -515,6 +518,11 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
     if evidence.get("startValues"):
         given = ", ".join(f"{n}={v}" for n, v in evidence["startValues"].items())
         lines.append(f"  start values the bot flow passes the AVA: {given}")
+    speech = evidence.get("speech") or {}
+    if speech.get("greeting"):
+        lines.append(f'  played before the AVA: "{speech["greeting"]}"')
+    if speech.get("ttsEngine"):
+        lines.append(f"  the line's voice: {speech['ttsEngine']}, {speech['ttsVoice']}")
     if not passed:
         lines.append(f"  reason: {evidence['reason']}")
     for key in OBJECTS:

@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from testing_harness import voice_cli, voice_inputs, voice_only, voice_state
+from testing_harness import voice_cli, voice_inputs, voice_only, voice_speech, voice_state
 from testing_harness.harness.client import HarnessError
 from testing_harness.org.permissions import voice
 from testing_harness.project import Project
@@ -96,6 +96,7 @@ def scan(
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
     inputs: Mapping[str, str] | None = None,
+    speech: Mapping[str, str] | None = None,
 ) -> tuple[bool, list[str], dict]:
     """(ready, lines to print, facts). Reads only: nothing in the project folder or the org changes.
     Every check runs, whatever the ones before it said, so you fix all of it in one pass;
@@ -110,6 +111,11 @@ def scan(
         raise VoiceRefused(
             "--input sets the AVA's start values on a template test line: through "
             "--inbound-flow, your flow passes its own"
+        )
+    if existing and speech:
+        raise VoiceRefused(
+            "--greeting, --tts-engine and --tts-voice set how a template test line speaks: "
+            "through --inbound-flow, your flow's own greeting and voice apply"
         )
     voice_only.refuse_switch(project, ava, org, existing=existing)
     checks: list[Callable[[], _Check]] = [
@@ -137,6 +143,9 @@ def scan(
     if not existing:
         if "target" in facts:  # the AVA to call is known: its start values on the template line
             passed, line, found = voice_inputs.check(facts["target"], dict(inputs or {}))
+            ready, facts = ready and passed, {**facts, **found}
+            lines.append(line)
+            passed, line, found = voice_speech.check(facts["target"], dict(speech or {}))
             ready, facts = ready and passed, {**facts, **found}
             lines.append(line)
         # the line's objects a setup of this AVA already made keep their names (voice_only.config)

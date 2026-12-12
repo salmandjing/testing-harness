@@ -75,6 +75,8 @@ class LineSettings:
     greeting: str | None
     barge_in: bool
     no_input_seconds: int | None
+    # the bot flow's re-prompt apologies in the line's language (vendor edit 11); None: English
+    apologies: Mapping[str, str] | None = None
 
 
 # Where config.json holds each object's id and name (a real config after enabling).
@@ -167,6 +169,7 @@ def _speech(settings: LineSettings, end_phrases: Sequence[str]) -> dict:
             "enable_barge_in": settings.barge_in,
             "no_inputs_timeout_seconds": settings.no_input_seconds,
             "no_input_apology": None,
+            "apologies": dict(settings.apologies) if settings.apologies else None,
         },
     }
 

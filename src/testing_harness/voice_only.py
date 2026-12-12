@@ -398,6 +398,20 @@ def division() -> dict:
     return {"id": None, "name": os.environ.get(FLOW_DIVISION, "").strip() or _HOME}
 
 
+def _template_settings(aimed: dict, speech: dict) -> LineSettings:
+    """The template's speech settings for this target: its language, the apologies in it, and
+    what voice-enable gave of the production flow's greeting and voice (voice_speech)."""
+    tag = voice_language.held(aimed)
+    return replace(
+        TEMPLATE,
+        language=voice_language.line(tag),
+        apologies=voice_language.apologies(tag),
+        greeting=speech.get("greeting"),
+        tts_engine=speech.get("ttsEngine"),
+        tts_voice=speech.get("ttsVoice"),
+    )
+
+
 def config(held: dict, facts: dict, session: Session) -> dict:
     """config.json as `init` wrote it, filled for a template line to the target: the AVA itself
     (no copy), the template's speech settings, the AVA's own last words, the three own objects
@@ -412,7 +426,7 @@ def config(held: dict, facts: dict, session: Session) -> dict:
         org_name=facts["orgName"],
         division=division(),
         site=facts["site"],
-        settings=replace(TEMPLATE, language=voice_language.line(voice_language.held(aimed))),
+        settings=_template_settings(aimed, dict(facts.get("speech") or {})),
         end_phrases=list(aimed.get("endPhrases") or []),
     )
     genesys = dict(filled["genesys"])

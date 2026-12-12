@@ -89,6 +89,7 @@ def plan(
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
     inputs: Mapping[str, str] | None = None,
+    speech: Mapping[str, str] | None = None,
 ) -> tuple[bool, list[str]]:
     """(whether voice-enable --confirm-apply would go ahead, the lines). `runner_at` gives the
     bundled CLI for a workspace folder: here a scratch one, removed after."""
@@ -99,7 +100,7 @@ def plan(
         cli = runner_at(scratch)
         ready, lines, facts = voice_setup.scan(
             project, ava, session, cli, root=root, site=site, inbound_flow=inbound_flow,
-            bot_flow=bot_flow, inputs=inputs,
+            bot_flow=bot_flow, inputs=inputs, speech=speech,
         )  # fmt: skip
         if not ready:
             missing = [line for line in lines if line.startswith("missing:")]

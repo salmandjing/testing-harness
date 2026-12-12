@@ -132,6 +132,73 @@ def is_english(tag: str) -> bool:
     return tag.split("-")[0].lower() == "en"
 
 
+# The template bot flow's five re-prompt apologies (vendor edit 11) in a line's language, by base
+# code: this tool's own wording, unproven like the languages; a language not here keeps the
+# template's English. Keys as render.js apologyBlocks reads them.
+APOLOGIES = {
+    "fr": {
+        "no_match": "Pardon.",
+        "no_input": "Pardon, je n'ai pas entendu.",
+        "no_to_confirmation": "Toutes mes excuses.",
+        "confirmation_no_match": "Pardon, répondez par oui ou par non.",
+        "confirmation_no_input": "Pardon, je n'ai pas entendu. Répondez par oui ou par non.",
+    },
+    "es": {
+        "no_match": "Perdón.",
+        "no_input": "Perdón, no le escuché.",
+        "no_to_confirmation": "Disculpe, me equivoqué.",
+        "confirmation_no_match": "Perdón, responda sí o no.",
+        "confirmation_no_input": "Perdón, no le escuché. Responda sí o no.",
+    },
+    "de": {
+        "no_match": "Entschuldigung.",
+        "no_input": "Entschuldigung, ich habe Sie nicht gehört.",
+        "no_to_confirmation": "Mein Fehler.",
+        "confirmation_no_match": "Entschuldigung, bitte antworten Sie mit Ja oder Nein.",
+        "confirmation_no_input": (
+            "Entschuldigung, ich habe Sie nicht gehört. Bitte antworten Sie mit Ja oder Nein."
+        ),
+    },
+    "it": {
+        "no_match": "Mi scusi.",
+        "no_input": "Mi scusi, non l'ho sentita.",
+        "no_to_confirmation": "Errore mio.",
+        "confirmation_no_match": "Mi scusi, risponda sì o no.",
+        "confirmation_no_input": "Mi scusi, non l'ho sentita. Risponda sì o no.",
+    },
+    "pt": {
+        "no_match": "Desculpe.",
+        "no_input": "Desculpe, não ouvi.",
+        "no_to_confirmation": "Erro meu.",
+        "confirmation_no_match": "Desculpe, responda sim ou não.",
+        "confirmation_no_input": "Desculpe, não ouvi. Responda sim ou não.",
+    },
+    "nl": {
+        "no_match": "Sorry.",
+        "no_input": "Sorry, ik heb u niet gehoord.",
+        "no_to_confirmation": "Mijn fout.",
+        "confirmation_no_match": "Sorry, antwoord met ja of nee.",
+        "confirmation_no_input": "Sorry, ik heb u niet gehoord. Antwoord met ja of nee.",
+    },
+    "ja": {
+        "no_match": "すみません。",
+        "no_input": "すみません、聞き取れませんでした。",
+        "no_to_confirmation": "失礼しました。",
+        "confirmation_no_match": "すみません、はいかいいえでお答えください。",
+        "confirmation_no_input": "すみません、聞き取れませんでした。はいかいいえでお答えください。",
+    },
+}
+
+
+def apologies(tag: str) -> dict | None:
+    """The line's re-prompt apologies in its language; None for English (the template's own) and
+    for a language with none written here (the template's English stays)."""
+    if is_english(tag):
+        return None
+    held = APOLOGIES.get(tag.split("-")[0].lower())
+    return dict(held) if held else None
+
+
 def unproven(tag: str) -> str | None:
     """What to say of a language no voice test on this harness has passed in yet; None for one
     that has."""
