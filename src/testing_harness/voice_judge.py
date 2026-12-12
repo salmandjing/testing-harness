@@ -32,6 +32,8 @@ from testing_harness import (
     voice_cli,
     voice_cost,
     voice_plan,
+    voice_progress,
+    voice_report,
     voice_results,
     voice_rounds,
     voice_spend,
@@ -276,7 +278,7 @@ def _recorded(
         prices=this.prices,
         unjudged=unjudged,
         dropped=_dropped(held.record),
-        report=voice_spend.report(this, workspace, spent.reported),
+        report=voice_report.planned(this.ava, held.dir.name),
         reason=spent.reason,
         extra_judge_usd=spent.lost_usd,
         recordings=recorded[0],
@@ -284,6 +286,12 @@ def _recorded(
         why=spent.unjudged,
         judging_only=list(held.slots),
     )
+    this.teller.say(voice_progress.REPORTING)
+    ref, made = voice_report.before_record(
+        project, this.ava, session.org, evidence, workspace=workspace, at=at,
+        status="pass" if passed else "fail",
+    )  # fmt: skip
+    evidence = {**evidence, "report": ref}
     after, _ = voice_state.append(
         project, this.ava, session, at=at, stage=VOICE_TEST_STAGE, passed=passed,
         evidence=evidence,
@@ -291,7 +299,7 @@ def _recorded(
     notes: list[str] = []
     line = voice_test.spent_so_far(after, today, this.ava, session.org, notes)
     result, *rest = voice_results.lines(evidence, "pass" if passed else "fail", recorded[1], line)
-    return after, [result, *[f"  {note}" for note in notes], *rest]
+    return after, [result, *[f"  {note}" for note in notes], *rest, *made]
 
 
 def _dropped(record: Record) -> list[str]:

@@ -96,6 +96,8 @@ _KEY_MARKS = re.compile(r"[*#]+")
 # suite is a preview, which never certifies (round-plan.js); the suite's defaults still set each
 # scenario's pass rule (suite.js effectivePolicy), so one attempt passes or fails on its own.
 CERTIFYING_ATTEMPTS = 3
+# A scenario passes when this share of its calls pass, or more (suite.json success_threshold).
+SUCCESS_SHARE = 0.66
 MAX_ATTEMPTS = 5
 # A withheld text with this many digits is matched on its digits alone, however they are spoken
 # or separated.
@@ -513,7 +515,11 @@ def _suite_file(
             "keyterms": [company, *sorted(set(tool_names.values()))],
         },
         "depth": "preview" if attempts < CERTIFYING_ATTEMPTS else "standard",
-        "defaults": {"attempts": attempts, "success_threshold": 0.66, "max_call_seconds": 180},
+        "defaults": {
+            "attempts": attempts,
+            "success_threshold": SUCCESS_SHARE,
+            "max_call_seconds": 180,
+        },
         "thresholds": {},
         "metric_limits": {
             "latency_p90_warn_ms": 3000,

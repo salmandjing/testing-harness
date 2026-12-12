@@ -328,7 +328,7 @@ def test_a_run_says_each_step_in_order_with_the_time_since_it_began(tmp_path, ro
     clock = Clock()
     lines: list[str] = []
     timed = {"gc-check": 5, "run-round": 120, "gc-evidence": 10, "gc-latency-enrich": 40}
-    timed |= {"evidence-pack": 5, "round-judge": 20, "report": 20}
+    timed |= {"evidence-pack": 5, "round-judge": 20}
     answers = {c.replace("-", "_"): _taking(clock, s, c) for c, s in timed.items()}
     folder = _project_folder(tmp_path)
     fake = _run_fake(folder, Round(recorded=True), **answers)
@@ -347,8 +347,9 @@ def test_a_run_says_each_step_in_order_with_the_time_since_it_began(tmp_path, ro
         "[3:20] 1 of 1 call judged.",
         "[3:20] Judging 4 calls (batch 2).",
         "[3:40] 4 of 4 calls judged.",
-        "[3:40] Scoring the calls and writing the report.",
-        "[4:00] Copying the recordings.",
+        "[3:40] Scoring the calls.",
+        "[3:40] Copying the recordings.",
+        "[3:40] Writing the report.",
     ]
     assert all(PLAIN.fullmatch(line) for line in lines), lines
 
@@ -439,8 +440,9 @@ def test_progress_goes_to_stderr_and_stdout_keeps_only_the_result(
         "1 of 1 call judged.",
         "Judging 4 calls (batch 2).",
         "4 of 4 calls judged.",
-        "Scoring the calls and writing the report.",
+        "Scoring the calls.",
         "Copying the recordings.",
+        "Writing the report.",
     ]
     assert all(PLAIN.fullmatch(line) for line in progress), progress
     assert _written(told).records[-1].to_dict() == _written(quiet).records[-1].to_dict()

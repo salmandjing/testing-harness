@@ -2,7 +2,9 @@
 
 A trimmed copy of `aux-ava-voice-tests`, a Node CLI that phones a Genesys AVA with an OpenAI
 GPT-Live caller, judges each call and writes a report. It comes with the four `gc-*` CLIs it runs
-against the org and the two Genesys logos its report uses.
+against the org and the two Genesys logos its report uses. This tool never runs its `report`
+command: the one report a voice test writes is this tool's own (`voice_report`), which adopts and
+reworks the voice profile and the method section of his.
 
 Daniel Ondiviela Abadia (Mission Control EMEA) wrote it and shared it on 2026-12-02 as the
 "Voice UATs" zip. This tool bundles it with thanks.

@@ -48,3 +48,15 @@
     } else lanes(canvas, audio);
   });
 })();
+(() => {
+  /* the Method dialog: the header's button opens it; the close button, Esc and a click outside
+     the sheet close it, and the browser gives focus back to the button */
+  document.querySelectorAll("[data-open]").forEach(button => {
+    const sheet = document.getElementById(button.dataset.open);
+    if (!sheet || typeof sheet.showModal !== "function") { button.hidden = true; return; }
+    button.addEventListener("click", () => sheet.showModal());
+    sheet.querySelectorAll("[data-close]").forEach(close => close.addEventListener("click", () => sheet.close()));
+    sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); });
+  });
+})();
+

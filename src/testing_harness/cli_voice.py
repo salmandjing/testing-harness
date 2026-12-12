@@ -647,15 +647,7 @@ def _report(ctx: Context) -> int:
     the project and its recordings folder; no org, no money."""
     org = _org(ctx)
     project = ctx.held()
-    aimed = voice_only.target(project, ctx.args.ava, org)
-    name = aimed.evidence["agentName"] if aimed is not None else project.avas[ctx.args.ava]
-    # The org's name, as the voice workspace's own config holds it since voice testing was on.
-    try:
-        config = voice_state.read_config(voice_state.suite_dir(_workspace(ctx), ctx.args.ava))
-    except (OSError, ValueError):  # no workspace left: the org is named as the project names it
-        config = {}
-    genesys = config.get("genesys") if isinstance(config.get("genesys"), dict) else {}
-    org_name = str(genesys.get("org_name") or "") or project.orgs[org].name or org
+    name, org_name = voice_report.names(project, ctx.args.ava, org, _workspace(ctx))
     _, lines = voice_report.write(
         project,
         ctx.args.ava,

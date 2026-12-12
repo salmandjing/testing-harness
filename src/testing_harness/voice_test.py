@@ -62,6 +62,7 @@ from testing_harness import (
     voice_extras,
     voice_plan,
     voice_progress,
+    voice_report,
     voice_results,
     voice_rounds,
     voice_spend,
@@ -392,20 +393,32 @@ def run(
         prices=prices,
         unjudged=_unjudged(this.dir),
         dropped=dropped,
-        report=voice_spend.report(this, workspace, spent.reported),
+        report=voice_report.planned(ava, round_id),
         reason=reason,
         extra_judge_usd=spent.lost_usd,
         recordings=recorded[0],
         audio=audio,
         why=spent.unjudged,
     )
+    teller.say(voice_progress.REPORTING)
+    ref, made = voice_report.before_record(
+        project, ava, session.org, evidence, workspace=workspace, at=at,
+        status="pass" if passed else "fail",
+    )  # fmt: skip
+    evidence = {**evidence, "report": ref}
     after, _ = voice_state.append(
         project, ava, session, at=at, stage=VOICE_TEST_STAGE, passed=passed, evidence=evidence
     )
     spent = spent_so_far(after, today, ava, session.org, notes)  # this run included
     result, *rest = voice_results.lines(evidence, "pass" if passed else "fail", recorded[1], spent)
     unsaid = [f"  recordings were not copied{unmade}; the originals are in {recorded[0]}"]
-    return after, [result, *[f"  {note}" for note in notes], *rest, *(unsaid * bool(unmade))]
+    return after, [
+        result,
+        *[f"  {note}" for note in notes],
+        *rest,
+        *(unsaid * bool(unmade)),
+        *made,
+    ]
 
 
 def spent_so_far(after, today, ava: str, org: str, notes: list[str]) -> str | None:

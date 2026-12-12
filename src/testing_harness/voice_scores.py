@@ -77,6 +77,25 @@ def call_scores(scored: dict, judge: dict | None) -> dict:
     return _of(voice) or _of(obj(obj(judge).get("scores")))
 
 
+def bars(attempts: Sequence[dict]) -> dict:
+    """Each voice score's bar as the scorecard held it (attempts[].voice[<key>].threshold), in
+    the dimensions' order, kept only when every call that held one held the same: a bar rises
+    with the caller's emotional load, and one figure for calls with different bars would mark a
+    call red against another call's bar. Empty when no call held one."""
+    held: dict[str, set[float]] = {}
+    for attempt in attempts:
+        for key, bar in obj(obj(attempt).get("voice")).items():
+            value = amount(obj(bar).get("threshold"))
+            if key in DIMENSION_LABELS and value is not None:
+                held.setdefault(key, set()).add(value)
+    return {
+        key: int(value) if float(value).is_integer() else value
+        for key in DIMENSION_LABELS
+        if len(held.get(key, ())) == 1
+        for value in held[key]
+    }
+
+
 def means(calls: Sequence[dict]) -> dict | None:
     """The round's mean of each score across the calls that have it (call_scores'), rounded to
     two places half up, as scoring.js toFixed(2) does, and how many calls were scored; None when

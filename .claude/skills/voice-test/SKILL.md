@@ -274,13 +274,17 @@ call seconds and tokens at list prices. The OpenAI dashboard is the bill.
 
 ## 6. The results file
 
+`voice-test` writes it as its last step and prints `Report: voice/reports/<key>-<round>.html`;
+say the path and open it for them (`open <path>`). It is the tool's only report. To write it
+again (say, after `voice-judge`, or for an earlier run):
+
 ```bash
 uv run th <ID> voice-report --ava <key>
 ```
 
-It writes one HTML file under `projects/<ID>/voice/reports/` and prints where it is, its size,
-how many recordings are inside and any call whose recording was not found. `--round R01` picks an
-earlier run; `--out <file>` another place. Say the path and open it for them (`open <path>`).
+It prints where the file is, its size, how many recordings are inside and any call whose
+recording was not found. `--round R01` picks an earlier run; `--out <file>` another place. Its
+Method button, top right, says how the calls were placed, checked and judged.
 
 The recordings are the test calls' own (the AVA's voice and the simulated caller's). Whether the
 file leaves this machine is their decision: say so, and never send or upload it yourself. Never

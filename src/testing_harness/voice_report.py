@@ -9,7 +9,8 @@ the runner's slot id, <scenario>-A<attempt> (round-plan.js; voice_test refuses a
 evidence lists a scenario's conversations without their calls, so one is named beside a call only
 when every call of the scenario is named and had one; otherwise they are listed under it. Every
 value is escaped. The file has its own look (voice_report_look) and fetches nothing
-from a network; its one script is the player's, which reads no evidence. A recording is read
+from a network; its one script is the player's and the Method dialog's, which reads no evidence.
+A recording is read
 only from the round's visible folder (voice_audio), only when it is a regular file of
 MAX_RECORDING_BYTES or less, never a link. Nothing here reaches an org or OpenAI, prints, or
 writes but the report."""
@@ -28,8 +29,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from testing_harness import voice_audio, voice_results, voice_scores, voice_timing
+from testing_harness import (
+    voice_audio,
+    voice_only,
+    voice_results,
+    voice_scores,
+    voice_state,
+    voice_timing,
+)
 from testing_harness import voice_report_look as look
+from testing_harness import voice_report_method as method
+from testing_harness import voice_report_radar as radar
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
 from testing_harness.voice_rounds import amount, obj, text
@@ -292,7 +302,7 @@ def _hero(evidence: dict, ava_name: str, org_name: str, recorded_at: str) -> str
     ]
     return (
         '<div class="hero"><header class="appbar"><div class="wrap"><div class="mark">'
-        '<span>AVA Testing Harness</span></div><p class="kind">Voice test</p></div></header>'
+        f"<span>AVA Testing Harness</span></div>{method.opener()}</div></header>"
         '<div class="head"><div class="wrap"><div class="doctitle"><p>Voice test report</p>'
         f"<h1>{_e(ava_name)}</h1></div>{_facts(facts, 'docline')}</div></div></div>"
     )
@@ -349,17 +359,27 @@ def _cost(cost: dict) -> str:
     )
 
 
-def _scores(found: dict, heading: str) -> str:
+def _scores(found: dict, heading: str, bars: dict | None = None) -> str:
     """Voice scores (a call's, or the round's means) by voice_scores' labels and in their order,
-    as recorded, each beside a track out of five, after `heading`; empty when there is none."""
+    as recorded, each beside a track out of five with its bar's tick when the record holds one,
+    after `heading`; a score below its bar says so in words too. Empty when there is none."""
     rows = []
     for key, label in voice_scores.DIMENSION_LABELS.items():
         if key not in found:
             continue
-        level = min(max(amount(found[key]) or 0.0, 0.0), 5.0)
+        value = amount(found[key])
+        level = min(max(value or 0.0, 0.0), 5.0)
         shown = _e(voice_scores.shown(found[key]))
+        bar = amount((bars or {}).get(key))
+        tick = f";--b:{min(max(bar, 0.0), 5.0):g}" if bar is not None else ""
+        low = value is not None and bar is not None and value < bar
+        said = (
+            f' <span class="sr">below its bar of {bar:g}</span>' if low and bar is not None else ""
+        )
         rows.append(
-            f'<div><dt>{_e(label)}</dt><dd><i style="--v:{level:g}"></i><b>{shown}</b></dd></div>'
+            f"<div{' class="low"' if low else ''}><dt>{_e(label)}</dt><dd>"
+            f'<i style="--v:{level:g}{tick}"{" data-bar" if tick else ""}></i>'
+            f"<b>{shown}{said}</b></dd></div>"
         )
     return f'{heading}<dl class="meters">{"".join(rows)}</dl>' if rows else ""
 
@@ -391,15 +411,27 @@ def _run(evidence: dict, status: str) -> str:
     scored = _number(means.get("calls"))
     across = f"means across {_count(scored, 'scored call')}" if scored else "means"
     judged = f'<h2 class="label judged">{_e(voice_scores.JUDGED_HEADING)}, {_e(across)}</h2>'
-    meters = _scores(means, judged)
+    bars = obj(evidence.get("scoreBars"))
+    meters = _scores(means, judged, bars)
+    calls_scored = [
+        obj(c) for s in _objects(evidence["scenarios"]) for c in _objects(s.get("scores"))
+    ]
+    drawn = radar.svg(means, bars, calls_scored)
+    profile = (
+        f'<h2>Voice profile</h2><div class="profile"><figure class="rd">{drawn}'
+        f"<figcaption>{radar.legend(means, bars, calls_scored)}</figcaption></figure>"
+        f"<div>{meters}</div></div>"
+        if drawn
+        else meters
+    )
     parts = [
         '<p class="eyebrow" id="run">The run</p>',
         '<div class="bento" role="group" aria-labelledby="run">',
         f'<section class="card b-calls"><h2>Calls</h2>{_facts(counted, "cells big")}'
         f"{_rate(calls)}{_notes(evidence, status)}</section>",
         _cost(obj(evidence["cost"])),
+        f'<section class="card b-scores">{profile}</section>' if meters else "",
         f'<section class="card b-time"><h2>Timing</h2>{timed}</section>' if timed else "",
-        f'<section class="card b-scores">{meters}</section>' if meters else "",
         "</div>",
     ]
     return "".join(parts)
@@ -485,10 +517,10 @@ def _player(slot: str, path: Path | None) -> str:
     )
 
 
-def _call(call: Call, path: Path | None) -> str:
+def _call(call: Call, path: Path | None, bars: dict | None = None) -> str:
     talk = call.conversation
     judged = f'<p class="label judged">{_e(voice_scores.JUDGED_HEADING)}</p>'
-    scored = _scores(obj(call.scores), judged)
+    scored = _scores(obj(call.scores), judged, bars)
     facts = _call_timing(call.timing) + (f"<div>{scored}</div>" if scored else "")
     parts = [
         '<article class="call"><header class="call-head">',
@@ -519,7 +551,7 @@ def _scenario(scenario: dict, evidence: dict, audio: Mapping[str, Path], index: 
         ),
         _findings(voice_scores.JUDGED_HEADING, _texts(scenario.get("judged")), "judged"),
         f'<p class="conversation">{noun} {named}</p>' if held else "",
-        *(_call(call, audio.get(call.slot)) for call in calls),
+        *(_call(c, audio.get(c.slot), obj(evidence.get("scoreBars"))) for c in calls),
         "</section>",
     ]
     return "".join(parts)
@@ -547,9 +579,79 @@ def render(
         _dock(evidence, status, scenarios),
         f'<main class="wrap">{_run(evidence, status)}<div class="scenarios">',
         *(_scenario(s, evidence, audio, i) for i, s in enumerate(scenarios, 1)),
-        f"</div></main><script>{look.script()}</script></body></html>\n",
+        "</div></main>",
+        method.dialog(evidence, ava_name, recordings=bool(audio)),
+        # without the script the dialog cannot open: its text then shows at the page's end
+        "<noscript><style>.method-open{display:none}#method{display:block;position:static;"
+        "margin:0 auto 48px;max-height:none;box-shadow:var(--card)}</style></noscript>",
+        f"<script>{look.script()}</script></body></html>\n",
     ]
     return "\n".join(parts)
+
+
+def planned(ava: str, round_id: str) -> str | None:
+    """Where a run's report goes, from the project folder (voice/reports/<ava>-<round>.html),
+    for its record; None when the ids may not name a file."""
+    if voice_audio.visible_folder(ava, round_id) is None:
+        return None
+    return PurePosixPath(*REPORTS, f"{ava}-{round_id}.html").as_posix()
+
+
+def names(project: Project, ava: str, org: str, workspace: Path) -> tuple[str, str]:
+    """The AVA's name and the org's, as the report heads them: the AVA as its Voice target
+    names it, the org as the voice workspace's own config holds it since voice testing was on,
+    else as the project names it."""
+    aimed = voice_only.target(project, ava, org)
+    ava_name = (aimed.evidence.get("agentName") if aimed else None) or project.avas.get(ava) or ava
+    try:
+        config = voice_state.read_config(voice_state.suite_dir(workspace, ava))
+    except (OSError, ValueError):  # no workspace left: the org is named as the project names it
+        config = {}
+    genesys = config.get("genesys") if isinstance(config.get("genesys"), dict) else {}
+    held = project.orgs.get(org)
+    org_name = str(genesys.get("org_name") or "") or (held.name if held else None) or org
+    return str(ava_name), org_name
+
+
+def before_record(
+    project: Project,
+    ava: str,
+    org: str,
+    evidence: dict,
+    *,
+    workspace: Path,
+    at: str,
+    status: str,
+) -> tuple[str | None, list[str]]:
+    """The report of a run about to be recorded, from its evidence, written where planned()
+    says; returns where it is from the project folder (None when it was not written, so the
+    record never names a file that is not there) and the lines to print under the run's own:
+    each call whose recording was left out of the file, or why the report was not written. Never
+    raises: the paid run is recorded whatever happens here."""
+    round_ = _round_of(evidence)
+    try:
+        ava_name, org_name = names(project, ava, org, workspace)
+        if round_ is None:
+            raise ValueError("the run names no round")
+        _, lines = _written(
+            evidence,
+            ava,
+            round_,
+            project_dir=workspace.parent,
+            ava_name=ava_name,
+            org_name=org_name,
+            recorded_at=at,
+            status=status,
+        )
+    except Exception as error:  # noqa: BLE001 - the record comes first; say what went wrong
+        said = str(error).strip()
+        why = f"{type(error).__name__}: {said}" if said else type(error).__name__
+        return None, [
+            f"  the report was not written ({why}); voice-report --ava {ava} --org {org} "
+            "writes it once the run is recorded"
+        ]
+    # a recording missing here is said by the run's own lines; one left out of the file is not
+    return planned(ava, round_), [line for line in lines[1:] if "left out of the file" in line]
 
 
 def _default(project_dir: Path, ava: str, round_id: str) -> Path:
@@ -619,6 +721,33 @@ def write(
     round_ = round_id or _round_of(evidence)
     if round_ is None:
         raise ValueError(f"the Voice test record of {ava} in {org} names no round: name one")
+    return _written(
+        evidence,
+        ava,
+        round_,
+        project_dir=project_dir,
+        ava_name=ava_name,
+        org_name=org_name,
+        recorded_at=record.at,
+        status=record.status,
+        out=out,
+    )
+
+
+def _written(
+    evidence: dict,
+    ava: str,
+    round_: str,
+    *,
+    project_dir: Path,
+    ava_name: str,
+    org_name: str,
+    recorded_at: str,
+    status: str,
+    out: Path | None = None,
+) -> tuple[Path, list[str]]:
+    """write()'s work, from the evidence itself: a run not yet recorded is written the same."""
+    _check(evidence)
     target = out if out is not None else _default(project_dir, ava, round_)
     _refuse(target)
     slots = [c.slot for s in _objects(evidence["scenarios"]) for c in _calls(s, evidence)]
@@ -627,8 +756,8 @@ def write(
         evidence,
         ava_name=ava_name,
         org_name=org_name,
-        recorded_at=record.at,
-        status=record.status,
+        recorded_at=recorded_at,
+        status=status,
         audio=found,
     )
     size = _save(target, page)
