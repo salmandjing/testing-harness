@@ -66,6 +66,7 @@ def test_the_moment_is_the_cited_turn_as_genesys_recorded_it(tmp_path):
     assert set(failed) == {"A2", "A3"}
     assert failed["A2"]["who"] == "ava" and failed["A2"]["said"] == "Puis-je parler à Salman?"
     assert failed["A2"]["at"] == 7.3
+    assert failed["A2"]["opening"] is True  # the AVA's first turn, after the line's greeting
     assert failed["A3"] == {"judged": "No turn is cited."}
 
 
@@ -95,7 +96,13 @@ def test_the_slowest_answer_is_the_avas_after_a_caller_never_the_greeting(tmp_pa
     found = moments.of_call(round_dir, "UAT-01-A1")
 
     # the 7.3 s after the line's greeting is the greeting playing, not the AVA
-    assert found["wait"] == {"seconds": 7.6, "at": 10.7, "after": "Oui, c'est moi.", "from": 10.0}
+    assert found["wait"] == {
+        "seconds": 7.6,
+        "at": 10.7,
+        "after": "Oui, c'est moi.",
+        "from": 10.0,
+        "closing": True,
+    }
     assert "failed" not in found and "doubt" not in found
 
 
@@ -138,7 +145,10 @@ def test_a_slow_answer_says_when_and_after_what_and_plays_from_the_callers_turn(
 
     page = body._flag({"longestDeadAirMs": 7700}, wait, "UAT-01-A1")
 
+    closing = body._flag(None, {**wait, "closing": True}, "UAT-01-A1")
+
     assert "The AVA took 7.6 s to answer at 0:11, after the caller said" in page
+    assert "The AVA took 7.6 s to give its closing line at 0:11" in closing
     assert '<button type="button" class="seek" data-slot="UAT-01-A1" data-at="10">' in page
     assert body._flag(None, {**wait, "seconds": 2.0}, "UAT-01-A1") == ""
 
@@ -166,6 +176,20 @@ def test_the_page_quotes_the_turn_and_plays_the_call_from_just_before_it():
     assert '<button type="button" class="seek" data-slot="UAT-01-A1" data-at="7.3">' in page
     assert "Hear it from 0:06" in page
     assert '<p class="change"><b>What to change</b>' in page and "virtual agent before" in page
+
+
+def test_a_failure_at_the_avas_first_turn_after_the_lines_greeting_forks_the_change():
+    evidence = _evidence()
+    evidence["scenarios"][0]["findings"] = [MUST]
+    said = {"who": "ava", "said": "Puis-je parler à Salman?", "at": 7.3, "change": CHANGE}
+    found = {"UAT-01-A1": {"failed": {"A2": {**said, "opening": True}}, "doubt": "timeline"}}
+
+    page = _render_with(evidence, found)
+
+    assert "Listen to the opening first. The test line plays its own greeting" in page
+    assert "the AVA is fine and the requirement needs rewording" in page
+    assert "If no greeting plays: " + CHANGE.replace("'", "&#x27;") in page
+    assert "The AVA said, around 0:07" in page  # the timeline did not line up
 
 
 UNSURE = "the judge marked this call's evaluation unreliable (conversation conv-uat-01-a1)"
