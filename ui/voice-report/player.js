@@ -59,4 +59,24 @@
     sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); });
   });
 })();
+(() => {
+  /* "Hear it from": play the call's recording from just before the moment a requirement failed */
+  document.addEventListener("click", event => {
+    const button = event.target.closest(".seek");
+    if (!button) return;
+    const figure = [...document.querySelectorAll("figure.recording")].find(f => f.dataset.slot === button.dataset.slot);
+    const audio = figure && figure.querySelector("audio");
+    if (!audio) return;
+    const go = () => {
+      document.querySelectorAll("audio").forEach(other => other !== audio && other.pause());
+      audio.currentTime = Math.max(0, Number(button.dataset.at) - 1);
+      audio.play();
+    };
+    if (audio.readyState >= 1) go(); else audio.addEventListener("loadedmetadata", go, { once: true });
+    figure.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  /* a bead leads to a scenario: one that passed is a closed line, so open it */
+  const open = () => { const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (target && target.tagName === "DETAILS") target.open = true; };
+  window.addEventListener("hashchange", open); open();
+})();
 

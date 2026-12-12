@@ -84,18 +84,19 @@ def test_a_score_off_the_scale_is_clamped_to_it():
 # --- the report ---------------------------------------------------------------------------------
 
 
-def test_the_report_shows_the_profile_and_each_meters_bar():
+def test_the_scores_across_the_run_are_drawn_in_the_method_dialog_not_on_the_page():
     page = _render(_evidence(scoreBars=BARS))
 
-    assert "<h2>Voice profile</h2>" in page and 'class="radar"' in page
-    assert "--b:4" in page and "data-bar" in page
-    assert '<span class="sr">below its bar of 4</span>' in page
+    dialog = page[page.index('<dialog id="method"') :]
+    assert "<h3>Voice scores across the run</h3>" in dialog and 'class="radar"' in dialog
+    assert 'class="radar"' not in page[: page.index('<dialog id="method"')]
+    assert 'class="meters"' not in page
 
 
-def test_a_record_from_before_bars_still_shows_its_profile_without_ticks():
+def test_a_record_from_before_bars_still_draws_its_profile_without_a_bar():
     body = _render(_evidence()).split("</style>", 1)[1]  # past the stylesheet
 
-    assert 'class="radar"' in body and "data-bar" not in body and 'class="rd-bar"' not in body
+    assert 'class="radar"' in body and 'class="rd-bar"' not in body
 
 
 def test_the_header_opens_the_method_dialog_and_no_kind_label_is_left():
@@ -183,5 +184,5 @@ def test_without_the_script_the_method_shows_at_the_end_and_its_button_is_hidden
     page = _render(_evidence())
 
     fallback = re.search(r"<noscript>(.*?)</noscript>", page).group(1)
-    assert ".method-open{display:none}" in fallback and "#method{display:block" in fallback
+    assert ".method-open,.seek{display:none}" in fallback and "#method{display:block" in fallback
     assert ".method-open[hidden]{display:none}" in page  # no dialog support: the script hides it

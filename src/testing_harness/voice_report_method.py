@@ -249,7 +249,7 @@ def _conversations(evidence: dict) -> bool:
     )
 
 
-def dialog(evidence: dict, ava_name: str, *, recordings: bool = False) -> str:
+def dialog(evidence: dict, ava_name: str, *, recordings: bool = False, profile: str = "") -> str:
     """The Method dialog, closed until the header's button opens it; `recordings` says whether
     the file holds any call's recording."""
     language = text(evidence.get("language"))
@@ -279,7 +279,14 @@ def dialog(evidence: dict, ava_name: str, *, recordings: bool = False) -> str:
         f'<section class="m-card wide"><h3>One test call</h3>'
         f'<div class="m-pic-wrap">{picture(ava_name, version, caller, language)}</div>'
         f'<p class="m-lede">{_e(said)}</p></section>'
-        f"{_who()}{_passes(count, bars)}{_is_not(evidence, count, language, recordings)}"
+        + (
+            '<section class="m-card wide m-profile"><h3>Voice scores across the run</h3>'
+            f'{profile}<p class="m-lede">The eight voice scores, out of 5: a model\'s opinion '
+            "from listening to each call, against the bar each must reach.</p></section>"
+            if profile
+            else ""
+        )
+        + f"{_who()}{_passes(count, bars)}{_is_not(evidence, count, language, recordings)}"
         "</div></dialog>"
     )
 
