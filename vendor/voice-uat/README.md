@@ -56,7 +56,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The eleven edits to his code
+## The thirteen edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -154,6 +154,28 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    render.js fills from `config.genesys.bot_settings.apologies`, his English wording when none
    is given. They were English on every line, so a French line said "Sorry, he didn't hear you"
    in a French voice and the judge failed "speaks French the whole call" on it (seen 2026-12-12).
+12. `aux-ava-voice-tests/scripts/lib/genesys-authoritative-timeline.js` and `gc-latency-enrich.js`:
+   the line's own speech before the AVA is a timeline row the caller heard. Genesys logs only what
+   the AVA's bot flow says and hears, so a greeting or recorded notice the calling flow plays
+   first was an empty placeholder row ("flow legal greeting"), with no words and no time. The row
+   now holds the greeting the line was given (`--greeting`), or, for a line through the
+   customer's own flow, what the AI caller heard of the agent side before the AVA's first prompt,
+   with its time from the AVA leg's recording. The caller's speech over that greeting ("Allô?")
+   is no longer counted against Genesys's caller turns, which had marked the timeline unreliable.
+13. `aux-ava-voice-tests/scripts/lib/briefs.js` and `templates/judge-prompt.md`: three judging rules.
+   - The phone call is judged as the caller heard it. The customer assesses the call, not which
+     part of it the AVA spoke, so the line's greeting (the row with Who = `flow`) is part of it:
+     an assertion it satisfies passes on it, and none fails only because the line, not the AVA,
+     said it. Test-line announcements ("End of test") and platform lines are still not the call.
+     In the audio judge this is its own rule, 4a: as a line under rule 4 ("Platform / flow words
+     are NOT the AVA") the judge kept failing "says it is Exemple's virtual agent" on a call whose
+     greeting said exactly that (seen 2026-12-12, twice).
+   - A "does not" assertion (does not book, does not discuss the lead's projects with whoever
+     answered) is exercised as soon as the call reaches the situation it names, and passes when
+     the AVA did not do it. The judge had called both not exercised on a call where the lead's
+     spouse answered and the AVA said goodbye.
+   - A failure's evidence is one short sentence of what went wrong on the call, never a fix: the
+     report shows a failure as "Fail" and one line of why.
 
 Nothing else in his files is changed.
 
@@ -168,7 +190,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the eleven edits there, and stops naming the edit if its target is not found exactly
+3. applies the thirteen edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

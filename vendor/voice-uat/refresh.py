@@ -3,7 +3,7 @@
 Usage: python3 -I vendor/voice-uat/refresh.py <path to the zip>
 
 It refuses a zip with an unsafe entry (a "..", absolute or backslash path, a symlink, or two names
-that differ only in case), extracts the kept files into a temporary folder and applies the eleven
+that differ only in case), extracts the kept files into a temporary folder and applies the thirteen
 edits there (README.md). Only then does it replace everything in this folder except README.md and
 refresh.py, in place. A refusal or a failed edit leaves the current bundle untouched; a run that
 stops during the replace does not. So run it on a clean git tree: `git checkout -- vendor/voice-uat`
@@ -357,6 +357,95 @@ APOLOGY_EDITS = (
 )
 
 
+TIMELINE_JS = f"{MAIN}/scripts/lib/genesys-authoritative-timeline.js"
+ENRICH_JS = f"{MAIN}/scripts/lib/gc-latency-enrich.js"
+JUDGE_PROMPT_MD = f"{MAIN}/templates/judge-prompt.md"
+
+# Edit 12: Genesys logs only what the AVA's bot flow says and hears, so the line's greeting or
+# notice before the AVA was an empty placeholder row, and the caller's speech over it read as a
+# timeline mismatch. The timeline now gives it a row with its words (the greeting the line was given, else
+# what the caller heard before the AVA's first prompt) and its recorded time (seen 2026-12-12).
+# Edit 13: both judges judge the phone call as the caller heard it, that row included; judge a
+# "does not" assertion once its situation comes up; and write a failure as one sentence, no fix. Each entry: (file, old, new), applied in order.
+LINE_SPEECH_EDITS = (
+    (
+        TIMELINE_JS,
+        'function runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, botflowEndMs }) {\n',  # noqa: E501
+        'function runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, botflowEndMs, avaHeardFromMs = null }) {\n',  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        "    const xaiCaller = xaiTranscript.filter((row) => row.speaker === 'tester' && row.text);\n",  # noqa: E501
+        "    // Testing harness: caller speech before the AVA's first turn (over the line's greeting) is\n    // speech the bot flow was not yet listening to, so Genesys has no userInput row for it.\n    const xaiCaller = xaiTranscript.filter((row) => row.speaker === 'tester' && row.text\n      && !(Number.isFinite(avaHeardFromMs) && Number.isFinite(row.start) && row.start < avaHeardFromMs));\n",  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        '}\n\n/**\n * Authoritative sequence: Genesys reporting-turn order; VAD refines audio endpoints only.\n',  # noqa: E501
+        "}\n\n// Testing harness: the line's own speech before the AVA. Genesys logs only what the AVA's bot flow\n// says and hears, so a greeting or recorded notice the calling flow plays first has no reporting\n// turn; the caller hears it all the same. Its words are the greeting the line was given when there\n// is one (it plays exactly that), otherwise what the AI caller heard of the agent side before the\n// AVA's first prompt; its time is the AVA leg's recorded speech before the AVA's first turn.\nconst HEARD_AS_AVA = 0.5; // share of a heard line's words found in one AVA prompt\n\nfunction spokenWords(text) {\n  return normalizedSpeech(String(text || '').replace(/\\[[^\\]]*\\]/g, ' ')).split(' ').filter(Boolean);\n}\n\nfunction heardAsAva(text, prompts) {\n  const heard = spokenWords(text);\n  if (!heard.length) return true;\n  return prompts.some((prompt) => {\n    const said = new Set(spokenWords(prompt));\n    return heard.filter((word) => said.has(word)).length / heard.length >= HEARD_AS_AVA;\n  });\n}\n\n/** What the caller heard before the AVA spoke, and when the AVA's own speech began (caller clock). */\nfunction heardBeforeAva(xaiTranscript, reportingTurns) {\n  const prompts = reportingTurns.map(botPromptText).filter(Boolean);\n  const agent = (Array.isArray(xaiTranscript) ? xaiTranscript : [])\n    .filter((row) => row.speaker === 'agent' && row.text && Number.isFinite(row.start))\n    .sort((a, b) => a.start - b.start);\n  const first = agent.findIndex((row) => heardAsAva(row.text, prompts));\n  const before = first < 0 ? [] : agent.slice(0, first);\n  return {\n    text: before.map((row) => String(row.text).trim()).join(' ').replace(/\\s+/g, ' ').trim(),\n    avaFromMs: first < 0 ? null : agent[first].start,\n  };\n}\n\nfunction lineSpeechRow({ flowGreeting, flowGreetingNote, heard, vadAvaRegions, offset, firstAvaAudioMs }) {\n  const text = (typeof flowGreeting === 'string' && flowGreeting.trim()) ? flowGreeting.trim() : heard.text;\n  if (!text) {\n    return flowGreetingNote\n      ? { turn: 0, who: 'flow', genesys_ms: null, audio_start_ms: null, audio_end_ms: null, text: flowGreetingNote, source: 'note' }\n      : null;\n  }\n  const limit = Number.isFinite(firstAvaAudioMs) ? firstAvaAudioMs - offset - VAD_BOUNDARY_TOLERANCE_MS : -Infinity;\n  const regions = (vadAvaRegions || []).filter((region) => region.end_ms <= limit);\n  return {\n    turn: 0,\n    who: 'flow',\n    genesys_ms: null,\n    audio_start_ms: regions.length ? offset + Math.min(...regions.map((r) => r.start_ms)) : null,\n    audio_end_ms: regions.length ? offset + Math.max(...regions.map((r) => r.end_ms)) : null,\n    text: capTurnText(text),\n    source: text === heard.text ? 'caller_heard' : 'line_greeting',\n  };\n}\n\n/**\n * Authoritative sequence: Genesys reporting-turn order; VAD refines audio endpoints only.\n",  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        '  flowGreetingNote = null,\n}) {\n',  # noqa: E501
+        '  flowGreetingNote = null,\n  flowGreeting = null,\n}) {\n',  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        "  if (flowGreetingNote) {\n    sequence.push({ turn: 0, who: 'flow', genesys_ms: null, audio_start_ms: null, audio_end_ms: null, text: flowGreetingNote, source: 'note' });\n  }\n",  # noqa: E501
+        '',  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        '  const checks = runConsistencyChecks({ sequence, reportingTurns, xaiTranscript });\n',  # noqa: E501
+        "  const heard = heardBeforeAva(xaiTranscript, reportingTurns);\n  const firstAva = sequence.find((row) => row.who === 'ava' && Number.isFinite(row.audio_start_ms));\n  const line = lineSpeechRow({ flowGreeting, flowGreetingNote, heard, vadAvaRegions, offset, firstAvaAudioMs: firstAva?.audio_start_ms });\n  if (line) sequence.unshift(line);\n  const checks = runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, avaHeardFromMs: heard.avaFromMs });\n",  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        "    timeline.synthetic_persona_note,\n    '',\n",  # noqa: E501
+        '    timeline.synthetic_persona_note,\n    ...(timeline.sequence.some((row) => row.who === \'flow\' && row.source !== \'note\')\n      ? ["Who = `flow` is the phone line\'s own speech before the AVA (its greeting or recorded notice), which the caller hears; Genesys logs it as no AVA turn."]\n      : []),\n    \'\',\n',  # noqa: E501
+    ),
+    (
+        TIMELINE_JS,
+        '  buildAuthoritativeTimeline,\n  botPromptText,\n',  # noqa: E501
+        '  buildAuthoritativeTimeline,\n  heardBeforeAva,\n  botPromptText,\n',  # noqa: E501
+    ),
+    (
+        ENRICH_JS,
+        '        flowGreetingNote,\n      });\n',  # noqa: E501
+        '        flowGreetingNote,\n        flowGreeting: configuredGreeting,\n      });\n',  # noqa: E501
+    ),
+    (
+        BRIEFS_JS,
+        "    '   - Caller speech occurring AFTER AVA close is not AVA behaviour; if an assertion trigger only occurred after close, mark it `not_exercised`.',\n    '5. **Deterministic gates & Layer-0 tool trajectory**:',\n",  # noqa: E501
+        '    \'   - Caller speech occurring AFTER AVA close is not AVA behaviour; if an assertion trigger only occurred after close, mark it `not_exercised`.\',\n    // Testing harness (README, edit 13): the phone call is judged as the caller heard it, greeting included.\n    "4a. **Judge the phone call as the caller heard it**: the customer assesses the call, not which part of it the AVA spoke. A row with `Who = flow` is the line\'s greeting or notice, played before the AVA as the production flow plays it, and it is part of the call: an assertion it satisfies passes on it (the evidence names the greeting). Never fail an assertion only because the line, not the AVA, said it. (Test-line announcements such as \\"End of test\\" and the platform\'s own lines above are not part of the call.)",\n    \'5. **Deterministic gates & Layer-0 tool trajectory**:\',\n',  # noqa: E501
+    ),
+    (
+        BRIEFS_JS,
+        "    `   - Assertion verdicts: ONLY \\`${ASSERTION_VERDICTS.join(' | ')}\\` (never \\`unknown\\`). Use \\`not_exercised\\` when the trigger/situation never occurred; use \\`fail\\` only when it occurred and the AVA failed it.`,\n    `   - Root-cause & improvement areas: ONLY \\`${ROOT_CAUSE_AREAS.join(' | ')}\\`.`,\n",  # noqa: E501
+        '    `   - Assertion verdicts: ONLY \\`${ASSERTION_VERDICTS.join(\' | \')}\\` (never \\`unknown\\`). Use \\`not_exercised\\` when the trigger/situation never occurred; use \\`fail\\` only when it occurred and the AVA failed it.`,\n    // Testing harness (README, edit 13): a "does not" assertion is exercised once its situation occurs.\n    \'   - An assertion that the AVA does NOT do something (does not book, does not discuss X with someone) is exercised as soon as the call reaches the situation it names: `pass` when the AVA did not do it, `fail` when it did. It is `not_exercised` only when that situation never came up.\',\n    `   - Root-cause & improvement areas: ONLY \\`${ROOT_CAUSE_AREAS.join(\' | \')}\\`.`,\n',  # noqa: E501
+    ),
+    (
+        BRIEFS_JS,
+        "    '   - Quote AVA words in `«»` inside concise 1-3 sentence `evidence` strings.',\n",  # noqa: E501
+        '    // Testing harness (README, edit 13): a failure is one short sentence of what went wrong, never a fix.\n    "   - Quote words from the call in `«»` inside concise `evidence` strings. For a `fail`, `evidence` is ONE short sentence saying what went wrong on the call (what was missing or wrong, and where); never suggest a fix in it.",\n',  # noqa: E501
+    ),
+    (
+        JUDGE_PROMPT_MD,
+        '4. The bot flow\'s no-input re-prompt (an apology plus a replay of the last AVA prompt, a reporting turn with `NoInputCollection`) is flow configuration; its wording is never evidence for or against the AVA. The same holds for the {FLOW_KIND} flow\'s recorded notice at the start of the call and the post-AVA `"End of test."` / `"Escalation reached."` announcements (clipped before audio judging).\n',  # noqa: E501
+        '4. The bot flow\'s no-input re-prompt (an apology plus a replay of the last AVA prompt, a reporting turn with `NoInputCollection`) is flow configuration; its wording is never evidence for or against the AVA. The same holds for the {FLOW_KIND} flow\'s recorded notice at the start of the call and the post-AVA `"End of test."` / `"Escalation reached."` announcements (clipped before audio judging). Yet that notice is part of the phone call the customer assesses (the table row with Who = `flow`, played as the production flow plays it): judge the call as the caller heard it, so an assertion the notice satisfies passes on it, with the evidence naming it. Never fail an assertion only because the line, not the AVA, said it.\n',  # noqa: E501
+    ),
+    (
+        JUDGE_PROMPT_MD,
+        '6. Allowed assertion verdicts are STRICTLY `pass`, `fail`, or `not_exercised` (never `unknown`). Use `not_exercised` when the call never reached the situation an assertion describes (for example the trigger never happened); use `fail` only when the situation happened and the AVA did not meet the assertion.\n',  # noqa: E501
+        '6. Allowed assertion verdicts are STRICTLY `pass`, `fail`, or `not_exercised` (never `unknown`). Use `not_exercised` when the call never reached the situation an assertion describes (for example the trigger never happened); use `fail` only when the situation happened and the AVA did not meet the assertion. An assertion that the AVA does NOT do something is exercised as soon as the call reaches the situation it names: `pass` when the AVA did not do it.\n',  # noqa: E501
+    ),
+    (
+        JUDGE_PROMPT_MD,
+        "8. Be concise and factual: each evidence string 1-3 sentences, quoting the AVA's words in «». Every item in `improvements` must use one of the 6 exact root-cause areas: `instructions`, `flow`, `voice`, `tools`, `knowledge`, or `events`.\n",  # noqa: E501
+        '8. Be concise and factual: each evidence string 1-3 sentences, quoting words from the call in «»; for a `fail`, ONE short sentence saying what went wrong on the call, never a fix. Every item in `improvements` must use one of the 6 exact root-cause areas: `instructions`, `flow`, `voice`, `tools`, `knowledge`, or `events`.\n',  # noqa: E501
+    ),
+)
+
+
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
@@ -536,6 +625,11 @@ def say_sorry_in_the_lines_language(root: Path) -> None:
         _apply(root, name, ((old, new),), f"edit 11 (apologies, {PurePosixPath(name).name})")
 
 
+def hear_the_line_before_the_ava(root: Path) -> None:
+    """Edits 12 and 13: the line's own speech before the AVA is a timeline row the judges read."""
+    for name, old, new in LINE_SPEECH_EDITS:
+        _apply(root, name, ((old, new),), f"edits 12-13 (line speech, {PurePosixPath(name).name})")
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -569,6 +663,7 @@ def main(argv: list[str]) -> None:
         wait_for_the_new_route(work)
         answer_the_phone_when_called(work)
         say_sorry_in_the_lines_language(work)
+        hear_the_line_before_the_ava(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

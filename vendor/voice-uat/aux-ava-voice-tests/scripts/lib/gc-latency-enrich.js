@@ -230,6 +230,7 @@ async function enrichRoundLatency({
         vadAvaRegions: vadAva,
         xaiTranscript: call.transcript,
         flowGreetingNote,
+        flowGreeting: configuredGreeting,
       });
       writeJson(path.join(roundDir, 'genesys', `${slot.slot_id}.recording-timeline.json`), timeline);
       facts.authoritative_timeline = {

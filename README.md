@@ -323,13 +323,14 @@ the schema for the next line. A later `voice-cleanup` without `--line-only` remo
 ### The result
 
 Every `voice-test` writes one HTML file, `voice/reports/<ava>-<round>.html`. It leads with the
-result: what did not pass, each requirement it failed with what the AVA actually said at that
-moment (the turn as Genesys Cloud recorded it, read from the round's files on this machine), the
-judge's reason in plain words and a button that plays the call from there. What passed follows,
-one line each. Scores show only when below their bar and timing only when out of range; the
-run's org, round, version, calls, timing and cost are in a footer. The Method button, top right,
-explains how calls are placed, checked and judged, and draws the eight voice scores across the
-run. It opens anywhere with nothing beside it. `voice-report` writes it again, for an earlier
+result: how many calls passed, then Key trends (collapsed), each failure pattern with links to
+the scenarios it failed in. Each scenario that did not pass lists every requirement it failed as
+"Fail", the requirement and one line of the judge's reason (read from the round's files on this
+machine), with a button that plays the call from that moment; it names what went wrong, never a
+fix. The judge grades the phone call as the caller heard it, the line's greeting included. What
+passed follows, one line each. Scores show only when below their bar and timing only when out of
+range; the run's org, round, version, calls, timing and cost are in a footer. It opens anywhere
+with nothing beside it. `voice-report` writes it again, for an earlier
 round with `--round`. This is the tool's only report: the bundled CLI's own is never made. Whether the file leaves your machine is your decision.
 
 When you are done, `voice-cleanup` lists what it would remove from the org, and

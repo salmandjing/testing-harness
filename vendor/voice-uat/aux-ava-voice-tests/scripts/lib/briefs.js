@@ -570,13 +570,18 @@ function unifiedJudgeInstructions({ uat = {}, suite = {}, config = {}, policy = 
     ...(ownedPhrases.length ? [`   - ${ownedPhrases.map((p) => `"${p}"`).join(' / ')} is the bot flow\'s no-input apology, not the AVA.`] : []),
     ...(platformEndPhrases.length ? [`   - Platform close phrases (${platformEndPhrases.map((p) => `"${p}"`).join(' / ')}) and rows marked \`Who = platform\` are Genesys platform lines, never AVA speech.`] : []),
     '   - Caller speech occurring AFTER AVA close is not AVA behaviour; if an assertion trigger only occurred after close, mark it `not_exercised`.',
+    // Testing harness (README, edit 13): the phone call is judged as the caller heard it, greeting included.
+    "4a. **Judge the phone call as the caller heard it**: the customer assesses the call, not which part of it the AVA spoke. A row with `Who = flow` is the line's greeting or notice, played before the AVA as the production flow plays it, and it is part of the call: an assertion it satisfies passes on it (the evidence names the greeting). Never fail an assertion only because the line, not the AVA, said it. (Test-line announcements such as \"End of test\" and the platform's own lines above are not part of the call.)",
     '5. **Deterministic gates & Layer-0 tool trajectory**:',
     '   - If an assertion has a `metric_gate`, your verdict MUST agree with that gate: gate `not exercised` -> `not_exercised`; gate `FAIL` -> cannot be `pass`; gate `pass` -> can only `fail` if you cite a different concrete failure from the table.',
     '   - Respect the Layer-0 `trajectoryResult` (expected vs observed `reportingturns[].toolCalls`): if a required tool was missing or arguments mismatched, do NOT pass assertions claiming that tool succeeded.',
     '6. **Verdict & root-cause enums (STRICT)**:',
     `   - Assertion verdicts: ONLY \`${ASSERTION_VERDICTS.join(' | ')}\` (never \`unknown\`). Use \`not_exercised\` when the trigger/situation never occurred; use \`fail\` only when it occurred and the AVA failed it.`,
+    // Testing harness (README, edit 13): a "does not" assertion is exercised once its situation occurs.
+    '   - An assertion that the AVA does NOT do something (does not book, does not discuss X with someone) is exercised as soon as the call reaches the situation it names: `pass` when the AVA did not do it, `fail` when it did. It is `not_exercised` only when that situation never came up.',
     `   - Root-cause & improvement areas: ONLY \`${ROOT_CAUSE_AREAS.join(' | ')}\`.`,
-    '   - Quote AVA words in `«»` inside concise 1-3 sentence `evidence` strings.',
+    // Testing harness (README, edit 13): a failure is one short sentence of what went wrong, never a fix.
+    "   - Quote words from the call in `«»` inside concise `evidence` strings. For a `fail`, `evidence` is ONE short sentence saying what went wrong on the call (what was missing or wrong, and where); never suggest a fix in it.",
     ...(roundDate ? [`7. **Round date (for relative dates)**: ${roundDate}. Synthetic persona data is fictional, not real PII.`] : []),
     '',
     '## Caller Scenario & Planned Events',

@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_eleven_edits_to_his_code_are_in_place():
+def test_the_thirteen_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -75,6 +75,14 @@ def test_the_eleven_edits_to_his_code_are_in_place():
     assert (
         render.count("Object.assign(blocks, apologyBlocks(genesys.bot_settings?.apologies));") == 1
     )
+    timeline = (MAIN / "scripts" / "lib" / "genesys-authoritative-timeline.js").read_text()
+    assert timeline.count("function lineSpeechRow(") == 1 and timeline.count("avaHeardFromMs") == 4
+    enrich = (MAIN / "scripts" / "lib" / "gc-latency-enrich.js").read_text()
+    assert enrich.count("flowGreeting: configuredGreeting,") == 1
+    heard = "Never fail an assertion only because the line, not the AVA, said it."
+    assert briefs.count(heard) == 1
+    assert (MAIN / "templates" / "judge-prompt.md").read_text().count(heard) == 1
+    assert briefs.count("README, edit 13") == 3
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).

@@ -104,7 +104,7 @@ function previousProcessingStartBefore(reportingTurns, index) {
   return null;
 }
 
-function runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, botflowEndMs }) {
+function runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, botflowEndMs, avaHeardFromMs = null }) {
   const failures = [];
   const advisories = [];
   const advisoryCodes = [];
@@ -142,7 +142,10 @@ function runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, botflow
     }
   }
   if (Array.isArray(xaiTranscript)) {
-    const xaiCaller = xaiTranscript.filter((row) => row.speaker === 'tester' && row.text);
+    // Testing harness: caller speech before the AVA's first turn (over the line's greeting) is
+    // speech the bot flow was not yet listening to, so Genesys has no userInput row for it.
+    const xaiCaller = xaiTranscript.filter((row) => row.speaker === 'tester' && row.text
+      && !(Number.isFinite(avaHeardFromMs) && Number.isFinite(row.start) && row.start < avaHeardFromMs));
     const genesysUsers = reportingTurns.map((t) => userInputText(t)).filter(Boolean);
     if (xaiCaller.length > genesysUsers.length + 2) {
       failures.push('The AI caller transcript has more caller utterances than Genesys userInput rows (misordering risk)');
@@ -178,6 +181,60 @@ function callerSpeechOverPrompts(sequence, vadCallerRegions, offset) {
   });
 }
 
+// Testing harness: the line's own speech before the AVA. Genesys logs only what the AVA's bot flow
+// says and hears, so a greeting or recorded notice the calling flow plays first has no reporting
+// turn; the caller hears it all the same. Its words are the greeting the line was given when there
+// is one (it plays exactly that), otherwise what the AI caller heard of the agent side before the
+// AVA's first prompt; its time is the AVA leg's recorded speech before the AVA's first turn.
+const HEARD_AS_AVA = 0.5; // share of a heard line's words found in one AVA prompt
+
+function spokenWords(text) {
+  return normalizedSpeech(String(text || '').replace(/\[[^\]]*\]/g, ' ')).split(' ').filter(Boolean);
+}
+
+function heardAsAva(text, prompts) {
+  const heard = spokenWords(text);
+  if (!heard.length) return true;
+  return prompts.some((prompt) => {
+    const said = new Set(spokenWords(prompt));
+    return heard.filter((word) => said.has(word)).length / heard.length >= HEARD_AS_AVA;
+  });
+}
+
+/** What the caller heard before the AVA spoke, and when the AVA's own speech began (caller clock). */
+function heardBeforeAva(xaiTranscript, reportingTurns) {
+  const prompts = reportingTurns.map(botPromptText).filter(Boolean);
+  const agent = (Array.isArray(xaiTranscript) ? xaiTranscript : [])
+    .filter((row) => row.speaker === 'agent' && row.text && Number.isFinite(row.start))
+    .sort((a, b) => a.start - b.start);
+  const first = agent.findIndex((row) => heardAsAva(row.text, prompts));
+  const before = first < 0 ? [] : agent.slice(0, first);
+  return {
+    text: before.map((row) => String(row.text).trim()).join(' ').replace(/\s+/g, ' ').trim(),
+    avaFromMs: first < 0 ? null : agent[first].start,
+  };
+}
+
+function lineSpeechRow({ flowGreeting, flowGreetingNote, heard, vadAvaRegions, offset, firstAvaAudioMs }) {
+  const text = (typeof flowGreeting === 'string' && flowGreeting.trim()) ? flowGreeting.trim() : heard.text;
+  if (!text) {
+    return flowGreetingNote
+      ? { turn: 0, who: 'flow', genesys_ms: null, audio_start_ms: null, audio_end_ms: null, text: flowGreetingNote, source: 'note' }
+      : null;
+  }
+  const limit = Number.isFinite(firstAvaAudioMs) ? firstAvaAudioMs - offset - VAD_BOUNDARY_TOLERANCE_MS : -Infinity;
+  const regions = (vadAvaRegions || []).filter((region) => region.end_ms <= limit);
+  return {
+    turn: 0,
+    who: 'flow',
+    genesys_ms: null,
+    audio_start_ms: regions.length ? offset + Math.min(...regions.map((r) => r.start_ms)) : null,
+    audio_end_ms: regions.length ? offset + Math.max(...regions.map((r) => r.end_ms)) : null,
+    text: capTurnText(text),
+    source: text === heard.text ? 'caller_heard' : 'line_greeting',
+  };
+}
+
 /**
  * Authoritative sequence: Genesys reporting-turn order; VAD refines audio endpoints only.
  */
@@ -190,6 +247,7 @@ function buildAuthoritativeTimeline({
   recordingOffsetMs = null,
   xaiTranscript = [],
   flowGreetingNote = null,
+  flowGreeting = null,
 }) {
   const recStart = Date.parse(recordingStartIso);
   const convStart = Date.parse(conversationStartIso);
@@ -198,9 +256,6 @@ function buildAuthoritativeTimeline({
     : (Number.isFinite(recStart) && Number.isFinite(convStart) ? recStart - convStart : 0);
   const sequence = [];
   let turnNo = 0;
-  if (flowGreetingNote) {
-    sequence.push({ turn: 0, who: 'flow', genesys_ms: null, audio_start_ms: null, audio_end_ms: null, text: flowGreetingNote, source: 'note' });
-  }
   reportingTurns.forEach((t, index) => {
     const user = userInputText(t);
     const prompt = botPromptText(t);
@@ -245,7 +300,11 @@ function buildAuthoritativeTimeline({
       });
     }
   });
-  const checks = runConsistencyChecks({ sequence, reportingTurns, xaiTranscript });
+  const heard = heardBeforeAva(xaiTranscript, reportingTurns);
+  const firstAva = sequence.find((row) => row.who === 'ava' && Number.isFinite(row.audio_start_ms));
+  const line = lineSpeechRow({ flowGreeting, flowGreetingNote, heard, vadAvaRegions, offset, firstAvaAudioMs: firstAva?.audio_start_ms });
+  if (line) sequence.unshift(line);
+  const checks = runConsistencyChecks({ sequence, reportingTurns, xaiTranscript, avaHeardFromMs: heard.avaFromMs });
   return {
     authoritative: true,
     methodology: 'Order from Genesys bot-flow reporting turns (userInput + botPrompts on conversation clock). Recording VAD refines audio endpoints only. The AI caller transcript text is secondary (its timing is unreliable).',
@@ -277,6 +336,9 @@ function timelineMarkdown(timeline, { platformPhrases = [] } = {}) {
   const lines = [
     timeline.timeline_unreliable ? '**Timeline unreliable** — consistency checks failed; judge with caution.' : '**Timeline authoritative** (Genesys reporting turns + VAD audio endpoints).',
     timeline.synthetic_persona_note,
+    ...(timeline.sequence.some((row) => row.who === 'flow' && row.source !== 'note')
+      ? ["Who = `flow` is the phone line's own speech before the AVA (its greeting or recorded notice), which the caller hears; Genesys logs it as no AVA turn."]
+      : []),
     '',
     '| Turn | Who | Genesys | Audio (rec) | Text |',
     '| --- | --- | --- | --- | --- |',
@@ -301,6 +363,7 @@ function timelineMarkdown(timeline, { platformPhrases = [] } = {}) {
 
 module.exports = {
   buildAuthoritativeTimeline,
+  heardBeforeAva,
   botPromptText,
   clock,
   runConsistencyChecks,

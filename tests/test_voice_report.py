@@ -262,7 +262,7 @@ def test_the_page_says_the_run_in_voice_results_words_and_figures():
     # Assert
     assert len(said) == 3
     # the verdict leads, plain and without money; the run's notes follow it
-    assert '<p class="said">2 of 3 calls passed. 1 scenario not run, to stay under the cap.' in page
+    assert '<p class="said">2 of 3 calls passed.</p>' in page  # the count alone
     assert page.index('class="said"') < page.index("$") if "$" in page else True
     for line in said:
         assert html.escape(line) in page
@@ -271,12 +271,16 @@ def test_the_page_says_the_run_in_voice_results_words_and_figures():
     assert "A typical answer came after 1.8 s" in footer
     assert "measured on the recordings." in footer and "longest silence" not in footer
     assert "1.42 USD of a 3.00 USD cap</dd>" in footer
-    # how it was counted is the Method dialog's
-    dialog = page[page.index('<dialog id="method"') :]
-    assert "estimated 1.40 USD before the run; 584 s of calls and 0.94 USD of judging" in dialog
-    assert "list prices as of 2026-12-03" in dialog
     assert "USD" not in page[: page.index('<footer class="about')].split("</style>", 1)[1]
-    assert "3.33" in page  # the recorded mean, as it is (the Method dialog's profile)
+
+
+def test_the_report_has_no_method_modal_and_its_script_only_plays():
+    page = _render(_evidence())
+
+    for gone in ('<dialog id="method"', 'data-open="method"', "method-open", 'class="radar"'):
+        assert gone not in page
+    assert "showModal" not in page
+    assert "<noscript><style>.seek{display:none}</style></noscript>" in page
 
 
 def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_on():
@@ -294,7 +298,8 @@ def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_
         "What passed",
         "Golden scenario s-uat-02",
     ]
-    main = page.index("<main")  # past the result bar, whose beads name every scenario
+    # past the result bar's beads and Key trends, which name the failures first
+    main = page.index('<section class="group"')
     at = [page.index(text, main) for text in order]
     assert at == sorted(at)
     assert '<details class="passline" id="scenario-2">' in page  # a pass is one closed line

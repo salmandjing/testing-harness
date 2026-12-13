@@ -1,11 +1,10 @@
-"""The voice report's page (voice_report): what did not pass first. A call the judge doubted says
-so before anything else; then each requirement it failed, with the turn Genesys Cloud recorded at
-that moment (voice_report_moments), a button that plays the call from there, the judge's reason
-and the change it proposes (to check first, when the judge doubted the call). Then what passed,
-one line each, and the run's facts in a footer, where the ids a reader does not need to decode
-the result (scenario ids, conversation ids) are kept. Scores show only below their bar and timing
-only when the AVA was slow to answer, with when and after what. Every value is escaped. Pure
-apart from reading the recordings."""
+"""The voice report's page (voice_report): what did not pass first. Each requirement a call
+failed is one line saying so, and one line of the judge's reason, with a button that plays the
+call from the moment it cites (voice_report_moments). The report names what went wrong on the
+call, never a fix. Then what passed, one line each, and the run's facts in a footer, where the ids
+a reader does not need to decode the result (scenario ids, conversation ids) are kept. Scores
+show only below their bar and timing only when the AVA was slow to answer, with when and after
+what. Every value is escaped. Pure apart from reading the recordings."""
 
 from __future__ import annotations
 
@@ -13,8 +12,6 @@ import re
 from pathlib import Path
 
 from testing_harness import voice_language, voice_timing
-from testing_harness import voice_report_moments as moments
-from testing_harness import voice_report_radar as radar
 from testing_harness.voice_report_bits import (
     MARK,
     NO_RECORDING,
@@ -42,24 +39,13 @@ def _clock(seconds: float) -> str:
 
 
 # A requirement as voice_results words it: "A2 must: <the scenario's sentence>".
-_ASSERTION = re.compile(r"(A\d+) (must|should|may)(?: not exercised)?: (.*)", re.S)
+_ASSERTION = re.compile(r"(A\d+) (must|should|may)( not exercised)?: (.*)", re.S)
 
 UNRELIABLE = "the judge marked this call's evaluation unreliable"
 
-# Why the judge doubted a call, by what the round's files say (voice_report_moments).
-DOUBT = {
-    "timeline": (
-        "The judge was unsure of its own reading of this call: the caller's transcript and what "
-        "Genesys Cloud recorded did not line up."
-    ),
-    "judge": "The judge was unsure of its own reading of this call.",
-}
-CHECK = "Listen to the moment, or run the call again, before changing anything."
-OPENING = (
-    "Listen to the opening first. The test line plays its own greeting before the AVA speaks: if "
-    "that greeting does what the requirement asks, the AVA is fine and the requirement needs "
-    "rewording, or testing on the flow."
-)
+REQUIREMENT = '<span class="tag">Requirement</span>'  # what the line after it is
+WHY_MAX = 180  # characters of the judge's reason shown: one line
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ«\"“])")
 
 WAIT_FLAG_MS = 5000  # an answer the AVA took this long or longer to start is raised
 ANSWER_FLAG_MS = 3000  # one answer in ten slower than this, when the files do not say which
@@ -74,38 +60,27 @@ def _seek(slot: str, at: float) -> str:
     )
 
 
-def _moment(found: dict | None, slot: str, unsure: bool, shaky: bool = False) -> str:
-    """What happened at a failed requirement: the turn Genesys recorded and a button that plays
-    the call from just before it, the judge's reason, and the change it proposes: to check first
-    when the judge doubted the call, or when the turn is the AVA's first on a line that greets
-    callers itself (the greeting may be what the requirement asks for). `shaky`: the call's
-    timeline did not line up, so its times are approximate."""
+def _why(found: dict | None, slot: str) -> str:
+    """One line of why a requirement failed, from the judge's reason, and a button that plays the
+    call from just before the moment it cites; "" when the round's files hold neither."""
     if not found:
         return ""
     at = found.get("at") if isinstance(found.get("at"), int | float) else None
-    parts = []
-    if found.get("said"):
-        who = moments.WHO.get(str(found.get("who")), "The call")
-        about = "around " if shaky else "at "
-        heard = f"{who} said" + (f", {about}{_clock(at)}" if at is not None else "")
-        parts.append(
-            f'<blockquote class="quote"><p class="who">{e(heard)}</p>'
-            f"<p>{e(found['said'])}</p></blockquote>"
-        )
-    if at is not None:
-        parts.append(_seek(slot, at))
-    if found.get("judged"):
-        reason = _plainly(found["judged"], str(found.get("said") or ""))
-        parts.append(f'<p class="why"><b>Why it failed</b> {e(reason)}</p>')
-    change = str(found.get("change") or "")
-    if unsure or found.get("opening"):
-        first = OPENING if found.get("opening") else CHECK
-        then = f" If it holds: {change}" if change else ""
-        then = f" If no greeting plays: {change}" if change and found.get("opening") else then
-        parts.append(f'<p class="change check"><b>Check first</b> {e(first + then)}</p>')
-    elif change:
-        parts.append(f'<p class="change"><b>What to change</b> {e(change)}</p>')
-    return "".join(parts)
+    reason = _one_line(str(found.get("judged") or ""))
+    button = _seek(slot, at) if at is not None else ""
+    if not reason and not button:
+        return ""
+    said = f'<span class="tag">Reason for failure</span>{e(reason)}' if reason else ""
+    return f'<div class="why-row"><p class="why">{said}</p>{button}</div>'
+
+
+def _one_line(judged: str) -> str:
+    """The judge's first sentence, without its references to the evidence table, WHY_MAX
+    characters at most, cut at a word."""
+    said = _SENTENCE.split(_plainly(judged), maxsplit=1)[0] if judged else ""
+    if len(said) <= WHY_MAX:
+        return said
+    return said[:WHY_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
 # How a judge cites the conversation: "at table turn 1 (Genesys 00:06.9)", "table turn 4".
@@ -137,14 +112,21 @@ def _plainly(judged: str, quoted: str = "") -> str:
 
 
 def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = False) -> str:
+    """A failed requirement: "Fail" (and that the judge was unsure, when it was), the requirement,
+    and one line of why."""
     said = _ASSERTION.fullmatch(finding)
     if said is None:
         return f'<li class="failure"><p class="req">{e(finding)}</p></li>'
     held = (found or {}).get("failed", {}).get(said[1]) if slot else None
-    shaky = (found or {}).get("doubt") == "timeline"
+    if said[3]:  # the call never reached what it asks: not a failure, so no why
+        return (
+            '<li class="failure"><p class="req"><span class="label">Not tested by this call</span>'
+            f"{REQUIREMENT}{e(said[4])}</p></li>"
+        )
+    mark = "Fail, the judge was unsure" if unsure else "Fail"
     return (
-        f'<li class="failure"><p class="req"><span class="label">Required</span>'
-        f"{e(said[3])}</p>{_moment(held, slot or '', unsure, shaky)}</li>"
+        f'<li class="failure"><p class="req"><span class="label fail">{mark}</span>'
+        f"{REQUIREMENT}{e(said[4])}</p>{_why(held, slot or '')}</li>"
     )
 
 
@@ -214,24 +196,10 @@ def player(slot: str, path: Path | None, named: str = "the call") -> str:
     )
 
 
-def _caveat(doubt: str | None, language: str | None) -> str:
-    """The judge's doubt, first in a call: why, and when the language has not been through a
-    passing voice test here, that the line's speech settings for it may be the cause."""
-    said = DOUBT.get(doubt or "", DOUBT["judge"])
-    if language and voice_language.unproven(language):
-        said += (
-            f" {voice_language.name(language)} is new on this harness: the test line's speech "
-            "settings for it may be the cause."
-        )
-    return f'<p class="caveat"><b>Uncertain verdict.</b> {e(said)}</p>'
-
-
-def _call(
-    scenario: dict, call: Call, path: Path | None, found: dict, many: int, language: str | None
-) -> str:
-    """One call of a scenario that did not pass: the judge's doubt first, when it had one; each
-    requirement it failed, with what happened; the scores below their bars, a slow answer, and
-    its recording. Headed only when the scenario had more than one call."""
+def _call(scenario: dict, call: Call, path: Path | None, found: dict, many: int) -> str:
+    """One call of a scenario that did not pass: each requirement it failed, with one line of why;
+    the scores below their bars, a slow answer, and its recording. Headed only when the scenario
+    had more than one call."""
     alone = many == 1
     checked = _own(texts(scenario.get("findings")), call, alone)
     unsure = UNRELIABLE in checked
@@ -241,7 +209,6 @@ def _call(
     parts = [
         '<article class="call">',
         "" if alone else f'<h3 class="call-head">Call {call.attempt} of {many}</h3>',
-        _caveat(found.get("doubt"), language) if unsure else "",
         f'<ol class="failures">{items}</ol>' if items else "",
         _below(_own(texts(scenario.get("judged")), call, alone)),
         _flag(call.timing, found.get("wait"), call.slot),
@@ -290,7 +257,6 @@ def _open(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     # scenario
     loose = [f for f in heard if not any(_belongs(f, c, alone) for c in calls)]
     state = _state(scenario, texts(evidence.get("dropped")))
-    language = plain(evidence.get("language"))
     parts = [
         f'<section class="scenario card {tone(scenario.get("status"))}" id="{head}" '
         f'aria-labelledby="{head}-t">',
@@ -306,10 +272,7 @@ def _open(scenario: dict, evidence: dict, audio, found, index: int) -> str:
         )
         if loose
         else "",
-        *(
-            _call(scenario, c, audio.get(c.slot), found.get(c.slot, {}), len(calls), language)
-            for c in calls
-        ),
+        *(_call(scenario, c, audio.get(c.slot), found.get(c.slot, {}), len(calls)) for c in calls),
         "</section>",
     ]
     return "".join(parts)
@@ -335,24 +298,76 @@ def _passed(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     )
 
 
-def requirements(evidence: dict) -> list[tuple[str, bool]]:
-    """Each requirement a scenario that did not pass failed, once, in order, and whether every
-    call it failed on was one the judge doubted."""
-    held: dict[str, bool] = {}
-    for scenario in objects(evidence.get("scenarios")):
+def _patterns(evidence: dict, scenarios: list[dict]) -> tuple[list[dict], list[int]]:
+    """The run's failure patterns: each requirement a call failed (not one its calls never
+    reached), in order, with how many calls failed it, whether the judge was unsure of every one,
+    and the scenarios it failed in (by their place on the page); and the scenarios that did not
+    pass with no requirement failed (a score below its bar, a judge unsure of the whole call)."""
+    held: dict[str, dict] = {}
+    other = []
+    for index, scenario in enumerate(scenarios, 1):
         if scenario.get("status") in ("pass", NOT_RUN):
             continue
         calls = calls_of(scenario, evidence)
         alone = len(calls) == 1
         found = texts(scenario.get("findings"))
+        failed_here = False
         for finding in found:
             said = _ASSERTION.fullmatch(TAIL.sub(r"\1", finding))
-            if said is None:
+            if said is None or said[3]:  # a requirement the call never reached was not failed
                 continue
-            on = [c for c in calls if _belongs(finding, c, alone)]
-            unsure = bool(on) and all(UNRELIABLE in _own(found, c, alone) for c in on)
-            held[said[3]] = held.get(said[3], True) and unsure
-    return list(held.items())
+            failed_here = True
+            on = [c for c in calls if _belongs(finding, c, alone)] or calls[:1]
+            unsure = all(UNRELIABLE in _own(found, c, alone) for c in on) if on else False
+            row = held.setdefault(said[4], {"calls": 0, "unsure": True, "in": []})
+            row["calls"] += max(len(on), 1)
+            row["unsure"] = row["unsure"] and unsure
+            if index not in row["in"]:
+                row["in"].append(index)
+        if not failed_here:
+            other.append(index)
+    return [{"requirement": r, **row} for r, row in held.items()], other
+
+
+def _jump(index: int, scenarios: list[dict]) -> str:
+    """A link to a scenario on the page, by its title."""
+    scenario = scenarios[index - 1]
+    title = plain(scenario.get("title")) or plain(scenario.get("id")) or f"Scenario {index}"
+    return f'<a href="#scenario-{index}">{e(title)}</a>'
+
+
+def trends(evidence: dict, scenarios: list[dict]) -> str:
+    """Key trends, collapsed: each failure pattern, how many calls it failed and links to the
+    scenarios it failed in, then the scenarios that did not pass for another reason; "" when
+    every scenario passed."""
+    patterns, other = _patterns(evidence, scenarios)
+    rows = [
+        f'<li><p class="t-req">{e(p["requirement"])}</p><p class="t-where">'
+        f"Failed in {_calls(p['calls'])}"
+        + (", the judge unsure" if p["unsure"] else "")
+        + ": "
+        + ", ".join(_jump(i, scenarios) for i in p["in"])
+        + "</p></li>"
+        for p in patterns
+    ]
+    if other:
+        rows.append(
+            '<li><p class="t-req">Did not pass for another reason</p><p class="t-where">'
+            + ", ".join(_jump(i, scenarios) for i in other)
+            + "</p></li>"
+        )
+    if not rows:
+        return ""
+    many = len(patterns) + (1 if other else 0)
+    return (
+        '<details class="trends card"><summary><span class="t-title">Key trends</span>'
+        f'<span class="t-count">{many}</span></summary>'
+        f'<ul class="t-list">{"".join(rows)}</ul></details>'
+    )
+
+
+def _calls(n: int) -> str:
+    return "1 call" if n == 1 else f"{n} calls"
 
 
 def groups(evidence: dict, scenarios: list[dict], audio, found) -> str:
@@ -416,7 +431,7 @@ def _conversations(evidence: dict) -> str | None:
 
 def about(evidence: dict, org_name: str, recorded_at: str) -> str:
     """Where and when the run was, what it placed and what it cost, and the ids to look its calls
-    up by: the footer. How the cost is counted is in the Method dialog."""
+    up by: the footer."""
     cost, calls = obj(evidence["cost"]), obj(evidence.get("calls"))
     money = f"{cost['actualUsd']:.2f} USD of a {cost['capUsd']:.2f} USD cap"
     placed = " of ".join(
@@ -448,17 +463,4 @@ def about(evidence: dict, org_name: str, recorded_at: str) -> str:
             else ""
         )
         + "</footer>"
-    )
-
-
-def profile(evidence: dict) -> str:
-    """The voice scores across the run, for the Method dialog: the shape and its legend."""
-    means, bars = obj(evidence.get("scoreMeans")), obj(evidence.get("scoreBars"))
-    calls = [obj(c) for s in objects(evidence["scenarios"]) for c in objects(s.get("scores"))]
-    drawn = radar.svg(means, bars, calls)
-    if not drawn:
-        return ""
-    return (
-        f'<figure class="rd">{drawn}<figcaption>{radar.legend(means, bars, calls)}'
-        "</figcaption></figure>"
     )
