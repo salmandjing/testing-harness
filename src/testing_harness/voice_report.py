@@ -10,8 +10,8 @@ judged, computed or rounded again. The quoted turns are read at report time from
 files on this machine, never from the record, which holds nothing said on a call. A call is one the
 evidence names by the runner's slot id, <scenario>-A<attempt> (round-plan.js; voice_test refuses
 any other). Every value is escaped. The file has its own look (voice_report_look) and fetches
-nothing from a network; its one script is the player's and the jump to a moment, which reads
-no evidence. A recording is read only from the round's visible folder
+nothing from a network; its one script is the player's, the How it works sheet's and the jump
+to a moment, which reads no evidence. A recording is read only from the round's visible folder
 (voice_audio), only when it is a regular file of MAX_RECORDING_BYTES or less, never a link.
 Nothing here reaches an org or OpenAI, prints, or writes but the report."""
 
@@ -32,6 +32,7 @@ from testing_harness import (
 )
 from testing_harness import voice_report_body as body
 from testing_harness import voice_report_look as look
+from testing_harness import voice_report_method as method
 from testing_harness import voice_report_moments as moments
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
@@ -117,9 +118,9 @@ def _recordings(
 
 
 def _hero(ava_name: str, recorded_at: str, evidence: dict) -> str:
-    """The page's header: the brand bar, the AVA's name, when the run was,
-    and the language and the direction of its calls. Where it ran (org, round, version) is in the
-    footer: a reader comes for the result, which the dock under the header says."""
+    """The page's header: the brand bar with the How it works button, the AVA's name, when the run
+    was, and the language and the direction of its calls. Where it ran (org, round, version) is in
+    the footer: a reader comes for the result, which the dock under the header says."""
     language = plain(evidence.get("language"))
     said = [
         f'<time datetime="{e(recorded_at)}">{e(when(recorded_at))}</time>',
@@ -129,7 +130,7 @@ def _hero(ava_name: str, recorded_at: str, evidence: dict) -> str:
     at = f"<span>{' · '.join(x for x in said if x)}</span>"
     return (
         '<div class="hero"><header class="appbar"><div class="wrap"><div class="mark">'
-        "<span>AVA Testing Harness</span></div></div></header>"
+        f"<span>AVA Testing Harness</span></div>{method.opener()}</div></header>"
         '<div class="head"><div class="wrap"><div class="doctitle"><p>Voice test report</p>'
         f'<h1>{e(ava_name)}</h1></div><p class="docline">{at}</p></div></div></div>'
     )
@@ -194,16 +195,20 @@ def render(
     named = plain(evidence.get("round"))
     title = f"Voice test, {ava_name}" + (f", round {named}" if named else "")
     scenarios = objects(evidence["scenarios"])
+    held = dict(found or {})
     parts = [
         f"{HEAD}<title>{e(title)}</title><style>{look.fonts()}{look.style()}</style></head><body>",
         _hero(ava_name, recorded_at, evidence),
         _dock(evidence, status, scenarios),
-        f'<main class="wrap">{body.trends(evidence, scenarios)}{_notes(evidence, status)}',
-        body.groups(evidence, scenarios, audio, dict(found or {})),
+        f'<main class="wrap">{body.trends(evidence, scenarios, held)}{_notes(evidence, status)}',
+        body.groups(evidence, scenarios, audio, held),
         "</main>",
         body.about(evidence, org_name, recorded_at),
-        # without the script a button cannot seek a recording: it is hidden
-        "<noscript><style>.seek{display:none}</style></noscript>",
+        method.dialog(evidence, ava_name, recordings=bool(audio), profile=body.profile(evidence)),
+        # without the script the sheet cannot open: its text then shows at the page's end
+        "<noscript><style>.method-open,.seek{display:none}#method{display:block;"
+        "position:static;margin:0 auto 48px;max-height:none;box-shadow:var(--card)}"
+        "</style></noscript>",
         f"<script>{look.script()}</script></body></html>\n",
     ]
     return "\n".join(parts)

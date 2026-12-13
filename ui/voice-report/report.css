@@ -190,6 +190,149 @@ h2{font-size:15px;font-weight:700;color:var(--ink)}
   .scenario,.call{break-inside:avoid}
 }
 
+/* the header's How it works button: the brand bar's glass, made pressable */
+.method-open{margin:0;border:0;background-color:transparent;font-family:inherit;line-height:1;cursor:pointer;gap:8px;color:#FFFFFF;-webkit-appearance:none;appearance:none;
+  transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.method-open svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.method-open:hover{transform:translateY(-1px);box-shadow:var(--glass-dark-rim),0 16px 30px -12px rgba(0,0,0,.7)}
+.method-open:active{transform:translateY(0) scale(.98)}
+.method-open:focus-visible{outline:2px solid #FFD9CF;outline-offset:3px}
+.method-open[hidden]{display:none}
+
+/* the voice profile: the shape beside the meters, stacked when the card is narrow */
+.b-scores{container-type:inline-size}
+.profile{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 22px;align-items:start}
+@container (min-width:540px){.profile{grid-template-columns:minmax(240px,5fr) minmax(0,6fr);align-items:center}.profile .meters{grid-template-columns:minmax(0,1fr)}}
+@container (min-width:860px){.profile{grid-template-columns:minmax(300px,4fr) minmax(0,6fr)}.profile .meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rd{display:grid;gap:6px;justify-items:center}
+.radar{display:block;width:100%;max-width:400px;height:auto;overflow:visible}
+.rd-ring{fill:none;stroke:var(--line-2)}.rd-ring.outer{stroke:var(--line)}
+.rd-spoke{stroke:var(--line-2)}
+.rd-scale{font:500 9px var(--sans);fill:var(--faint)}
+.rd-label{font:600 11.5px var(--sans);fill:var(--muted);letter-spacing:.01em}
+.rd-label.low{fill:var(--fail);font-weight:700}
+.rd-call{fill:none;stroke:var(--azure);stroke-opacity:.38;stroke-width:1}
+.rd-bar{fill:none;stroke:var(--ink);stroke-opacity:.7;stroke-width:1.3;stroke-dasharray:4 4}
+.rd-mean{fill:var(--azure);fill-opacity:.16;stroke:var(--azure);stroke-width:2;stroke-linejoin:round}
+.rd-dot{fill:var(--azure)}.rd-dot.low{fill:var(--fail);stroke:var(--surface);stroke-width:1.5}
+.rd-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:11.5px;color:var(--muted)}
+.rd-legend li{display:flex;align-items:center;gap:6px}
+.rd-legend i{display:block;width:18px;height:0;border-top:2px solid var(--azure)}
+.rd-legend .lg-mean{height:9px;border:2px solid var(--azure);border-radius:3px;background:color-mix(in srgb,var(--azure) 16%,transparent)}
+.rd-legend .lg-call{border-top-width:1px;opacity:.5}
+.rd-legend .lg-bar{border-top:1.5px dashed var(--ink);opacity:.75}
+.rd-legend .lg-low{width:9px;height:9px;border:0;border-radius:50%;background:var(--fail)}
+
+/* a meter's bar: a tick on its track; a score below it turns the fill and the figure */
+.meters i[data-bar]::before{content:"";position:absolute;z-index:1;top:-1px;bottom:-1px;left:calc(var(--b)*20% - 1px);width:2px;border-radius:1px;background:var(--ink);opacity:.55}
+.meters .low i::after{background:var(--fail)}
+.meters .low b{color:var(--fail)}
+
+/* the How it works sheet: over the page, a bottom sheet on a phone */
+body:has(dialog.sheet[open]){overflow:hidden}
+.sheet{width:min(920px,calc(100vw - 32px));max-height:min(88vh,980px);padding:0;border:0;border-radius:var(--r-lg);
+  background:var(--bg);color:var(--text);box-shadow:0 40px 90px -30px rgba(12,22,49,.7),0 0 0 1px rgba(21,37,80,.08);overflow:hidden}
+.sheet[open]{display:flex;flex-direction:column}
+.sheet::backdrop{background:rgba(12,22,49,.52);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 16px;
+  background:var(--hero-ground);color:#FFFFFF;border-bottom:3px solid var(--accent)}
+.sheet-head h2{font-size:24px;font-weight:500;line-height:1.15;color:#FFFFFF}
+.sheet-close{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  background-image:var(--glass-dark);box-shadow:var(--glass-dark-rim);color:#FFFFFF;transition:transform .2s var(--ease)}
+.sheet-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.sheet-close:hover{transform:rotate(90deg)}
+.sheet-close:focus-visible{outline:2px solid #FFD9CF;outline-offset:2px}
+.sheet{width:min(860px,calc(100vw - 32px))}
+.sheet-body{overflow:auto;overscroll-behavior:contain;padding:28px 32px 32px;display:grid;grid-auto-rows:max-content;gap:28px;align-content:start}
+.b-scores .label.judged{margin-bottom:8px}
+
+/* the How it works sheet: one column read top to bottom, numbered sections */
+.m-lead{max-width:58ch;font-size:19px;line-height:1.5;color:var(--ink);letter-spacing:-.005em}
+.m-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface)}
+.m-facts div{display:grid;gap:4px;align-content:start;padding:14px 16px;border-left:1px solid var(--line-2);min-width:0}
+.m-facts div:first-child{border-left:0}
+.m-facts dt{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.m-facts dd{font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.m-sec{display:grid;gap:16px;padding-top:26px;border-top:1px solid var(--line-2);min-width:0}
+.m-sec h3{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;line-height:1.25;color:var(--ink)}
+.m-num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--on-fill);background:var(--fill)}
+.m-lede{max-width:72ch;font-size:14px;line-height:1.6;color:var(--text)}
+
+/* the call's path: five stops, the call moving left to right in the accent colour */
+.m-path{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px}
+.m-path li{position:relative;display:grid;gap:3px;align-content:center;min-height:68px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);min-width:0}
+.m-path li:not(:last-child)::before{content:"";position:absolute;top:50%;right:-22px;width:16px;height:2px;background:var(--accent)}
+.m-path li:not(:last-child)::after{content:"";position:absolute;top:calc(50% - 4px);right:-23px;width:7px;height:7px;border-top:2px solid var(--accent);border-right:2px solid var(--accent);transform:rotate(45deg)}
+.m-path li.caller{border-color:var(--azure);box-shadow:inset 0 0 0 1px var(--azure)}
+.m-path li.ava{border-color:var(--fill);background:var(--fill)}
+.m-step{font-size:13px;font-weight:600;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+.m-sub{font-size:12px;line-height:1.35;color:var(--muted)}
+.m-path li.ava .m-step{color:var(--on-fill)}
+.m-path li.ava .m-sub{color:var(--on-fill);opacity:.78}
+
+/* how a call is graded: what, who decides, whether it can fail the call; then the rule */
+.m-table-wrap{overflow-x:auto;overscroll-behavior-x:contain}
+.m-grade{width:100%;min-width:520px;border-collapse:collapse;font-size:13.5px;line-height:1.5}
+.m-grade th,.m-grade td{padding:12px 16px 12px 0;border-top:1px solid var(--line-2);text-align:left;vertical-align:top}
+.m-grade thead th{padding-top:0;border-top:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.m-grade tbody th{width:32%;font-weight:600;color:var(--ink)}
+.m-grade td{color:var(--text)}
+.m-grade td:last-child,.m-grade th:last-child{padding-right:0;white-space:nowrap}
+.m-grade td.m-yes{font-weight:600;color:var(--ink)}
+.m-grade td.m-never{color:var(--muted)}
+.m-rule{padding:14px 16px;border-radius:var(--r-sm);background:var(--subtle);font-size:14px;line-height:1.6;color:var(--text)}
+.m-rule b{font-weight:600;color:var(--ink)}
+
+/* voice scores: the run's profile beside its bars */
+.m-scores{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center}
+.m-bars{width:100%;border-collapse:collapse;font-size:13px}
+.m-bars caption{text-align:left;padding-bottom:8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.m-bars th,.m-bars td{padding:6px 0;border-top:1px solid var(--line-2);text-align:left}
+.m-bars thead th{padding-top:0;border-top:0;font-size:11.5px;color:var(--faint);font-weight:500}
+.m-bars thead th:last-child{text-align:right}
+.m-bars tbody th{font-weight:400;color:var(--text)}
+.m-bars td{text-align:right;font-weight:600;color:var(--ink)}
+
+/* read it with care, then the fine print */
+.m-care{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.m-care li{position:relative;max-width:72ch;padding-left:20px;font-size:14px;line-height:1.6;color:var(--text)}
+.m-care li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.m-fine{display:grid;gap:6px;padding-top:18px;border-top:1px solid var(--line-2);font-size:12.5px;line-height:1.55;color:var(--muted)}
+@media (max-width:760px){
+  .m-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .m-facts div:nth-child(3){border-left:0}
+  .m-facts div:nth-child(n+3){border-top:1px solid var(--line-2)}
+  .m-path{grid-template-columns:minmax(0,1fr);gap:20px}
+  .m-path li{min-height:0}
+  .m-path li:not(:last-child)::before{top:auto;bottom:-17px;right:auto;left:24px;width:2px;height:12px}
+  .m-path li:not(:last-child)::after{top:auto;bottom:-19px;right:auto;left:21px;transform:rotate(135deg)}
+  .m-scores{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .sheet[open]{animation:sheet-in .32s var(--ease)}
+  .sheet[open]::backdrop{animation:fade-in .32s var(--ease)}
+}
+@keyframes sheet-in{from{opacity:0;transform:translateY(14px) scale(.985)}}
+@keyframes fade-in{from{opacity:0}}
+@media (max-width:640px){
+  .sheet{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0}
+  .sheet-body{padding:20px 16px 28px;gap:24px}
+  .m-lead{font-size:17px}
+  .sheet-head{padding:18px 16px 14px}
+  .method-open span{display:none}
+  .method-open{padding:0 12px}
+}
+@media (prefers-reduced-motion:reduce){.method-open,.sheet-close{transition:none}}
+@media print{
+  .method-open,.sheet-close{display:none}
+  .sheet{display:block;position:static;width:auto;max-height:none;margin:28px 0 0;box-shadow:none;overflow:visible;break-before:page}
+  .sheet-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet-body{overflow:visible}
+  .m-sec{break-inside:avoid}
+  .m-table-wrap{overflow:visible}
+  .m-path li.ava,.m-num{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 /* the result first: what did not pass, open; what passed, one line each; the run in a footer */
 .docline{font-size:13px;color:#C9D4E2}
 .dock .said{font-size:18px}
@@ -263,7 +406,11 @@ h1{font-size:clamp(20px,2.6vw,26px);line-height:1.2;font-weight:500;letter-spaci
 .trends summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform var(--duration-fast,150ms) ease}
 .trends[open] summary::after{transform:rotate(225deg)}
 .trends summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-lg)}
-.t-count{min-width:22px;padding:1px 8px;border-radius:999px;background:var(--fail-wash);color:var(--fail);font-size:12px;font-weight:700;text-align:center}
+.t-count{padding:2px 9px;border-radius:999px;background:var(--fail-wash);color:var(--fail);font-size:12px;font-weight:700;white-space:nowrap}
+.t-count.warn{background:var(--warn-wash);color:var(--warn)}
+.t-list li{position:relative;padding-left:18px}
+.t-list li::before{content:"";position:absolute;left:0;top:calc(12px + .5em);width:8px;height:8px;border-radius:50%;background:var(--fail)}
+.t-list li.warn::before{background:var(--warn)}
 .t-list{list-style:none;margin:0;padding:0 20px 16px;display:grid;gap:12px}
 .t-list li{padding-top:12px;border-top:1px solid var(--line,rgba(127,127,127,.2))}
 .t-req{color:var(--ink);font-size:14.5px;font-weight:500;line-height:1.45}

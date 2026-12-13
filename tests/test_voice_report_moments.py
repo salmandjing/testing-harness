@@ -207,12 +207,49 @@ def test_key_trends_count_each_failure_once_across_calls_and_name_other_failures
     )
 
 
-def test_a_run_where_every_scenario_passed_has_no_key_trends():
+def test_a_run_with_no_failure_and_no_warning_has_no_key_trends():
     evidence = _evidence()
     for scenario in evidence["scenarios"]:
-        scenario["status"], scenario["findings"] = "pass", []
+        scenario["status"], scenario["findings"], scenario["judged"] = "pass", [], []
+        scenario["timing"] = [{**t, "responseGapP90Ms": 1500, "longestDeadAirMs": 2000}
+                              for t in scenario["timing"]]  # fmt: skip
 
     assert body.trends(evidence, evidence["scenarios"]) == ""
+
+
+def test_key_trends_gather_the_yellow_warnings_of_passed_and_failed_scenarios_alike():
+    evidence = _evidence()
+    for scenario in evidence["scenarios"]:
+        scenario["status"], scenario["findings"], scenario["judged"] = "pass", [], []
+        scenario["timing"] = [{**t, "responseGapP90Ms": 1500, "longestDeadAirMs": 2000}
+                              for t in scenario["timing"]]  # fmt: skip
+    first, second = evidence["scenarios"][0], evidence["scenarios"][1]
+    first["judged"] = ["Listening 3 < 4 (conversation conv-uat-01-a1)"]
+    found = {
+        "UAT-01-A1": {"wait": {"seconds": 7.6, "at": 10.7, "after": "Oui."}},
+        "UAT-02-A1": {"wait": {"seconds": 5.2, "at": 3.0, "after": "Allô?"}},
+    }
+
+    trends = body.trends(evidence, evidence["scenarios"], found)
+
+    assert '<span class="t-count warn">2 warnings</span>' in trends and "failure" not in trends
+    assert '<li class="warn"><p class="t-req">The AVA was slow to answer</p>' in trends
+    assert "In 2 calls, the longest 7.6 s: " in trends
+    assert f'<a href="#scenario-2">{second["title"]}</a>' in trends
+    assert '<p class="t-req">Listening scored below its bar</p>' in trends
+    assert "In 1 call: " in trends
+
+
+def test_key_trends_count_failures_in_red_and_warnings_in_yellow():
+    evidence = _evidence()
+    evidence["scenarios"][0]["findings"] = [MUST]
+    found = {"UAT-01-A1": {"wait": {"seconds": 7.6, "at": 10.7, "after": "Oui."}}}
+
+    trends = body.trends(evidence, evidence["scenarios"], found)
+
+    assert '<span class="t-count">1 failure</span>' in trends
+    assert '<span class="t-count warn">' in trends
+    assert trends.index('<li class="fail">') < trends.index('<li class="warn">')
 
 
 def _render_with(evidence: dict, found: dict) -> str:

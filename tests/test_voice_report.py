@@ -271,16 +271,12 @@ def test_the_page_says_the_run_in_voice_results_words_and_figures():
     assert "A typical answer came after 1.8 s" in footer
     assert "measured on the recordings." in footer and "longest silence" not in footer
     assert "1.42 USD of a 3.00 USD cap</dd>" in footer
+    # how it was counted is the How it works sheet's
+    dialog = page[page.index('<dialog id="method"') :]
+    assert "estimated 1.40 USD before the run; 584 s of calls and 0.94 USD of judging" in dialog
+    assert "list prices as of 2026-12-03" in dialog
     assert "USD" not in page[: page.index('<footer class="about')].split("</style>", 1)[1]
-
-
-def test_the_report_has_no_method_modal_and_its_script_only_plays():
-    page = _render(_evidence())
-
-    for gone in ('<dialog id="method"', 'data-open="method"', "method-open", 'class="radar"'):
-        assert gone not in page
-    assert "showModal" not in page
-    assert "<noscript><style>.seek{display:none}</style></noscript>" in page
+    assert "3.33" in page  # the recorded mean, as it is (the sheet's voice profile)
 
 
 def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_on():

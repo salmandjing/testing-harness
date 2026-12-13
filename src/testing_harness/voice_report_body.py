@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from testing_harness import voice_language, voice_timing
+from testing_harness import voice_report_radar as radar
 from testing_harness.voice_report_bits import (
     MARK,
     NO_RECORDING,
@@ -172,6 +173,20 @@ def _flag(timing: dict | None, wait: dict | None = None, slot: str = "") -> str:
     else:
         return ""
     return f'<p class="flag">{e(said)}</p>'
+
+
+def _slow(timing: dict | None, wait: dict | None = None) -> float | None:
+    """How long the AVA took to answer, in seconds, when _flag raises it; None when it does not."""
+    if wait:
+        seconds = amount(wait.get("seconds"))
+        return seconds if seconds is not None and seconds * 1000 >= WAIT_FLAG_MS else None
+    held = timing or {}
+    dead, slow = amount(held.get("longestDeadAirMs")), amount(held.get("responseGapP90Ms"))
+    if dead is not None and dead >= WAIT_FLAG_MS:
+        return dead / 1000
+    if slow is not None and slow > ANSWER_FLAG_MS:
+        return slow / 1000
+    return None
 
 
 def _below(judged: list[str]) -> str:
@@ -336,34 +351,80 @@ def _jump(index: int, scenarios: list[dict]) -> str:
     return f'<a href="#scenario-{index}">{e(title)}</a>'
 
 
-def trends(evidence: dict, scenarios: list[dict]) -> str:
+# A voice score below its bar, as voice_scores words it: "Listening 3 < 4".
+_SCORE = re.compile(r"(.+?)\s+[\d.]+\s*<\s*[\d.]+")
+
+
+def _warnings(evidence: dict, scenarios: list[dict], found: dict) -> list[dict]:
+    """The run's warnings, the page's yellow lines gathered: the calls where the AVA was slow to
+    answer (_slow), and each voice score below its bar; each with how many calls and the
+    scenarios it was in (by their place on the page), passed or not."""
+    slow: dict = {"said": "The AVA was slow to answer", "calls": 0, "worst": 0.0, "in": []}
+    below: dict[str, dict] = {}
+    for index, scenario in enumerate(scenarios, 1):
+        if scenario.get("status") == NOT_RUN:
+            continue
+        calls = calls_of(scenario, evidence)
+        alone = len(calls) == 1
+        for call in calls:
+            seconds = _slow(call.timing, found.get(call.slot, {}).get("wait"))
+            if seconds is not None:
+                slow["calls"] += 1
+                slow["worst"] = max(slow["worst"], seconds)
+                slow["in"] += [] if index in slow["in"] else [index]
+            for judged in _own(texts(scenario.get("judged")), call, alone):
+                named = _SCORE.match(judged)
+                said = f"{named[1] if named else judged} scored below its bar"
+                row = below.setdefault(said, {"said": said, "calls": 0, "in": []})
+                row["calls"] += 1
+                row["in"] += [] if index in row["in"] else [index]
+    return ([slow] if slow["calls"] else []) + list(below.values())
+
+
+def _row(kind: str, said: str, where: str, scenarios: list[dict], places: list[int]) -> str:
+    links = ", ".join(_jump(i, scenarios) for i in places)
+    return (
+        f'<li class="{kind}"><p class="t-req">{e(said)}</p>'
+        f'<p class="t-where">{e(where)}{": " + links if links else ""}</p></li>'
+    )
+
+
+def trends(evidence: dict, scenarios: list[dict], found: dict | None = None) -> str:
     """Key trends, collapsed: each failure pattern, how many calls it failed and links to the
-    scenarios it failed in, then the scenarios that did not pass for another reason; "" when
-    every scenario passed."""
+    scenarios it failed in, and the scenarios that did not pass for another reason; then each
+    warning (a slow answer, a voice score below its bar) the same way; "" when there is
+    neither."""
     patterns, other = _patterns(evidence, scenarios)
+    warned = _warnings(evidence, scenarios, found or {})
     rows = [
-        f'<li><p class="t-req">{e(p["requirement"])}</p><p class="t-where">'
-        f"Failed in {_calls(p['calls'])}"
-        + (", the judge unsure" if p["unsure"] else "")
-        + ": "
-        + ", ".join(_jump(i, scenarios) for i in p["in"])
-        + "</p></li>"
+        _row(
+            "fail",
+            p["requirement"],
+            f"Failed in {_calls(p['calls'])}" + (", the judge unsure" if p["unsure"] else ""),
+            scenarios,
+            p["in"],
+        )
         for p in patterns
     ]
     if other:
-        rows.append(
-            '<li><p class="t-req">Did not pass for another reason</p><p class="t-where">'
-            + ", ".join(_jump(i, scenarios) for i in other)
-            + "</p></li>"
-        )
+        rows.append(_row("fail", "Did not pass for another reason", "In", scenarios, other))
+    for w in warned:
+        worst = f", the longest {voice_timing.seconds(w['worst'] * 1000)} s" if "worst" in w else ""
+        rows.append(_row("warn", w["said"], f"In {_calls(w['calls'])}{worst}", scenarios, w["in"]))
     if not rows:
         return ""
-    many = len(patterns) + (1 if other else 0)
+    failures, warnings = len(patterns) + (1 if other else 0), len(warned)
+    counts = (f'<span class="t-count">{_many(failures, "failure")}</span>' if failures else "") + (
+        f'<span class="t-count warn">{_many(warnings, "warning")}</span>' if warnings else ""
+    )
     return (
         '<details class="trends card"><summary><span class="t-title">Key trends</span>'
-        f'<span class="t-count">{many}</span></summary>'
-        f'<ul class="t-list">{"".join(rows)}</ul></details>'
+        f'{counts}</summary><ul class="t-list">{"".join(rows)}</ul></details>'
     )
+
+
+def _many(n: int, what: str) -> str:
+    return f"{n} {what}" if n == 1 else f"{n} {what}s"
 
 
 def _calls(n: int) -> str:
@@ -431,7 +492,7 @@ def _conversations(evidence: dict) -> str | None:
 
 def about(evidence: dict, org_name: str, recorded_at: str) -> str:
     """Where and when the run was, what it placed and what it cost, and the ids to look its calls
-    up by: the footer."""
+    up by: the footer. How the cost is counted is in the How it works sheet."""
     cost, calls = obj(evidence["cost"]), obj(evidence.get("calls"))
     money = f"{cost['actualUsd']:.2f} USD of a {cost['capUsd']:.2f} USD cap"
     placed = " of ".join(
@@ -463,4 +524,17 @@ def about(evidence: dict, org_name: str, recorded_at: str) -> str:
             else ""
         )
         + "</footer>"
+    )
+
+
+def profile(evidence: dict) -> str:
+    """The voice scores across the run, for the How it works sheet: the shape and its legend."""
+    means, bars = obj(evidence.get("scoreMeans")), obj(evidence.get("scoreBars"))
+    calls = [obj(c) for s in objects(evidence["scenarios"]) for c in objects(s.get("scores"))]
+    drawn = radar.svg(means, bars, calls)
+    if not drawn:
+        return ""
+    return (
+        f'<figure class="rd">{drawn}<figcaption>{radar.legend(means, bars, calls)}'
+        "</figcaption></figure>"
     )

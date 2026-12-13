@@ -2,8 +2,9 @@
 this report's own files (ui/voice-report), inlined; content sits on solid
 rounded surfaces, and only what floats (the brand bar's groups, the result dock) is glass.
 
-The stylesheet and the one script are inlined too. The script is the player's: it draws each
-recording's two sides as lanes and lets a reader seek. It fetches nothing from a network and
+The stylesheet and the one script are inlined too. The script opens the How it works sheet
+(voice_report_method) and is the player's: it draws each recording's two sides as lanes and lets
+a reader seek. It fetches nothing from a network and
 reads no evidence; without it each recording keeps the browser's own player. A copy of this tool
 without the fonts falls back to system fonts. The file carries no logo: this is not an official
 Genesys product."""
@@ -43,6 +44,6 @@ def style() -> str:
 
 @cache
 def script() -> str:
-    """The player (ui/voice-report/player.js): inline, so "</" may not close its element
-    early."""
+    """The player and the How it works sheet's opener (ui/voice-report/player.js): inline, so
+    "</" may not close its element early."""
     return (_OWN / "player.js").read_text(encoding="utf-8").replace("</", "<\\/")
