@@ -68,6 +68,7 @@ _RESULT_ALLOWED = (*_RESULT_KEYS, "turn", "quote")
 _CUSTOMER_KEYS = ("ok", "why")
 _STRAIGHT = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 _AROUND = "\"'`«» "
+_ENDS = _AROUND + ".,;:!?…"  # set aside at the ends of a quote and of each part around "..."
 _ELLIPSIS = re.compile(r"\.\.\.|…")
 
 
@@ -328,8 +329,11 @@ def ava_text(turn: Mapping) -> str:
 
 
 def found_in(quote: str, text: str) -> bool:
-    """Whether `quote` is in `text` (the module's docstring says how it is read)."""
-    pieces = [p for p in (_key(p) for p in _ELLIPSIS.split(_key(quote))) if p]
+    """Whether `quote` is in `text` (the module's docstring says how it is read). The punctuation
+    at the ends of the quote, and of each part around "...", is set aside: a judge that shortens
+    "Quel jour vous conviendrait pour cet appel?" to «Quel jour vous conviendrait?» quotes words
+    the AVA said."""
+    pieces = [p for p in (_key(p).strip(_ENDS) for p in _ELLIPSIS.split(_key(quote))) if p]
     if not pieces:
         return False
     said, at = _key(text), 0
