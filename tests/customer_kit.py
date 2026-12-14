@@ -1,13 +1,14 @@
 """A made-up project folder for the customer report's tests: an AVA's Voice test record as
 voice_results writes it, its golden test set, and its round's own files (the scorecard's gaps
-measured on the recording and each call's evidence pack). Every name, id and number is invented."""
+measured on the recording and each call's evidence pack); with_sms adds an SMS test record as
+sms_finish writes it and its conversation files. Every name, id and number is invented."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from testing_harness.project import Org, Project, save
+from testing_harness.project import Org, Project, load, save
 
 AVA, OTHER, ROUND = "orders", "billing", "R01"
 AT = "2026-12-14T03:30:00Z"  # the evening of the 13th in New York
@@ -145,4 +146,123 @@ def folder(tmp_path: Path, *, files: bool = True, **over) -> Path:
         for slot, gaps in GAPS.items()
     ]  # fmt: skip
     (rounds / "scorecard.json").write_text(json.dumps({"attempts": attempts}))
+    return at
+
+
+# --- an SMS test --------------------------------------------------------------------------------
+
+SMS_AT = "2026-12-14T04:10:00Z"  # the evening of the 13th in New York
+# What the round's conversations hold that the report must never show.
+SMS_INTERNAL = ("conv-sms-", "lookup_order", "NW-1001", "int-0001", "flow-0001", "bot-0001",
+                "judge-model-x", "sms/", ".json", "S1")  # fmt: skip
+TRACKED = {
+    "scenarioId": "s-track-order",
+    "attempt": 1,
+    "conversationId": "conv-sms-0001",
+    "turns": [
+        {"user": "Where is my parcel?", "reply": "Hello! It arrives Tuesday.",
+         "replies": ["Hello!", "It arrives Tuesday."], "calls": [], "next": "Waiting"},
+        {"user": "Thanks", "reply": "Thanks for calling Northwind.",
+         "replies": ["Thanks for calling Northwind."],
+         "calls": [{"tool": "lookup_order", "input": {"order": "NW-1001"},
+                    "output": {"status": "shipped"}}],
+         "next": "Exit"},
+    ],
+    "verdict": {
+        "status": "fail",
+        "summary": "It gave a date it never checked (conversation conv-sms-0001).",
+        "results": [
+            {"result": "tools", "verdict": "fail", "why": "No tool was called first.",
+             "forcedBy": ["The AVA gave a delivery date before looking the order up."],
+             "unverified": False},
+            {"result": "answer", "verdict": "fail",
+             "why": "It gave a date it never checked (conversation conv-sms-0001). More.",
+             "forcedBy": [], "unverified": False},
+            {"result": "tone", "verdict": "fail", "why": "Friendly.",
+             "forcedBy": ["voice wording in text 2: Thanks for calling"], "unverified": False},
+        ],
+        "judged": [{"id": "S1", "verdict": "fail"}],
+    },
+}  # fmt: skip
+HOURS = {
+    "scenarioId": "s-opening-hours",
+    "attempt": 1,
+    "conversationId": "conv-sms-0002",
+    "turns": [{"user": "When are you open?", "reply": "We open at 9.", "replies": ["We open at 9."],
+               "calls": [], "next": "Exit"}],
+    "verdict": {
+        "status": "pass",
+        "summary": "Clear and short.",
+        "results": [
+            {"result": name, "verdict": "pass", "why": "Fine.", "forcedBy": [], "unverified": False}
+            for name in ("tools", "answer", "tone")
+        ],
+    },
+}  # fmt: skip
+CANCEL = {
+    "scenarioId": "s-cancel-order",
+    "attempt": 1,
+    "conversationId": "conv-sms-0003",
+    "turns": [{"user": "Please cancel my order.", "reply": "", "replies": [""], "calls": [],
+               "next": "Waiting"}],
+    "verdict": None,
+}  # fmt: skip
+
+
+def sms_entry(data: dict, status: str, ava: str = AVA, **over) -> dict:
+    """A conversation as sms_finish writes it into the record: ids, its result, its file."""
+    held = {
+        "scenarioId": data["scenarioId"],
+        "attempt": data["attempt"],
+        "conversationId": data["conversationId"],
+        "status": status,
+        "stop": "done",
+        "file": f"sms/{ava}/{ROUND}/{data['scenarioId']}-a1.json",
+        "verdict": {"status": status} if data["verdict"] else None,
+        "judgedBy": "judge-model-x" if data["verdict"] else None,
+    }
+    if not data["verdict"]:
+        held["why"] = "no verdict was given"
+    return {**held, **over}
+
+
+def sms_evidence(entries: list[dict]) -> dict:
+    statuses = [e["status"] for e in entries]
+    return {
+        "round": ROUND,
+        "mode": "played",
+        "customer": "an AI customer",
+        "judgedBy": ["judge-model-x"],
+        "version": "4",
+        "attempts": 1,
+        "integrationId": "int-0001",
+        "flowId": "flow-0001",
+        "botFlowId": "bot-0001",
+        "scenarios": [e["scenarioId"] for e in entries],
+        "critical": [],
+        "conversations": entries,
+        "passed": statuses.count("pass"),
+        "failed": statuses.count("fail"),
+        "notJudged": statuses.count("not_judged"),
+        "reason": None,
+        "summary": "SMS test round R01",
+    }
+
+
+def with_sms(at: Path, ava: str = AVA, entries: list[dict] | None = None) -> Path:
+    """The project folder `at` with an SMS test of `ava` recorded and its conversation files
+    written: by default one failed, one passed and one not judged."""
+    files = [(TRACKED, "fail"), (HOURS, "pass"), (CANCEL, "not_judged")]
+    held = entries or [sms_entry(data, status, ava) for data, status in files]
+    rounds = at / "sms" / ava / ROUND
+    rounds.mkdir(parents=True, exist_ok=True)
+    for data, _ in files:
+        (rounds / f"{data['scenarioId']}-a1.json").write_text(json.dumps(data))
+    project_ = load(at / "project.json")
+    passed = all(e["status"] == "pass" for e in held)
+    project_, _ = project_.append(
+        ava=ava, org="test", stage="SMS test", passed=passed, evidence=sms_evidence(held),
+        at=SMS_AT,
+    )  # fmt: skip
+    save(at / "project.json", project_)
     return at

@@ -1,6 +1,6 @@
 """`th <PROJECT> customer-report`: the page in projects/<ID>/reports/customer-<day>.html and its
 PDF beside it, each path printed; refused, with nothing written, for an AVA the project does not
-have, a project with no voice test, or a place it may not write. No browser runs here."""
+have, a project with no voice or SMS test, or a place it may not write. No browser runs here."""
 
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pytest
 
-from customer_kit import folder, project
+from customer_kit import OTHER, folder, project, with_sms
 from testing_harness import cli, customer_pdf, days
 from testing_harness.project import Project, save
 
@@ -58,7 +58,7 @@ def test_no_pdf_writes_the_html_alone(tmp_path, capsys, monkeypatch):
     ("args", "why"),
     [
         (["--ava", "nope"], "no AVA 'nope' in the project"),
-        (["--ava", "billing"], "billing has a voice test recorded yet"),
+        (["--ava", "billing"], "billing has no voice or SMS test recorded yet"),
     ],
 )
 def test_an_unknown_or_untested_ava_is_refused(tmp_path, capsys, args, why):
@@ -73,7 +73,7 @@ def test_an_unknown_or_untested_ava_is_refused(tmp_path, capsys, args, why):
     assert not (tmp_path / "projects" / "NORTHWIND-01" / "reports").exists()
 
 
-def test_a_project_with_no_voice_test_is_refused(tmp_path, capsys):
+def test_a_project_with_no_voice_or_sms_test_is_refused(tmp_path, capsys):
     # Arrange
     at = tmp_path / "projects" / "NORTHWIND-01"
     at.mkdir(parents=True)
@@ -84,7 +84,20 @@ def test_a_project_with_no_voice_test_is_refused(tmp_path, capsys):
     code = _run(tmp_path)
 
     # Assert
-    assert code == 2 and "no AVA of the project has a voice test" in capsys.readouterr().err
+    assert code == 2 and "no AVA of the project has a voice or SMS test" in capsys.readouterr().err
+
+
+def test_an_ava_tested_by_text_alone_gets_its_report(tmp_path, capsys):
+    # Arrange
+    with_sms(folder(tmp_path), OTHER)
+
+    # Act
+    code = _run(tmp_path, "--ava", OTHER, "--no-pdf")
+
+    # Assert
+    written = next((tmp_path / "projects" / "NORTHWIND-01" / "reports").glob("customer-*.html"))
+    assert code == 0 and "Billing Desk" in written.read_text()
+    assert "each voice call and text conversation" in capsys.readouterr().out
 
 
 def test_a_report_folder_reached_through_a_link_is_refused(tmp_path, capsys):

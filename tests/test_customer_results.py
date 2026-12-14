@@ -239,7 +239,7 @@ def test_a_round_folder_reached_through_a_link_is_never_read(tmp_path):
     assert held["timing"]["gap90"] is None and held["scenarios"][0]["calls"] == []
 
 
-def test_an_ava_with_no_test_is_left_out_and_its_sms_slot_is_empty_until_sms_testing(tmp_path):
+def test_an_ava_with_no_test_is_left_out_and_its_sms_slot_is_empty_with_no_sms_test(tmp_path):
     # Act
     held = customer_copy.results_only(project(), folder(tmp_path))
 

@@ -132,7 +132,7 @@ def sms_why(
         why = _text((verdict or {}).get("reason")) or _text(unjudged_why)
         if why is None and _never_answered(turns):
             why = "the AVA never answered a text"
-        return "Not judged" + (f": {why}" if why else "") + "."
+        return _stop("Not judged" + (f": {why}" if why else ""))
     if not isinstance(verdict, dict):
         return first_sentence(unjudged_why)
     judged = any(j.get("verdict") == "fail" for j in _objects(verdict.get("judged")))

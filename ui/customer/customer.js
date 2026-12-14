@@ -248,7 +248,8 @@ function turns(held, caller) {
 }
 
 // The latest SMS test, when the report has one (the AVA's `sms` slot): each conversation failures
-// first, its three results with why, and the texts of one that did not pass.
+// first, its three results with why, and the texts of one that did not pass. A conversation that
+// was not judged says why above its results: no result says it.
 function smsPart(s, anchor) {
   if (!obj(s)) return null;
   return [upHead("Text messages" + (s.on || s.version ? ", " + when(s) : "")),
@@ -258,9 +259,9 @@ function smsPart(s, anchor) {
     list(s.conversations).map((c, i) => h("div", { class: cardClass(c.status), id: anchor + "-sms-" + (i + 1), "data-item": "true" },
       h("div", { class: "cr-card-head" }, h("h4", null, c.title || "A test scenario"), result(c.status)),
       c.opening ? h("span", { class: "cr-quote" }, "“" + c.opening + "”") : null,
+      c.why && (!list(c.results).length || (c.status !== "fail" && c.status !== "pass")) ? h("p", { class: "cr-why" }, c.why) : null,
       list(c.results).length ? h("ul", { class: "cr-results" }, list(c.results).map((r) => h("li", null,
-        h("strong", null, r.name || ""), result(r.verdict), h("span", null, r.why || ""))))
-        : c.why ? h("p", { class: "cr-why" }, c.why) : null,
+        h("strong", null, r.name || ""), result(r.verdict), h("span", null, r.why || "")))) : null,
       list(c.turns).length ? evidence("Show the texts", turns(textTurns(c.turns), "Customer")) : null))];
 }
 

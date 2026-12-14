@@ -77,7 +77,7 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
         "notRun": len(shown) - len(run),
         "scenarios": failures_first(shown, lambda s: s["status"]),
         "timing": _timing(ev.get("timing"), customer_calls.pooled_p90(calls, slots)),
-        "firstReply": _first_reply(ev.get("experience")),
+        "firstReply": first_reply(ev.get("experience")),
     }
 
 
@@ -127,7 +127,7 @@ def _found(s: Mapping) -> list[str]:
 def voice_said(text: str) -> str | None:
     """A voice finding as a customer reads it: an expectation not met, or not judged on the call,
     a score under its bar in words, never an id of a call or of a conversation."""
-    said = _plain(text).replace(" (all must)", "").strip()
+    said = plain_text(text).replace(" (all must)", "").strip()
     expected = _EXPECTED.match(said)
     if expected:
         lead = "Not judged on this call: " if expected.group(1) else "Expected, not met: "
@@ -201,8 +201,8 @@ def _golden_names(folder: Path, key: str) -> dict[str, tuple[str, str | None]]:
 
 def _from_id(scenario: str) -> str:
     """A scenario the test set gives no title, by its id in words: "s-next-appointment" is "Next
-    appointment"."""
-    bare = re.sub(r"^(?:s|uat|sc)[-_]", "", scenario, flags=re.I)
+    appointment", "sms-late-delivery" is "Late delivery"."""
+    bare = re.sub(r"^(?:s|uat|sc|sms)[-_]", "", scenario, flags=re.I)
     words = " ".join(re.split(r"[-_\s]+", bare)).strip()
     return words[:1].upper() + words[1:] if words else A_TEST
 
@@ -227,7 +227,7 @@ def _seconds(ms: object) -> float | None:
     return round(ms / 1000, 1) if isinstance(ms, int | float) and not isinstance(ms, bool) else None
 
 
-def _first_reply(experience: object) -> dict | None:
+def first_reply(experience: object) -> dict | None:
     """How many calls' first reply acted on the caller's first words, when the round measured it
     (an `experience` roll-up with firstReplyActs n of m); None otherwise."""
     if not isinstance(experience, Mapping):
@@ -240,7 +240,7 @@ def _first_reply(experience: object) -> dict | None:
     return {"acted": acts.get("n"), "of": acts["of"], "askedAgain": again}
 
 
-def _plain(text: object) -> str:
+def plain_text(text: object) -> str:
     """A sentence with no conversation, call or other id."""
     return _UUID.sub("", _INTERNAL.sub("", str(text or ""))).strip()
 

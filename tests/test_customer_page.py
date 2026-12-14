@@ -147,3 +147,23 @@ def test_an_sms_part_in_its_slot_is_drawn_with_its_own_part_and_row(tmp_path):
     # Assert
     assert 'id="ava-1-sms"' in dom and 'href="#ava-1-sms"' in dom
     assert "Text messages" in _text(dom) and "Yes, until six." in _text(dom)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome to draw the page in")
+def test_a_conversation_not_judged_shows_why_above_its_results(tmp_path):
+    # Arrange
+    held = customer_copy.results_only(project(), folder(tmp_path))
+    sms = {"on": "2026-12-12", "status": "incomplete", "passed": 0, "of": 1, "conversations": [
+        {"title": "Opening hours", "status": "not judged",
+         "why": "Not judged: the customer went off script.",
+         "results": [{"name": "Answer", "verdict": "fail", "why": "It gave no hours."}],
+         "turns": [{"caller": "Open today?", "ava": "Hello!"}]}]}  # fmt: skip
+    held["avas"][0] = {**held["avas"][0], "sms": sms}
+    held["avas"][0]["glance"] = customer_copy.customer_results.glance(held["avas"][0])
+
+    # Act
+    text = _text(_drawn(tmp_path, customer_page.render(held, "2026-12-14")))
+
+    # Assert
+    part = text[text.index("Text conversations with the AVA") :]
+    assert part.index("Not judged: the customer went off script.") < part.index("It gave no hours.")

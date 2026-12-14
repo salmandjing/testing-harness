@@ -343,10 +343,12 @@ round with `--round`. This is the tool's only report: the bundled CLI's own is n
 a customer, `uv run th <ID> customer-report` writes `reports/customer-<day>.html` in the project
 folder and a PDF beside it (printed by Chrome or Chromium on your machine, in a profile of its
 own; without one, open the HTML and use Save as PDF; `--no-pdf` skips it). It covers the latest
-voice test of each AVA (`--ava` for one; `--out` for another file). A summary comes first: each
+voice test and the latest SMS test of each AVA (`--ava` for one; `--out` for another file). A summary comes first: each
 kind of test with its result, then what to look at first, failures first, a reason shared by
 several scenarios said once. Then each scenario, named by your test set's title and its first
-caller line, with its result and why; what was said on each call is folded under it. A contents
+caller line, with its result and why; what was said on each call is folded under it. Each text
+conversation follows the same way, with its three results (Tools, Answer, Tone), each with why,
+and the texts of one that did not pass folded under it (never what a tool was sent or returned). A contents
 list sits beside the page (folded on a phone). It holds no cost or cap, model, recording,
 conversation or org id, file path or tool data, and a voice score only as a finding that it fell
 under its bar. It is made from the project file and the round's files on your machine; nothing
@@ -400,7 +402,9 @@ uv run th ACME-01 sms-cleanup --ava appointments --confirm-delete
 ```
 
 `--inbound-flow "<name or id>"` on `sms-enable` texts through your own inbound message flow
-instead of one the tool makes: it is used as it is, never changed or deleted. Without
+instead of one the tool makes: it is used as it is, never changed or deleted. An AVA behind a
+digital bot flow is reached too; its start values go in with `--input NAME=EXPRESSION` (one per
+value) and its language with `--language` (default `en-us`) on `sms-enable`. Without
 `--scripted`, the round is played: a Claude subagent plays each customer from its brief, one text
 at a time (`sms-turn`, then `sms-close`), adapting to what the AVA asks. With Claude Code,
 `/sms-test` walks you through either mode, customers and judges included.
@@ -423,7 +427,7 @@ only, and its judge briefs to the Claude session you run it in.
 | `monitor-target` | name the AVA to monitor and find its bot flows | no |
 | `monitor`, `view`, `alerts`, `facts` | the snapshot, the dashboard, alert rules, cost facts | no |
 | `voice-target`, `voice-golden`, `voice-estimate`, `voice-report` | name the AVA, check the test set, the free estimate, the results file | no |
-| `customer-report` | the latest voice test of each AVA as an HTML page and a PDF to send a customer | no |
+| `customer-report` | the latest voice and SMS test of each AVA as an HTML page and a PDF to send a customer | no |
 | `voice-reuse` | what voice-enable would reuse in the org and what it would make | no |
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |

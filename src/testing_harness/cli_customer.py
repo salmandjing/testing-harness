@@ -1,10 +1,11 @@
-"""The customer report: the latest voice test of each AVA as one HTML page and a PDF to send the
-customer. Free: it reads the project file and the rounds' own files on this machine, and reaches
-no org and no one else.
+"""The customer report: the latest voice test and SMS test of each AVA as one HTML page and a PDF
+to send the customer. Free: it reads the project file and the rounds' own files on this machine,
+and reaches no org and no one else.
 
-    customer-report   a summary first, then each AVA's voice calls, each with why it got its
-                      result and, folded away, what was said on each call (nothing internal:
-                      no cost, model, recording, id, file path, score or tool data)
+    customer-report   a summary first, then each AVA's voice calls and text conversations, each
+                      with why it got its result and, folded away, what was said or texted
+                      (nothing internal: no cost, model, recording, id, file path, score or
+                      tool data)
 
 The page goes in projects/<ID>/reports/customer-<day>.html, the PDF beside it when this machine
 has Chrome or Chromium (--no-pdf: the HTML alone).
@@ -23,8 +24,8 @@ from testing_harness.cli import EXIT_OK, Context, Refused
 
 REPORTS = "reports"  # the report's folder in the project folder
 WHAT = (
-    "the test results to send the customer (a summary, then each voice call with why each result "
-    "was given; nothing internal)"
+    "the test results to send the customer (a summary, then each voice call and text conversation "
+    "with why each result was given; nothing internal)"
 )
 
 
@@ -32,8 +33,8 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
     del common  # the report reads every org's records: no --org
     made = commands.add_parser(
         "customer-report",
-        help="the latest voice test of each AVA as an HTML page and a PDF to send the customer: "
-        "free, reads the project and its rounds",
+        help="the latest voice and SMS test of each AVA as an HTML page and a PDF to send the "
+        "customer: free, reads the project and its rounds",
     )
     made.add_argument("--ava", help="only this AVA (its key in the project)")
     made.add_argument(
@@ -61,8 +62,11 @@ def _report(ctx: Context) -> int:
     folder = ctx.folder.resolve()
     payload = customer_copy.results_only(project, folder, only)
     if not payload["avas"]:
-        whose = f"{only} has" if only else "no AVA of the project has"
-        raise Refused(f"{whose} a voice test recorded yet: voice-test runs one")
+        whose = f"{only} has no" if only else "no AVA of the project has a"
+        raise Refused(
+            f"{whose} voice or SMS test recorded yet: voice-test runs a voice test, sms-round "
+            "an SMS one"
+        )
     day = days.local_today()
     out = Path(ctx.args.out) if ctx.args.out else _default(folder, day)
     try:

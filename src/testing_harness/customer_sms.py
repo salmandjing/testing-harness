@@ -1,0 +1,155 @@
+"""The customer report's SMS part (customer_copy.sms_part): an AVA's latest SMS test in the words a
+customer reads.
+
+Picked by name, as the voice part is (customer_results): a conversation is named by the golden
+test set's title for its scenario and the customer's first text; its result by its word and one
+sentence why, with its three results (Tools, Answer, Tone) each with its own. For one that did
+not pass, its texts: what the customer and the AVA wrote, never a tool's name, inputs or results.
+Never a conversation, integration or flow id, a model, a file path or a score.
+
+The record (sms_finish) holds ids, counts and results; the words are in the round's conversation
+files on this machine, read only from the project's sms/ folder, never through a link out of it.
+A conversation whose file is not there shows its result without the reasons and the texts."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+
+from testing_harness import sms_files, sms_why
+from testing_harness.customer_results import (
+    FAIL,
+    PASS,
+    Names,
+    failures_first,
+    first_reply,
+    first_sentence,
+    local_day,
+    plain_text,
+    scenarios_status,
+)
+from testing_harness.project import Project, Record
+from testing_harness.sms_ids import SMS_TEST_STAGE
+from testing_harness.sms_judge_prompt import RESULT_LABELS
+from testing_harness.voice_report_bits import objects, plain
+
+NOT_JUDGED = "not judged"
+# A fail the judge rested on a quote not found in the texts: it never decides a result alone.
+UNVERIFIED_WHY = "The judge's quote for this was not found in the texts, so it is not counted."
+# A text finding (sms_checks), as code words it: "voice wording in text 2: Thanks for calling".
+_FINDING = re.compile(r"^(voice wording|long|markdown) in text (\d+)(?:: (.+?))?\.?$", re.I | re.S)
+_FINDING_SAID = {
+    "voice wording": "Text {n} uses phone wording",
+    "long": "Text {n} is long for a text message",
+    "markdown": "Text {n} has formatting a phone shows as symbols",
+}
+
+
+def latest(project: Project, key: str) -> Record | None:
+    """The AVA's latest SMS test record, in any org; None when it has none."""
+    found = [r for r in project.records if r.stage == SMS_TEST_STAGE and r.ava == key]
+    return found[-1] if found else None
+
+
+def sms(project: Project, key: str, folder: Path) -> dict | None:
+    """The AVA's latest SMS test: when and on which version, its counts, and each conversation
+    failures first (title, first text, result, why, the three results with theirs and, when it
+    did not pass, its texts); None for an AVA with no SMS test."""
+    record = latest(project, key)
+    if record is None:
+        return None
+    ev = record.evidence
+    named = Names(folder, key)
+    shown = [_conversation(named, entry, folder) for entry in objects(ev.get("conversations"))]
+    return {
+        "on": local_day(record.at),
+        "version": plain(ev.get("version")),
+        "status": scenarios_status(shown),
+        "passed": sum(1 for c in shown if c["status"] == PASS),
+        "of": len(shown),
+        "conversations": failures_first(shown, lambda c: c["status"]),
+        "firstReply": first_reply(ev.get("experience")),
+    }
+
+
+def _conversation(named: Names, entry: Mapping, folder: Path) -> dict:
+    scenario = str(entry.get("scenarioId") or "")
+    status = str(entry.get("status") or "").replace("_", " ")
+    data = _file(folder, entry)
+    verdict = data.get("verdict") if isinstance(data.get("verdict"), dict) else None
+    why = sms_why.sms_why(status, verdict, entry.get("why"), data.get("turns"))
+    shown = {
+        "title": named.title(scenario),
+        "opening": named.opening(scenario),
+        "status": status,
+        "why": said(why) if why else None,
+        "results": results(verdict),
+    }
+    if status != PASS:
+        shown["turns"] = texts(data.get("turns"))
+    return shown
+
+
+def _file(folder: Path, entry: Mapping) -> dict:
+    """The conversation's file when it is a .json under the project's sms/ folder, reached with
+    no link out of it; else {}."""
+    ref = str(entry.get("file") or "")
+    root = Path(folder) / sms_files.FOLDER
+    if not ref.endswith(".json") or root.is_symlink() or not root.is_dir():
+        return {}
+    target = Path(folder) / ref
+    try:
+        resolved = target.resolve(strict=True)
+    except OSError:
+        return {}
+    if target.is_symlink() or not resolved.is_relative_to(root.resolve()):
+        return {}
+    return sms_files.load(resolved) or {}
+
+
+def results(verdict: Mapping | None) -> list[dict]:
+    """Tools, Answer and Tone, each with its word and why: what code failed it on first, else the
+    judge's sentence. A fail of the judge's own on a quote not found in the texts (unverified) is
+    not judged, as it is for the conversation's own result. [] for no verdict."""
+    out = []
+    for item in objects(verdict.get("results")) if isinstance(verdict, Mapping) else []:
+        name = RESULT_LABELS.get(str(item.get("result")))
+        if name is None:
+            continue
+        forced = [w for w in item.get("forcedBy") or [] if isinstance(w, str) and w]
+        word = str(item.get("verdict") or "").replace("_", " ")
+        if word == FAIL and item.get("unverified") is True and not forced:
+            out.append({"name": name, "verdict": NOT_JUDGED, "why": UNVERIFIED_WHY})
+            continue
+        out.append(
+            {"name": name, "verdict": word, "why": said(forced[0] if forced else item.get("why"))}
+        )
+    return out
+
+
+def said(text: object) -> str | None:
+    """An SMS reason as a customer reads it: a text finding in words (with the phone wording it
+    used), else its first sentence, with no id of a conversation."""
+    held = plain_text(text)
+    found = _FINDING.match(held)
+    if not found:
+        return first_sentence(held)
+    kind, number, quote = found.group(1).lower(), found.group(2), found.group(3)
+    base = _FINDING_SAID[kind].format(n=number)
+    if kind == "voice wording" and quote and quote.strip():
+        return f'{base}: "{quote.strip()}".'
+    return base + "."
+
+
+def texts(turns: object) -> list[dict]:
+    """The texts as the customer reads them: what the customer wrote and what the AVA wrote back
+    (its replies to one text joined), never what a tool was sent or returned."""
+    out = []
+    for turn in objects(turns):
+        own = turn.get("replies") or [turn.get("reply")]
+        replies = [r.strip() for r in own if isinstance(r, str) and r.strip()]
+        user = turn.get("user")
+        out.append({"caller": user if isinstance(user, str) else None,
+                    "ava": "\n".join(replies) or None})  # fmt: skip
+    return out
