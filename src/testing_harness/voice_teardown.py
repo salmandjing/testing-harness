@@ -35,6 +35,7 @@ from __future__ import annotations
 import shutil
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from testing_harness import voice_cleaned, voice_config, voice_state
@@ -117,8 +118,10 @@ def cleanup(
             f"nothing was set up in {plan.org}{f' for AVA {ava}' if ava else ''}: no Voice setup "
             "is recorded there since its last voice cleanup"
         )
-    slugs, rebuilt = _ready(workspace, plan, session.org_id)
+    ready = _Readied()
     try:
+        _ready(workspace, plan, session.org_id, ready)
+        slugs = ready.slugs
         note = _checked(cli, slugs, plan)
         sent = note is None and bool(slugs)  # teardown --confirm-delete is sent
         fate, torn = {}, []
@@ -127,11 +130,11 @@ def cleanup(
         fate = {**fate, **delete_own(cli, _own(plan, fate))}
         if sent:
             fate = _verified(cli, slugs, fate)
-    finally:
-        _drop(rebuilt)
-        _show(workspace, [slug for slug in slugs if slug not in rebuilt], plan)
+    finally:  # however it ends, part way through _ready included
+        _drop(ready.rebuilt)
+        _show(workspace, ready.marked, plan)
     gone = {object_id for object_id, why in fate.items() if why is None}
-    for slug in (s for s in slugs if s not in rebuilt):
+    for slug in ready.marked:
         folder = voice_state.suite_dir(workspace, slug)
         voice_state.write_config(
             folder, voice_config.forgotten(voice_state.read_config(folder), gone)
@@ -214,11 +217,22 @@ def _own(plan: Plan, fate: dict) -> list[Own]:
 # --- the workspace, rechecked against the records ---------------------------------------------
 
 
-def _ready(workspace: Path, plan: Plan, org_id: str) -> tuple[list[str], dict[str, Path]]:
+@dataclass
+class _Readied:
+    """What _ready has done so far, kept as it goes, so every way out of the cleanup undoes it (a
+    stop part way through _ready included): the slugs teardown runs on, the config.json files it
+    re-marked (_show puts their flow ids back), and those it rebuilt from the records (removed)."""
+
+    slugs: list[str] = field(default_factory=list)
+    marked: list[str] = field(default_factory=list)
+    rebuilt: dict[str, Path] = field(default_factory=dict)
+
+
+def _ready(workspace: Path, plan: Plan, org_id: str, ready: _Readied) -> None:
     """Each AVA's config.json re-marked from the records for teardown, or rebuilt from them when
-    it is gone: the slugs teardown runs on, and what to remove after (the rebuilt files). Refused
-    first, with nothing written, when a config.json names another org. Either way the file holds
-    no id of a flow of the org a line runs through (plan.existing), until _show."""
+    it is gone, each kept in `ready` as it goes. Refused first, with nothing written, when a
+    config.json names another org. Either way the file holds no id of a flow of the org a line
+    runs through (plan.existing), until _show."""
     configs = {}
     for ava in sorted(plan.lanes):
         folder = voice_state.suite_dir(workspace, ava)
@@ -231,19 +245,18 @@ def _ready(workspace: Path, plan: Plan, org_id: str) -> tuple[list[str], dict[st
                     "project's records set voice testing up: config.json disagrees with the "
                     "project's records, so nothing was deleted"
                 )
-    slugs, rebuilt = [], {}
     for ava in sorted(plan.lanes):
         folder = voice_state.suite_dir(workspace, ava)
         found = _made(plan, ava)
         if ava in configs:
+            ready.marked.append(ava)  # before the write: _show only fills an id the file lacks
             marked = voice_config.for_cleanup(configs[ava], plan.deletable)
             voice_state.write_config(folder, voice_config.hidden(marked, plan.existing))
         elif any(key in found for key in _TORN_DOWN):
-            rebuilt[ava] = _rebuild(folder, org_id, ava, found, plan.deletable)
+            ready.rebuilt[ava] = _rebuild(folder, org_id, ava, found, plan.deletable)
         else:
             continue  # nothing recorded that only teardown deletes
-        slugs.append(ava)
-    return slugs, rebuilt
+        ready.slugs.append(ava)
 
 
 def _made(plan: Plan, ava: str) -> dict[str, tuple[str, str]]:

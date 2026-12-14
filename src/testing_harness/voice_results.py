@@ -70,6 +70,11 @@ FAIL = voice_scores.FAIL
 SCORED = frozenset({"pass", "fail", "incomplete"})  # a scenario's statuses in scorecard.json
 EVENTS = {"silence": "silence", "barge_in": "interruption"}  # an extra's voice event, in words
 END_STATES = frozenset({"escalated", "contained", "either", "unknown"})
+# What a finding about how a call sounded is about, said once under a result with a call in it.
+TEST_LINE = (
+    "A finding about the voice, an interruption or dead air is about the test line these calls "
+    "came in on, which may differ from the line the AVA's callers reach."
+)
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
 
 
@@ -483,7 +488,8 @@ def _formats(evidence: dict) -> str:
 
 def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = None) -> list[str]:
     """The result, each scenario (under one that did not pass, its checked findings, then its
-    judged ones under their heading, each with its conversation), what was held back, the round's
+    judged ones under their heading, each with its conversation), what was held back, what a
+    finding about how a call sounded is about (TEST_LINE, when a scenario ran), the round's
     timing on one line, estimate, cap and actual on one line, then `spent` (what voice tests have
     cost the project so far, voice_spent) when given, where the report is, and where the
     `recorded` calls' recordings are, when the evidence names their folder."""
@@ -495,6 +501,7 @@ def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = No
     for scenario in evidence["scenarios"]:
         out += _scenario_lines(scenario)
     out += _held_back(evidence)
+    out += [TEST_LINE] if any(s["status"] != NOT_RUN for s in evidence["scenarios"]) else []
     timed = voice_timing.line(evidence.get("timing"))
     out += [timed] if timed else []
     cost = evidence["cost"]

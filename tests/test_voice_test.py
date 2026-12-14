@@ -304,6 +304,15 @@ SPENT_SO_FAR = "Spent on voice tests in this project so far"
 NOT_THE_BILL = "Computed at list prices, not the bill."
 
 
+def test_the_estimate_says_the_org_s_byoc_cloud_minutes_are_in_no_figure_before_the_bill_line(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    assert _voice(monkeypatch, tmp_path, folder, root, _run_fake(folder), *ESTIMATE) == 0
+    said = _out(capsys).splitlines()
+    byoc = voice_test.BYOC_MINUTES
+    assert said.count(byoc) == 1 and said[said.index(voice_test.FIGURES) - 1] == byoc
+
+
 def test_the_estimate_says_what_voice_tests_cost_in_this_project_right_after_its_figures(
     tmp_path, folder, root, monkeypatch, capsys
 ):

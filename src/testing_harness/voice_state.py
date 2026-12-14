@@ -154,10 +154,31 @@ def line_removed(record: Record) -> bool:
 def line(project: Project, ava: str, org: str) -> dict | None:
     """The line this AVA's voice testing is set up on in `org` since its last passing cleanup:
     the `line` of its latest setup record that runs through an existing flow, TEMPLATE_LINE when
-    none does, None when nothing is set up (a failed setup counts: it may have made objects) or
-    a --line-only cleanup removed the line and no setup came after it."""
-    setups = [s for s in set_up(project, org).get(ava, []) if not line_removed(s)]
+    none does, None when nothing is set up (a failed setup counts when it may have made objects:
+    one that holds only its line's own named flows, a dry run refused, set nothing up) or a
+    --line-only cleanup removed the line and no setup came after it."""
+    setups = [
+        s for s in set_up(project, org).get(ava, []) if not line_removed(s) and holds_something(s)
+    ]
     return line_of(setups) if setups else None
+
+
+def held(record: Record) -> dict[str, str]:
+    """The objects a setup record holds, by OBJECTS key to id, less the flows of the org its line
+    names (used as they are, never made): what may be in the org because of that setup."""
+    objects = record.evidence.get("objects") or {}
+    named = flows_of(record.evidence.get("line"))
+    return {
+        key: str(value)
+        for key, value in objects.items()
+        if value and key in OBJECTS and str(value) != named.get(key)
+    }
+
+
+def holds_something(record: Record) -> bool:
+    """Whether a setup record says something of it may be in the org: an object other than its
+    line's own named flows, or something it made."""
+    return bool(held(record)) or bool(record.evidence.get("created"))
 
 
 def line_of(setups: list[Record]) -> dict:
@@ -230,9 +251,9 @@ def unfound(project: Project, ava: str, org: str) -> set[str]:
 
 def remains(project: Project, org: str) -> bool:
     """Whether any AVA lane of `org` still has voice objects: a setup since its last voice cleanup
-    recorded one. The project's own cleanup names them (it deletes none) and voice-cleanup lists
-    them."""
-    return any(recorded(setups) for setups in set_up(project, org).values())
+    recorded one other than the flows of the org its line names (held). The project's own cleanup
+    names them (it deletes none) and voice-cleanup lists them."""
+    return any(held(s) for setups in set_up(project, org).values() for s in setups)
 
 
 def append(

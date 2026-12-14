@@ -597,6 +597,24 @@ def test_the_lines_give_the_result_each_scenario_the_cost_and_the_report(tmp_pat
     assert lines[-1] == "Report: voice/report.html"
 
 
+def test_the_lines_say_once_that_how_a_call_sounded_is_about_the_test_line(tmp_path):
+    # Arrange: a round with its calls placed, and the same with no scenario run
+    plan, round_dir = _round(tmp_path, Round(verdicts={"UAT-02-A1": {"A1": "fail"}}))
+    evidence, _ = _evidence(plan, round_dir)
+    unrun = [{**s, "status": "not run"} for s in evidence["scenarios"]]
+
+    # Act
+    lines = voice_results.lines(evidence, "fail")
+
+    # Assert: one line, after the scenarios and before the cost, never indented as a run's note
+    assert lines.count(voice_results.TEST_LINE) == 1
+    last = max(i for i, line in enumerate(lines) if line.startswith("  UAT-"))
+    cost = next(i for i, line in enumerate(lines) if line.startswith("Estimate "))
+    assert last < lines.index(voice_results.TEST_LINE) < cost
+    unrun_lines = voice_results.lines({**evidence, "scenarios": unrun}, "fail")
+    assert voice_results.TEST_LINE not in unrun_lines
+
+
 def test_the_recordings_folder_is_named_from_the_project_folder_with_its_calls(tmp_path):
     # Arrange: a round whose runner saved each call's recording.
     plan, round_dir = _round(tmp_path, Round(recorded=True), ran=["UAT-01", "UAT-02"])
