@@ -128,7 +128,12 @@ def test_the_session_is_found_by_its_conversation_and_read():
     assert back.ava_version == "3"
     assert org.asked[0] == (
         "list_bot_flow_calls",
-        {"botFlowId": "bot-flow-1", "since": SINCE, "until": UNTIL},
+        # the conversation's own span, padded: a session can end after its last text
+        {
+            "botFlowId": "bot-flow-1",
+            "since": "2026-12-11T09:59:00Z",
+            "until": "2026-12-11T10:40:00Z",
+        },
     )
     assert org.asked[1] == (
         "get_flow_execution",

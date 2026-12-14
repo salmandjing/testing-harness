@@ -202,4 +202,4 @@ def test_the_interval_spans_the_conversations():
     files = [{"started": "2026-12-11T10:01:00Z", "ended": "2026-12-11T10:03:00Z"},
              {"started": "2026-12-11T10:00:00Z", "ended": "2026-12-11T10:02:00Z"},
              {"started": None, "ended": None}]  # fmt: skip
-    assert interval(files) == ("2026-12-11T10:00:00Z", "2026-12-11T10:03:00Z")
+    assert interval(files) == ("2026-12-11T09:59:00Z", "2026-12-11T10:33:00Z")  # padded

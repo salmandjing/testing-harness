@@ -231,9 +231,27 @@ def _iso(at: datetime) -> str:
     return at.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+# A bot session's turns are listed by when they happened, its session by the session's own span,
+# which can run past the last text (a digital bot flow's session stays open until the AVA's idle
+# end). The read-back lists over a window this much wider, or the session's turns come back
+# unmatched (seen 2026-12-14: none matched in the texts' own 25 s, all in a window 12 min wider).
+BEFORE_SECONDS, AFTER_SECONDS = 60, 30 * 60
+
+
 def interval(conversations: Sequence[Mapping]) -> tuple[str, str]:
     """The (since, until) a read-back of these conversation files lists the bot flow's calls over:
-    the first start and the last end (or start) among those that ran."""
-    starts = [str(c["started"]) for c in conversations if c.get("started")]
-    ends = [str(c.get("ended") or c["started"]) for c in conversations if c.get("started")]
-    return min(starts), max(ends)
+    BEFORE_SECONDS before the first start to AFTER_SECONDS after the last end (or start) among
+    those that ran, whole seconds."""
+    starts = [_moment(str(c["started"])) for c in conversations if c.get("started")]
+    ends = [_moment(str(c.get("ended") or c["started"])) for c in conversations if c.get("started")]
+    since = min(starts).timestamp() - BEFORE_SECONDS
+    until = max(ends).timestamp() + AFTER_SECONDS
+    return _utc(since), _utc(until)
+
+
+def _moment(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def _utc(seconds: float) -> str:
+    return datetime.fromtimestamp(int(seconds), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
