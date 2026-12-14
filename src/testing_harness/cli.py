@@ -45,6 +45,7 @@ FEATURES = (
     "testing_harness.cli_monitor",
     "testing_harness.cli_view",
     "testing_harness.cli_voice",
+    "testing_harness.cli_sms",
 )
 
 
@@ -146,7 +147,7 @@ def _features() -> list:
 def parser() -> tuple[argparse.ArgumentParser, dict[str, Callable[[Context], int]]]:
     top = argparse.ArgumentParser(
         prog="th",
-        description="AVA Testing Harness: monitor a Genesys AVA's calls and voice test it.",
+        description="AVA Testing Harness: monitor a Genesys AVA's calls, and voice or SMS test it.",
     )
     top.add_argument("--version", action="version", version=f"testing-harness {__version__}")
     top.add_argument(

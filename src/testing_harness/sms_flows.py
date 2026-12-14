@@ -1,0 +1,247 @@
+"""The flows an SMS test runs through: the bot flow that carries the AVA's turns, the inbound
+message flow that hands each text to it, and their names.
+
+- **The bot flow.** The one you name with --bot-flow: found by its exact id, else its exact name
+  (any case), of type bot, published, and its published version must call the AVA named for the
+  test and no other (its configuration read, never assumed). It is used as it is: never created,
+  changed, published or deleted.
+- **The inbound message flow.** Made by sms-enable (one state: Call Bot Flow with the text as its
+  input, then Disconnect), or the customer's own one named with --inbound-flow: found the same
+  way, of type inboundshortmessage, published, and never one SMS testing created; used as it is.
+
+Each check is (passed, `ok:` or `missing:` line, facts), as the scan prints it. It reads the org
+through the org reads only."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator, Mapping
+
+from testing_harness import sms_only, sms_state
+from testing_harness.harness.client import HarnessError
+from testing_harness.org.sms_names import SMS_PREFIX
+from testing_harness.project import Project
+from testing_harness.session import Session
+
+_BOT, _MESSAGE = "bot", "inboundshortmessage"  # the Architect flow types, as list_flows gives them
+_CALLS_AVA = "CallAgenticVirtualAgentAction"
+_LISTED = 20
+DESCRIPTION = "An SMS test's entry: hands each text to the bot flow."
+Check = tuple[bool, str, dict]
+
+
+def _missing(what: str, fix: str) -> Check:
+    return False, f"missing: {what} ({fix})", {}
+
+
+def names(project: Project, ava: str, org: str) -> dict[str, str]:
+    """The integration's and the message flow's names: the SMS prefix (the mark the org's SMS
+    writes look for), the project, the org and the AVA keys, and what each is."""
+    base = f"{SMS_PREFIX}{project.id} {org} {ava}"
+    return {sms_state.INTEGRATION: f"{base} - SMS UAT", sms_state.FLOW: f"{base} - SMS Messages"}
+
+
+def _q(text: str) -> str:
+    """A YAML scalar for any text: a JSON string is a YAML double-quoted one."""
+    return json.dumps(text)
+
+
+def message_flow(name: str, bot_name: str) -> str:
+    """The inbound message flow sms-enable creates, as create_flow's Archy YAML: each text in is
+    the bot flow's input, at its latest published version; then the conversation is
+    disconnected."""
+    return f"""inboundShortMessage:
+  name: {_q(name)}
+  description: {_q(DESCRIPTION)}
+  startUpRef: /inboundShortMessage/states/state[Initial State_10]
+  defaultLanguage: en-us
+  supportedLanguages:
+    en-us:
+      defaultLanguageSkill:
+        noValue: true
+  settingsErrorHandling:
+    errorHandling:
+      disconnect:
+        none: true
+  states:
+  - state:
+      name: Initial State
+      refId: Initial State_10
+      actions:
+      - callBotFlow:
+          name: Call Bot Flow
+          inputText:
+            exp: Message.Message.body
+          exitReason:
+            noValue: true
+          intent:
+            noValue: true
+          botFlow:
+            {_q(bot_name)}:
+              ver_latestPublished:
+                none: true
+      - disconnect:
+          name: Disconnect
+"""
+
+
+def aimed(project: Project, ava: str, org: str) -> tuple[str | None, str]:
+    """The AVA an SMS test of `ava` is recorded against, (id, name): its SMS target; no id when
+    none is named yet."""
+    found = sms_only.target(project, ava, org)
+    if found is None:
+        return None, project.avas.get(ava, ava)
+    return str(found.evidence["agentId"]), str(found.evidence["agentName"])
+
+
+def _list(session: Session, flow_type: str) -> tuple[list[dict], str | None]:
+    asked = {"flowType": flow_type, "pageSize": 100, "fetchAll": True}
+    try:
+        got = session.invoke("list_flows", asked)
+    except HarnessError as exc:
+        return [], str(exc)
+    rows = got.get("items") if isinstance(got, Mapping) else None
+    return [dict(f) for f in rows or [] if isinstance(f, Mapping) and f.get("id")], None
+
+
+def _matches(flows: list[dict], wanted: str) -> list[dict]:
+    by_id = [flow for flow in flows if flow["id"] == wanted]
+    if by_id:
+        return by_id[:1]
+    return [f for f in flows if str(f.get("name") or "").casefold() == wanted.casefold()]
+
+
+def _named(flows: list[dict]) -> str:
+    more = f", and {len(flows) - _LISTED} more" if len(flows) > _LISTED else ""
+    return ", ".join(f"{f.get('name')} ({f['id']})" for f in flows[:_LISTED]) + more
+
+
+def _found(session: Session, kind: str, wanted: str, label: str, again: str) -> Check:
+    """The one published flow of `kind` with this id or name, as facts {"flow": {...}}."""
+    flows, error = _list(session, kind)
+    if error is not None:
+        return _missing(label, f"the {kind} flows of {session.org} could not be read: {error}")
+    found = _matches(flows, wanted)
+    if len(found) != 1:
+        lead = f'no {kind} flow of {session.org} has the id or the name "{wanted}"'
+        if found:
+            lead = f'{len(found)} {kind} flows of {session.org} are named "{wanted}": '
+            lead += _named(found)
+        elif flows:
+            lead += f". Its {kind} flows: {_named(flows)}"
+        return _missing(label, f"{lead}: {again}")
+    flow = found[0]
+    if not flow.get("publishedVersion"):
+        return _missing(
+            f"a published version of {flow.get('name')} ({flow['id']})",
+            "a text reaches only a published flow: its owner publishes it, this tool never does",
+        )
+    return True, "", {"flow": flow}
+
+
+def bot_check(project: Project, session: Session, ava: str, named: str | None) -> Check:
+    """The bot flow the test's texts reach: the one named, which must call the AVA the test is
+    recorded against and no other."""
+    org = session.org
+    if not named or not named.strip():
+        return _missing(
+            f"the bot flow that carries {ava}'s turns in {org}",
+            'name the bot flow that calls the AVA with --bot-flow "<name or id>"',
+        )
+    again = 'rerun with --bot-flow "<name or id>"'
+    passed, line, facts = _found(session, _BOT, named.strip(), "the bot flow named", again)
+    if not passed:
+        return passed, line, facts
+    flow = facts["flow"]
+    held = {"id": str(flow["id"]), "name": str(flow.get("name") or "")}
+    tested = aimed(project, ava, org)
+    wrong = calls_problem(session, held["id"], str(flow["publishedVersion"]), tested)
+    if wrong is not None:
+        return _missing(f"a bot flow that calls {tested[1]}", f"{held['name']}: {wrong}: {again}")
+    said = (
+        f"ok: the bot flow {held['name']} ({held['id']}) is published and calls {tested[1]}: "
+        "used as it is"
+    )
+    return True, said, {"botFlow": held, "botFlowNamed": True}
+
+
+def calls_problem(
+    session: Session, flow_id: str, version: str, tested: tuple[str | None, str]
+) -> str | None:
+    """Why a bot flow's published version may not carry a test of the AVA `tested` names, in
+    plain words; None when it calls that AVA and no other."""
+    agent_id, agent_name = tested
+    if agent_id is None:
+        return f"which AVA it should call is not known yet: sms-target names {agent_name}"
+    try:
+        got = session.invoke("get_flow_configuration", {"flowId": flow_id, "version": version})
+    except HarnessError as exc:
+        return f"its published version {version} could not be read ({exc}): it is never assumed"
+    held = got.get("configuration") if isinstance(got, Mapping) else None
+    if not isinstance(held, Mapping):
+        return "the org answered no configuration for its published version"
+    called = {
+        str(a.get("agenticVirtualAgentId") or ""): a.get("agenticVirtualAgentName")
+        for a in _actions(held)
+        if a.get("__type") == _CALLS_AVA
+    }
+    if not called:
+        return "it calls no AVA"
+    others = {i: n for i, n in called.items() if i != agent_id}
+    if others:
+        named = ", ".join(f"{n or 'an AVA'} ({i or 'no id'})" for i, n in others.items())
+        return f"it calls {named}, not only {agent_name} ({agent_id})"
+    return None
+
+
+def _actions(node: object) -> Iterator[Mapping]:
+    if isinstance(node, Mapping):
+        if "__type" in node:
+            yield node
+        for value in node.values():
+            yield from _actions(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _actions(item)
+
+
+def inbound_check(project: Project, session: Session, named: str) -> Check:
+    """The customer's own inbound message flow named by --inbound-flow: published, of the org's
+    own (never one SMS testing created), used as it is."""
+    again = 'rerun with --inbound-flow "<name or id>"'
+    label = f'inbound message flow "{named.strip()}"'
+    passed, line, facts = _found(session, _MESSAGE, named.strip(), label, again)
+    if not passed:
+        return passed, line, facts
+    flow = facts["flow"]
+    shown = f"{flow.get('name')} ({flow['id']})"
+    if str(flow["id"]) in sms_state.owned(project, session.org):
+        return _missing(label, f"{shown} is a flow sms-enable created, not the org's own: {again}")
+    said = f"ok: inbound message flow {shown} is published in {session.org}: used as it is"
+    return True, said, {"inboundFlow": {"id": str(flow["id"]), "name": str(flow.get("name"))}}
+
+
+def check_current(project: Project, ava: str, session: Session, setup_evidence: dict) -> None:
+    """Refuse a test through a bot flow you named that no longer calls the AVA the test is
+    recorded against, and no other (edited, unpublished or gone since sms-enable). One read of
+    the flow and one of its version; nothing written."""
+    if not setup_evidence.get("botFlowNamed"):
+        return
+    bot = setup_evidence.get("botFlow") or {}
+    try:
+        flow = session.invoke("get_flow", {"flowId": bot.get("id")})
+    except HarnessError as exc:
+        wrong = f"it could not be read ({exc})"
+    else:
+        version = flow.get("publishedVersion") if isinstance(flow, Mapping) else None
+        tested = aimed(project, ava, session.org)
+        wrong = (
+            calls_problem(session, str(bot.get("id")), str(version), tested)
+            if version
+            else "it has no published version"
+        )
+    if wrong is not None:
+        raise sms_state.SmsRefused(
+            f"the bot flow {bot.get('name')} ({bot.get('id')}) no longer carries this test: "
+            f"{wrong}. Nothing was texted."
+        )

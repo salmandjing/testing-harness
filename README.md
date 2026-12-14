@@ -9,12 +9,15 @@ Genesys Cloud org.
 - **Voice testing** phones your AVA with a simulated caller for each scenario of a test set you
   write, and a model listens to each recording and scores it. It costs a few cents a call and
   runs in a test org.
+- **SMS testing** texts your AVA through Genesys Open Messaging with each scenario's customer
+  texts, and a Claude session judges each conversation. It costs nothing beyond your org's own
+  messaging and runs in a test org.
 
 **Not an official Genesys product.** It comes with no support and no warranty. Its numbers and
 results are advisory: check anything that matters against Genesys Cloud itself.
 
 To install and connect your org: [SETUP.md](SETUP.md). With Claude Code open in this folder,
-`/setup`, `/monitor` and `/voice-test` walk you through each part.
+`/setup`, `/monitor`, `/voice-test` and `/sms-test` walk you through each part.
 
 ## The Monitor
 
@@ -338,12 +341,62 @@ When you are done, `voice-cleanup` lists what it would remove from the org, and
 `--confirm-delete` removes it: only what this project created, by id. The test calls'
 conversations and recordings stay in the org under its retention policy.
 
+## SMS testing
+
+The engine texts your AVA the customer lines of each scenario of a test set, word for word, and
+reads back what it answered and which tools it ran. Code checks what can be checked; a fresh
+Claude subagent judges each conversation from a brief the engine writes, and never overrules a
+code check. The texts go in over Genesys Open Messaging: no carrier and no phone number, so it
+tests everything from the message flow on, not the carrier path or an SMS number's own route.
+
+- **It costs nothing of its own.** No OpenAI: the judge is a Claude session (with `/sms-test`,
+  subagents on Sonnet). Genesys may charge for the org's messaging, as for any chat.
+- **Your AVA runs for real,** tools included, through the bot flow you name. Only test an AVA
+  whose tools are safe to run with made-up customers.
+- **A test org only.** An org recorded as `production` is refused, with no override. Turning it
+  on adds up to three objects to the org (SETUP.md, "SMS testing"), and every test conversation
+  is kept there as a chat.
+- **Your AVA and your bot flow are never changed,** and a result certifies nothing.
+
+The test set is the voice test's format ("The test set" above), read as texts: `caller` is what
+the customer texts, in order, and a keypad step is refused. Each conversation gets three
+results, each pass or fail with one sentence why: **Tools**, **Answer** and **Tone**. Code
+decides first: a failed tool or hand-off check fails Tools, any other failed check fails Answer,
+and a reply that does not fit a text (worded for a call, markdown, too long) fails Tone. Any
+failed result fails the conversation, and each fail quotes the AVA's words at their turn.
+
+One scripted test from scratch, after `/setup`:
+
+```bash
+uv run th ACME-01 sms-target --ava appointments --agent-id <the AVA's id>
+uv run th ACME-01 sms-golden --ava appointments --from my-test-set.json
+uv run th ACME-01 sms-enable --ava appointments --bot-flow "<bot flow>"   # a scan: writes nothing
+uv run th ACME-01 sms-enable --ava appointments --bot-flow "<bot flow>" --confirm-apply
+uv run th ACME-01 sms-round --ava appointments --scripted                 # opens round R01
+uv run th ACME-01 sms-play --ava appointments --round R01                 # texts the AVA
+uv run th ACME-01 sms-read --ava appointments --round R01                 # reads back, writes judge briefs
+# one judge per brief, then for each conversation:
+uv run th ACME-01 sms-verdict --ava appointments --round R01 --scenario move --attempt 1 \
+    --from projects/ACME-01/sms/appointments/R01/answer-move-a1.json --judged-by sonnet
+uv run th ACME-01 sms-finish --ava appointments --round R01
+uv run th ACME-01 sms-report --ava appointments                           # one HTML file
+uv run th ACME-01 sms-cleanup --ava appointments                          # a listing
+uv run th ACME-01 sms-cleanup --ava appointments --confirm-delete
+```
+
+`--inbound-flow "<name or id>"` on `sms-enable` texts through your own inbound message flow
+instead of one the tool makes: it is used as it is, never changed or deleted. Without
+`--scripted`, the round is played: a Claude subagent plays each customer from its brief, one text
+at a time (`sms-turn`, then `sms-close`), adapting to what the AVA asks. With Claude Code,
+`/sms-test` walks you through either mode, customers and judges included.
+
 ## What stays on your machine
 
 Everything under `projects/`: the project record, credentials files, the calls the Monitor kept
 (numbers and ids), the dashboard, test sets, recordings and results files. Git ignores
 `projects/` and `*.env`. Nothing is sent anywhere except the reads from your Genesys Cloud org
-and, for voice testing, the calls and their audio to OpenAI.
+and, for voice testing, the calls and their audio to OpenAI. An SMS test's texts go to your org
+only, and its judge briefs to the Claude session you run it in.
 
 ## Commands
 
@@ -359,6 +412,11 @@ and, for voice testing, the calls and their audio to OpenAI.
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |
 | `voice-cleanup` | a listing; with `--confirm-delete`, removes the test line (`--line-only`: keeps the trunk, number and schema) | with the flag |
+| `sms-target`, `sms-golden`, `sms-round`, `sms-read`, `sms-verdict`, `sms-finish`, `sms-report` | name the AVA, check the test set, open a round, read it back, keep a judge's answer, the result, the results file | no |
+| `sms-enable` | a scan; with `--confirm-apply`, creates the Open Messaging integration, message flow and route | with the flag |
+| `sms-play` | texts the AVA a round's scripted lines | test conversations |
+| `sms-turn`, `sms-close` | a played round: one customer text, then the conversation's end | test conversations |
+| `sms-cleanup` | a listing; with `--confirm-delete`, removes what `sms-enable` created | with the flag |
 
 ## Credits and licences
 

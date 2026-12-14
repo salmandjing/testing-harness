@@ -84,6 +84,19 @@ class GenesysClient:
             )
         return body
 
+    async def request_any(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: dict | list | None = None,
+        params: dict | None = None,
+        read: bool = False,
+    ) -> dict | list | None:
+        """Call the API and return the parsed JSON as it came: an object, a list, or None for an
+        empty/204 body. For the few answers that are a bare list (a bulk read of messages)."""
+        return await self._request_json(method, path, json=json, params=params, read=read)
+
     async def _request_json(
         self,
         method: str,

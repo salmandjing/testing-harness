@@ -133,8 +133,55 @@ def test_a_tool_name_that_is_not_text_is_an_unknown_tool(stub_tools, name):
 )
 def test_no_tool_that_writes_to_an_org_is_known(write):
     assert write not in TOOLS
+    if write in dispatch.SMS_TOOLS:  # an SMS test's own flow, behind its prefix and confirmName
+        return
     with pytest.raises(HarnessToolError, match="unknown tool"):
         call(write, {})
+
+
+SMS_CONTRACT = {
+    "list_open_messaging_integrations": [],
+    "create_open_messaging_integration": ["name", "confirm?"],
+    "route_message_recipient": ["integrationId", "flowId", "confirm?"],
+    "delete_open_messaging_integration": ["integrationId", "confirmName", "confirm?"],
+    "send_open_message": ["integrationId", "customerId", "text"],
+    "get_message_conversation": ["conversationId"],
+    "end_message_conversation": ["integrationId", "conversationId", "confirm?"],
+    "get_flow": ["flowId"],
+    "get_flow_configuration": ["flowId", "version?"],
+    "create_flow": ["yaml"],
+    "delete_flow": ["flowId", "confirmName"],
+}
+
+
+def test_the_sms_tools_and_their_arguments_are_the_contract():
+    tools = dispatch.SMS_TOOLS
+    assert {name: [a for a in _arguments(tool)] for name, tool in tools.items()} == SMS_CONTRACT
+    for name, tool in tools.items():
+        assert inspect.iscoroutinefunction(tool) and tool.__name__ == name
+        assert (tool.__doc__ or "").strip(), f"{name} says nothing about itself"
+
+
+def test_an_sms_write_without_confirm_is_refused_before_anything_is_sent(monkeypatch):
+    monkeypatch.setenv("GENESYS_CLIENT_ID", "made-up-id")
+    monkeypatch.setenv("GENESYS_CLIENT_SECRET", "made-up-secret")
+    monkeypatch.setenv("AVA_HABITAT", "prod")
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(500)
+
+    real = httpx.AsyncClient
+
+    def fake(*args, **kwargs):
+        kwargs.pop("timeout", None)
+        return real(transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(httpx, "AsyncClient", fake)
+    with pytest.raises(HarnessToolError, match="confirm=true"):
+        call("create_open_messaging_integration", {"name": "SMS UAT (standalone) - x"})
+    assert sent == []
 
 
 # --- bad arguments ------------------------------------------------------------------------------
