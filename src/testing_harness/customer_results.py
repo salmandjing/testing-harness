@@ -1,0 +1,394 @@
+"""The customer report's test results (customer_copy): each AVA's latest voice test in the words a
+customer reads, and the summary the report opens with (glance).
+
+Picked by name: a scenario is named by the golden test set's title for it (else its id in words)
+and the caller's first line; a result by its word and one sentence why. Never a cost or a cap, a
+model, a recording, a conversation or call id, a file path, a score's figures beyond its bar, or a
+tool's inputs or results. The words said on each call are read from the round's own files on this
+machine (customer_calls), for the evidence the page folds away.
+
+The review fixes this keeps: a voice test reads Fail only when a scenario failed (Incomplete when
+one could not be judged); an expectation the judge had no chance to check is "Not judged on this
+call", never "Not shown"; nothing here says the caller got what they called for, which no check
+measures; 9 in 10 answers is the round's pooled 90th percentile, never a median of each call's; a
+record's UTC time is said as the local day; a finding shared by several scenarios is counted in
+each; a first reply that only greets is something to look at."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from testing_harness import customer_calls, days, voice_golden
+from testing_harness.project import Project, Record
+from testing_harness.voice_ids import VOICE_TEST_STAGE
+from testing_harness.voice_report_bits import calls_of, objects, plain
+
+# What each kind of test is called in the report, and the part of an AVA's details it is in.
+VOICE, SMS = "Voice calls", "Text messages"
+PARTS = {VOICE: "voice", SMS: "sms"}
+A_TEST = "A test scenario"
+LOOK_FIRST = 8  # items the summary lists first
+NAMED_IN_GROUP = 3  # scenario titles a shared finding names before "and N more"
+PASS, FAIL, INCOMPLETE, NOT_RUN = "pass", "fail", "incomplete", "not run"
+WATCH = "watch"
+
+_INTERNAL = re.compile(r"\s*\((?:conversation|session|call) [^)]*\)", re.I)
+_UUID = re.compile(r"\s*\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
+_EXPECTED = re.compile(r"^A\d+ (?:must|should)( not exercised)?: (.+)$", re.S)
+_SCORED = re.compile(r"^(.+?) (\d) < (\d)$")
+_UNTRIED = re.compile(r"^not exercised: (.+)$", re.S | re.I)
+_UNRELIABLE = "the judge marked this call's evaluation unreliable"
+_FIRST = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
+# Why a scenario with no finding has the result it has.
+QUIET = {
+    "not judged": "The call was not judged.",
+    INCOMPLETE: "Not enough of its calls could be judged to give a result.",
+}
+
+
+def latest(project: Project, key: str) -> Record | None:
+    """The AVA's latest Voice test record, in any org; None when it has none."""
+    found = [r for r in project.records if r.stage == VOICE_TEST_STAGE and r.ava == key]
+    return found[-1] if found else None
+
+
+def voice(project: Project, key: str, folder: Path) -> dict | None:
+    """The AVA's latest voice test: when and on which version, its counts, each scenario failures
+    first (title, the caller's first line, result, why, what was found, what was said on each of
+    its calls) and how fast the AVA answered."""
+    record = latest(project, key)
+    if record is None:
+        return None
+    ev = record.evidence
+    scenarios = objects(ev.get("scenarios"))
+    named = Names(folder, key)
+    calls = customer_calls.round_dir(folder, key, customer_calls.round_of(ev))
+    shown = [_voice_scenario(named, s, ev, calls) for s in scenarios]
+    run = [s for s in shown if s["status"] != NOT_RUN]
+    slots = {call.slot for s in scenarios for call in calls_of(s, ev)}
+    return {
+        "on": local_day(record.at),
+        "version": plain(ev.get("version")),
+        "status": scenarios_status(run),
+        "passed": sum(1 for s in run if s["status"] == PASS),
+        "of": len(run),
+        "notRun": len(shown) - len(run),
+        "scenarios": failures_first(shown, lambda s: s["status"]),
+        "timing": _timing(ev.get("timing"), customer_calls.pooled_p90(calls, slots)),
+        "firstReply": _first_reply(ev.get("experience")),
+    }
+
+
+def scenarios_status(run: Sequence[Mapping]) -> str:
+    """A voice test's word from the scenarios that ran: fail only when one failed, incomplete
+    when one could not be judged and none failed, pass when every one passed. The record's own
+    status fails a round with an incomplete scenario; a customer reading "Fail" looks for a
+    failure that is not there."""
+    words = {str(s.get("status")) for s in run}
+    if FAIL in words:
+        return FAIL
+    if not run:
+        return NOT_RUN
+    return PASS if words == {PASS} else INCOMPLETE
+
+
+def _voice_scenario(named: Names, s: Mapping, ev: dict, calls: Path | None) -> dict:
+    status = str(s.get("status") or "")
+    ref = str(s.get("golden") or "")
+    own = str(s.get("title") or "")
+    title = own if s.get("extra") is True and own else named.title(ref, str(s.get("id") or ""))
+    found = [] if status in (PASS, NOT_RUN) else _found(s)
+    why = "Not run in this round." if status == NOT_RUN else None
+    if status not in (PASS, NOT_RUN):
+        why = found[0] if found else QUIET.get(status)
+    heard = [
+        {"attempt": c.attempt, "turns": customer_calls.said(calls, c.slot)} for c in calls_of(s, ev)
+    ]
+    return {
+        "title": title,
+        "opening": named.opening(ref),
+        "status": status,
+        "why": why,
+        "found": found,
+        "calls": [c for c in heard if c["turns"]],
+    }
+
+
+def _found(s: Mapping) -> list[str]:
+    """Each thing the scenario's calls were found wanting on, in the customer's words, once: its
+    checks first, then the judge's scores under their bar."""
+    held = [f for key in ("findings", "judged") for f in s.get(key) or [] if isinstance(f, str)]
+    said = [voice_said(f) for f in held]
+    return list(dict.fromkeys(x for x in said if x))
+
+
+def voice_said(text: str) -> str | None:
+    """A voice finding as a customer reads it: an expectation not met, or not judged on the call,
+    a score under its bar in words, never an id of a call or of a conversation."""
+    said = _plain(text).replace(" (all must)", "").strip()
+    expected = _EXPECTED.match(said)
+    if expected:
+        lead = "Not judged on this call: " if expected.group(1) else "Expected, not met: "
+        said = lead + _lower(expected.group(2))
+    untried = _UNTRIED.match(said)
+    if untried:
+        said = _cap(untried.group(1))
+    scored = _SCORED.match(said)
+    if scored:
+        name, got, bar = scored.groups()
+        said = f"{name} scored {got} of 5, under the bar of {bar}"
+    if said.lower().startswith(_UNRELIABLE):
+        said = "The call could not be judged reliably"
+    return first_sentence(said)
+
+
+def first_sentence(text: object) -> str | None:
+    """The first sentence of a text, capitalised and closed by a full stop; None for none."""
+    held = text.strip() if isinstance(text, str) else ""
+    if not held:
+        return None
+    found = _FIRST.match(held)
+    return _cap(found.group() if found else held + ".")
+
+
+def failures_first(items: list, status_of) -> list:
+    """`items` failures first, then what neither passed nor failed, then passes, then what never
+    ran; within each, the run's own order. A new list."""
+    rank = {FAIL: 0, PASS: 2, NOT_RUN: 3}
+    return sorted(items, key=lambda item: rank.get(str(status_of(item) or ""), 1))
+
+
+def local_day(at: object) -> str | None:
+    """The day a record's time falls on here: a record's time is UTC, and a test run at 23:30 in
+    New York is on the 13th there, never the 14th. A bare date is kept as it is."""
+    held = str(at or "")
+    if len(held) <= 10:
+        return held or None
+    return days.local_day(held)
+
+
+class Names:
+    """How the report names a scenario and quotes its first line: by the golden test set's own
+    title for it (else its id in words) and its first caller line said (not a key press)."""
+
+    def __init__(self, folder: Path, key: str):
+        self._set = _golden_names(folder, key)
+
+    def title(self, ref: str, scenario: str = "") -> str:
+        held = self._set.get(ref)
+        return held[0] if held and held[0] else _from_id(ref or scenario)
+
+    def opening(self, ref: str) -> str | None:
+        held = self._set.get(ref)
+        return held[1] if held else None
+
+
+def _golden_names(folder: Path, key: str) -> dict[str, tuple[str, str | None]]:
+    """Each scenario of the project's golden test set (golden/<ava>.json): its title and its
+    first line said; {} when the set is not there or does not read."""
+    try:
+        found = voice_golden.load(voice_golden.path(folder, key))
+    except (OSError, ValueError):  # VoiceRefused is a ValueError: no set
+        return {}
+    named = {}
+    for scenario in found.scenarios:
+        lines = [step for step in scenario.caller if isinstance(step, str)]
+        named[scenario.id] = (scenario.title or _from_id(scenario.id), lines[0] if lines else None)
+    return named
+
+
+def _from_id(scenario: str) -> str:
+    """A scenario the test set gives no title, by its id in words: "s-next-appointment" is "Next
+    appointment"."""
+    bare = re.sub(r"^(?:s|uat|sc)[-_]", "", scenario, flags=re.I)
+    words = " ".join(re.split(r"[-_\s]+", bare)).strip()
+    return words[:1].upper() + words[1:] if words else A_TEST
+
+
+def _timing(timing: object, pooled_ms: int | None) -> dict | None:
+    """How fast the AVA answered, in seconds: the round's median gap after the caller stopped,
+    the 90th percentile of every answer in the round (pooled, customer_calls; the record's own
+    figure is a median of each call's, so it is never shown), and the median of its first words
+    after the call connected."""
+    if not isinstance(timing, Mapping):
+        return None
+    held = {
+        "gap": _seconds(timing.get("responseGapMedianMs")),
+        "gap90": _seconds(pooled_ms),
+        "firstWords": _seconds(timing.get("firstWordsMs")),
+        "calls": timing.get("calls") if isinstance(timing.get("calls"), int) else None,
+    }
+    return held if held["gap"] is not None else None
+
+
+def _seconds(ms: object) -> float | None:
+    return round(ms / 1000, 1) if isinstance(ms, int | float) and not isinstance(ms, bool) else None
+
+
+def _first_reply(experience: object) -> dict | None:
+    """How many calls' first reply acted on the caller's first words, when the round measured it
+    (an `experience` roll-up with firstReplyActs n of m); None otherwise."""
+    if not isinstance(experience, Mapping):
+        return None
+    acts = experience.get("firstReplyActs")
+    if not isinstance(acts, Mapping) or not isinstance(acts.get("of"), int):
+        return None
+    repeats = experience.get("repeats")
+    again = repeats.get("conversations") if isinstance(repeats, Mapping) else None
+    return {"acted": acts.get("n"), "of": acts["of"], "askedAgain": again}
+
+
+def _plain(text: object) -> str:
+    """A sentence with no conversation, call or other id."""
+    return _UUID.sub("", _INTERNAL.sub("", str(text or ""))).strip()
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _lower(text: str) -> str:
+    return text[:1].lower() + text[1:] if text[1:2].islower() else text
+
+
+# --- the summary --------------------------------------------------------------------------------
+
+
+def glance(ava: Mapping) -> dict:
+    """The summary of one AVA the report opens with: one row per kind of test (its result, what
+    it showed, when and on which version), and what to look at first, failures before anything
+    else, each in one sentence; each row and item names the part of the AVA's details its
+    evidence is in (`part`) and, for one scenario or conversation, its place there (`index`). The
+    SMS part is read when the AVA has one (the `sms` slot); without it, nothing of it shows."""
+    rows, look = [], []
+    for kind, held in ((VOICE, ava.get("voice")), (SMS, ava.get("sms"))):
+        if not isinstance(held, Mapping):
+            continue
+        rows.append(_row(kind, held))
+        items = _items(held)
+        shared = {str(i.get("why")) for _, i in items if i.get("status") not in (PASS, NOT_RUN)}
+        for n, item in items:
+            if item.get("status") not in (PASS, NOT_RUN):
+                look += _looks(kind, item, n, shared)
+        look += _greeted(kind, held)
+    grouped = _grouped(look)
+    ranked = failures_first(grouped, lambda item: item.get("status", FAIL))
+    return {
+        "rows": rows,
+        "lookFirst": ranked[:LOOK_FIRST],
+        "more": max(0, len(grouped) - LOOK_FIRST),
+    }
+
+
+def _row(kind: str, held: Mapping) -> dict:
+    noun = "conversation" if kind == SMS else "scenario"
+    said = _of(int(held.get("passed") or 0), int(held.get("of") or 0), noun)
+    if held.get("notRun"):
+        said += f", {held['notRun']} not run"
+    return {
+        "test": kind,
+        "part": PARTS[kind],
+        "status": held.get("status"),
+        "said": said,
+        "on": held.get("on"),
+        "version": held.get("version"),
+    }
+
+
+def _items(held: Mapping) -> Sequence[tuple[int, Mapping]]:
+    """Each scenario or conversation with its place in the details, as the page numbers them."""
+    items = held.get("scenarios") or held.get("conversations") or []
+    return [(n, i) for n, i in enumerate(items, 1) if isinstance(i, Mapping)]
+
+
+def _looks(kind: str, item: Mapping, index: int, shared: set[str]) -> list[dict]:
+    """What a scenario or conversation that did not pass gives to look at: its reason, and each
+    other finding of its own that is another's reason (or, for an SMS conversation, the Tone's
+    own reason), so a finding shared by several is counted in each of them."""
+    first = _look(kind, item, index)
+    tone = [
+        str(r.get("why"))
+        for r in item.get("results") or []
+        if isinstance(r, Mapping) and r.get("name") == "Tone" and r.get("verdict") == FAIL
+    ]
+    others = [f for f in item.get("found") or [] if f in shared] + tone[:1]
+    extra = [w for w in dict.fromkeys(others) if w and w != first["why"]]
+    return [first, *({**first, "why": w} for w in extra)]
+
+
+def _look(kind: str, item: Mapping, index: int) -> dict:
+    return {
+        "test": kind,
+        "part": PARTS[kind],
+        "index": index,
+        "title": item.get("title"),
+        "opening": item.get("opening"),
+        "status": item.get("status"),
+        "why": item.get("why"),
+    }
+
+
+def _greeted(kind: str, held: Mapping) -> list[dict]:
+    """The calls or conversations whose first reply only greeted, as one item when there are
+    any: a reply that only greets is what a customer notices first, whether or not it failed."""
+    first = held.get("firstReply")
+    if not isinstance(first, Mapping) or not isinstance(first.get("of"), int):
+        return []
+    missed = first["of"] - int(first.get("acted") or 0)
+    if missed <= 0:
+        return []
+    noun = "conversations" if kind == SMS else "calls"
+    who = f"in all {first['of']}" if missed == first["of"] else f"in {missed} of {first['of']}"
+    heard = "first text" if kind == SMS else "first words"
+    again = ", so they had to ask again" if first.get("askedAgain") else ""
+    return [
+        {
+            "test": kind,
+            "part": PARTS[kind],
+            "status": WATCH,
+            "title": f"first replies ({missed} {noun})",
+            "why": f"The AVA's first reply only greeted {who} {noun}, without acting on the "
+            f"customer's {heard}{again}.",
+        }
+    ]
+
+
+def _grouped(look: list[dict]) -> list[dict]:
+    """The same reason in one test said once: a reason found in five scenarios is one item for
+    the five, named by their titles, in the order first seen."""
+    groups: dict[tuple, list[dict]] = {}
+    for item in look:
+        why = str(item.get("why") or "")
+        key = (item.get("test"), item.get("status"), re.sub(r"\bText \d+\b", "A text", why))
+        groups.setdefault(key, []).append(item)
+    out = []
+    for (test, status, why), items in groups.items():
+        if len(items) == 1:
+            out.append(items[0])
+            continue
+        noun = "conversations" if test == SMS else "scenarios"
+        first = items[0]
+        out.append(
+            {
+                "test": test,
+                "part": first.get("part"),
+                "index": first.get("index"),
+                "status": status,
+                "title": f"{_titles(items)} ({len(items)} {noun})",
+                "why": why,
+            }
+        )
+    return out
+
+
+def _titles(items: Sequence[Mapping]) -> str:
+    named = list(dict.fromkeys(str(i.get("title") or A_TEST) for i in items))
+    if len(named) <= NAMED_IN_GROUP:
+        return ", ".join(named[:-1]) + (" and " if len(named) > 1 else "") + named[-1]
+    return f"{', '.join(named[:NAMED_IN_GROUP])} and {len(named) - NAMED_IN_GROUP} more"
+
+
+def _of(passed: int, total: int, noun: str) -> str:
+    return f"{passed} of {total} {noun if total == 1 else noun + 's'} passed"

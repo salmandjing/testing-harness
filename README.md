@@ -334,6 +334,21 @@ button, top right, opens a sheet on how calls are placed and graded, the voice s
 run and what to read with care. It opens anywhere with nothing beside it. `voice-report` writes it again, for an earlier
 round with `--round`. This is the tool's only report: the bundled CLI's own is never made. Whether the file leaves your machine is your decision.
 
+### The customer report
+
+`voice-report` is yours: it holds the cost, the scores and the recordings. To share results with
+a customer, `uv run th <ID> customer-report` writes `reports/customer-<day>.html` in the project
+folder and a PDF beside it (printed by Chrome or Chromium on your machine, in a profile of its
+own; without one, open the HTML and use Save as PDF; `--no-pdf` skips it). It covers the latest
+voice test of each AVA (`--ava` for one; `--out` for another file). A summary comes first: each
+kind of test with its result, then what to look at first, failures first, a reason shared by
+several scenarios said once. Then each scenario, named by your test set's title and its first
+caller line, with its result and why; what was said on each call is folded under it. A contents
+list sits beside the page (folded on a phone). It holds no cost or cap, model, recording,
+conversation or org id, file path or tool data, and a voice score only as a finding that it fell
+under its bar. It is made from the project file and the round's files on your machine; nothing
+is sent anywhere.
+
 When you are done, `voice-cleanup` lists what it would remove from the org, and
 `--confirm-delete` removes it: only what this project created, by id. The test calls'
 conversations and recordings stay in the org under its retention policy.
@@ -355,6 +370,7 @@ and, for voice testing, the calls and their audio to OpenAI.
 | `monitor-target` | name the AVA to monitor and find its bot flows | no |
 | `monitor`, `view`, `alerts`, `facts` | the snapshot, the dashboard, alert rules, cost facts | no |
 | `voice-target`, `voice-golden`, `voice-estimate`, `voice-report` | name the AVA, check the test set, the free estimate, the results file | no |
+| `customer-report` | the latest voice test of each AVA as an HTML page and a PDF to send a customer | no |
 | `voice-reuse` | what voice-enable would reuse in the org and what it would make | no |
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |

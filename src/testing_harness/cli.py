@@ -45,6 +45,7 @@ FEATURES = (
     "testing_harness.cli_monitor",
     "testing_harness.cli_view",
     "testing_harness.cli_voice",
+    "testing_harness.cli_customer",
 )
 
 

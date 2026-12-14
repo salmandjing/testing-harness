@@ -1,0 +1,86 @@
+/* The customer report's own look, over the Monitor's base (10-base.css): the title block, the
+   contents beside the report, the summary table, each scenario as a card with its result, the
+   evidence folds, and a print that opens every fold and drops what cannot be clicked. */
+.cr-head{border-bottom:2px solid var(--rule)}
+.cr-head .wrap{padding-top:28px;padding-bottom:18px}
+.cr-kicker{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink)}
+.cr-lede{max-width:72ch;margin:12px 0 0;font-size:15px;color:var(--text)}
+.cr-grid{display:block}
+.cr-nav{margin:0 0 26px;padding:12px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.cr-nav-head{margin:0 8px;padding:4px 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+.cr-nav-fold[open]>.cr-nav-head{margin-bottom:6px}
+.cr-nav ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.cr-nav ol ol{margin:2px 0 6px 10px;padding-left:10px;border-left:1px solid var(--line-2)}
+.cr-nav a{display:block;padding:5px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.35;transition:background-color .15s var(--ease)}
+.cr-nav ol ol a{font-size:13px;color:var(--muted)}
+.cr-nav a:hover{background:var(--hover);color:var(--ink)}
+.cr-nav a[aria-current=true]{background:var(--subtle);color:var(--ink);font-weight:650}
+@media (min-width:1100px){.cr-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:44px;align-items:start}
+  .cr-nav{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;margin:0}}
+[id]{scroll-margin-top:20px}
+.cr-section{margin:0 0 44px}
+.cr-section>h2{margin:0 0 14px;font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.005em;color:var(--ink)}
+.cr-ava-name{margin:22px 0 8px;font-size:15px;font-weight:650;color:var(--ink)}
+.cr-sub{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.cr-sub h3{margin:0;font-size:16px;font-weight:650;color:var(--ink)}
+.cr-up{font-size:12.5px;font-weight:600;color:var(--muted);text-decoration:none;white-space:nowrap}
+.cr-up:hover,.cr-up:focus-visible{color:var(--azure)}
+.cr-note{margin:8px 0;font-size:13.5px;color:var(--muted);max-width:76ch}
+table.cr-t{width:100%;border-collapse:collapse;font-size:14px}
+.cr-t th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+.cr-t td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line-2);vertical-align:top;color:var(--text)}
+.cr-t td.nw{white-space:nowrap}
+a.cr-go{color:var(--ink);font-weight:650;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+a.cr-go:hover,a.cr-go:focus-visible{color:var(--azure);text-decoration-color:currentColor}
+.cr-st{display:inline-flex;align-items:center;gap:6px;font-weight:650;font-size:13px;white-space:nowrap;color:var(--muted)}
+.cr-st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.cr-st.pass{color:var(--pass)}.cr-st.pass::before{background:var(--pass)}
+.cr-st.fail{color:var(--fail-ink)}.cr-st.fail::before{background:var(--fail)}
+.cr-st.watch,.cr-st.incomplete,.cr-st.not-judged{color:var(--warn-ink)}
+.cr-st.watch::before,.cr-st.incomplete::before,.cr-st.not-judged::before{background:var(--warn)}
+.cr-look{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.cr-look li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2)}
+.cr-look li.fail{border-left:4px solid var(--fail)}
+.cr-look li.other{border-left:4px solid var(--warn)}
+.cr-look .cr-why{grid-column:2}
+.cr-quote{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
+.cr-card{margin:12px 0;padding:16px 18px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface)}
+.cr-card.fail{border-left:4px solid var(--fail)}
+.cr-card.other{border-left:4px solid var(--warn)}
+.cr-card:target{box-shadow:0 0 0 3px var(--azure)}
+.cr-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.cr-card-head h4{margin:0;font-size:15.5px;font-weight:650;color:var(--ink)}
+.cr-why{margin:8px 0 0;color:var(--ink)}
+.cr-found{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+.cr-found li{margin:2px 0}
+details.cr-ev{margin-top:10px}
+details.cr-ev>summary{cursor:pointer;width:fit-content;padding:3px 0;font-size:13px;font-weight:650;color:var(--accent-ink)}
+details.cr-ev>summary:hover{color:var(--azure)}
+details.cr-ev[open]>summary{margin-bottom:8px}
+.cr-call{margin:10px 0 0}
+.cr-call-name{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.cr-turns{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.cr-turn{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.5}
+.cr-turn .who{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.cr-turn.ava .said{color:var(--ink)}
+.cr-turn.caller .said{color:var(--text)}
+.cr-results{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13.5px}
+.cr-results li{display:grid;grid-template-columns:64px 110px minmax(0,1fr);gap:8px;align-items:baseline}
+footer.cr-foot .wrap{display:block;padding-top:14px;padding-bottom:18px}
+@media (max-width:640px){
+  .cr-t thead{display:none}
+  .cr-t tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line-2)}
+  .cr-t td{border:0;padding:0}
+  .cr-t td.cr-said,.cr-t td.cr-when{grid-column:1/-1;font-size:13px}
+  .cr-look li{grid-template-columns:1fr}
+  .cr-look .cr-why{grid-column:1}
+  .cr-turn{grid-template-columns:1fr;gap:0}
+  .cr-results li{grid-template-columns:64px minmax(0,1fr)}
+  .cr-results li>span:last-child{grid-column:1/-1}
+}
+@media print{
+  .cr-grid{display:block}.cr-nav{position:static;max-height:none;border:0;padding:0}
+  details.cr-ev>summary,.cr-up{display:none}
+  .cr-card,.cr-look li{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cr-sub,.cr-section>h2{break-after:avoid}
+}
