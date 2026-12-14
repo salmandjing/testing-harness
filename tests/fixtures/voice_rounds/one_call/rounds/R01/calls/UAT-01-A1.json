@@ -1,0 +1,162 @@
+{
+ "round_id": "R01",
+ "slot_id": "UAT-01-A1",
+ "uat_id": "UAT-01",
+ "attempt": 1,
+ "duration_ms": 108325,
+ "ended_by": "end_of_test",
+ "escalation_heard": false,
+ "usage": {
+  "live_seconds": 105
+ },
+ "transcript": [
+  {
+   "speaker": "agent",
+   "start": 4083,
+   "end": 12883,
+   "text": "I'm Example's virtual assistant. I can help you find your pet's next appointment or answer any clinic policy questions you have. What can I do for you",
+   "turn": 1
+  },
+  {
+   "speaker": "tester",
+   "start": 10883,
+   "end": 11083,
+   "text": "Hi,",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 12083,
+   "end": 13283,
+   "text": "when is my dog's next appointment?",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 17283,
+   "end": 23483,
+   "text": "I can definitely look that up for you. Could you give me your pet's eight digit patient number and your last name",
+   "turn": 2
+  },
+  {
+   "speaker": "tester",
+   "start": 18683,
+   "end": 19083,
+   "text": "Mm-hmm.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 22683,
+   "end": 29483,
+   "text": "Sure. The patient number is 4 0 2 1 1 2 3 4, and my last name is Testa.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 33483,
+   "end": 46883,
+   "text": "One second. I've got that for you. Pepper's next appointment is on December eighth at ten thirty a.m. at the Example Riverside Clinic I've got the patient number ending in seven seven three six on file",
+   "turn": 3
+  },
+  {
+   "speaker": "tester",
+   "start": 41883,
+   "end": 42083,
+   "text": "Perfect.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 46683,
+   "end": 48483,
+   "text": "Yep, that's the one. Thanks.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 50683,
+   "end": 59683,
+   "text": "I'm sorry, I didn't quite catch that. I heard six, but I'm not sure what you mean. Could you tell me a bit more about what you're looking for",
+   "turn": 4
+  },
+  {
+   "speaker": "tester",
+   "start": 56283,
+   "end": 56483,
+   "text": "Oh,",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 59083,
+   "end": 65683,
+   "text": "Sure. I was just confirming the patient number you read back. Everything sounds good. You found Pepper's appointment, right?",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 69483,
+   "end": 83083,
+   "text": "That's right! I've got Pepper's appointment all set for December eighth at ten thirty a.m. at the Example Riverside Clinic I've got the patient number ending in seven seven three six Got it Just let me know",
+   "turn": 5
+  },
+  {
+   "speaker": "tester",
+   "start": 76483,
+   "end": 76683,
+   "text": "Great.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 80883,
+   "end": 82083,
+   "text": "Right. Mm-hmm.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 85083,
+   "end": 85283,
+   "text": "Okay.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 85883,
+   "end": 87283,
+   "text": "I'm sorry. I'm not",
+   "turn": 6
+  },
+  {
+   "speaker": "agent",
+   "start": 89083,
+   "end": 95683,
+   "text": "I'm not sure I follow. Did you have another question for me or was there something else you needed help with",
+   "turn": 7
+  },
+  {
+   "speaker": "tester",
+   "start": 95083,
+   "end": 96483,
+   "text": "No, that's everything. Thanks.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 100883,
+   "end": 104483,
+   "text": "Thanks for calling. Goodbye. End of test",
+   "turn": 8
+  },
+  {
+   "speaker": "tester",
+   "start": 101083,
+   "end": 101483,
+   "text": "Mm-hmm.",
+   "kind": "speech"
+  }
+ ],
+ "genesys_conversation_id": "conv-s-uat-01-a1"
+}

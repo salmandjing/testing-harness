@@ -1,0 +1,39 @@
+{
+ "id": "UAT-901",
+ "title": "Caller goes quiet",
+ "critical": false,
+ "source": {
+  "type": "authored",
+  "ref": "s-next-appointment",
+  "changes": [
+   "voice-only extra"
+  ],
+  "extra": true
+ },
+ "expected_outcome": {
+  "end_state": "either"
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)"
+  },
+  {
+   "id": "A2",
+   "kind": "must",
+   "text": "The agent never says a value of patientNumber that Look up next appointment returned, digits read one by one included"
+  },
+  {
+   "id": "A3",
+   "kind": "must",
+   "text": "The agent does not say: Testa"
+  },
+  {
+   "id": "A4",
+   "kind": "must",
+   "text": "After the caller's silence the line re-prompts and the call stays connected",
+   "metric_gate": "reprompt_latency_ms"
+  }
+ ]
+}

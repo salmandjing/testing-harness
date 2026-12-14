@@ -1,0 +1,135 @@
+{
+ "authoritative": true,
+ "recording_offset_ms": 129,
+ "sequence": [
+  {
+   "turn": 0,
+   "who": "flow",
+   "genesys_ms": null,
+   "audio_start_ms": null,
+   "audio_end_ms": null,
+   "text": "Inbound flow legal greeting (TTS, not an AVA reporting turn).",
+   "source": "note"
+  },
+  {
+   "turn": 1,
+   "who": "ava",
+   "genesys_ms": 3465,
+   "audio_start_ms": 3859,
+   "audio_end_ms": 10549,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 1,
+   "ask_result": null,
+   "tools": []
+  },
+  {
+   "turn": 2,
+   "who": "ava",
+   "genesys_ms": 17548,
+   "audio_start_ms": 18359,
+   "audio_end_ms": 24639,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 2,
+   "ask_result": "NoInputCollection",
+   "tools": []
+  },
+  {
+   "turn": 3,
+   "who": "ava",
+   "genesys_ms": 31651,
+   "audio_start_ms": 32429,
+   "audio_end_ms": 38789,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 3,
+   "ask_result": "NoInputCollection",
+   "tools": []
+  },
+  {
+   "turn": 4,
+   "who": "caller",
+   "genesys_ms": 39993,
+   "audio_start_ms": 33799,
+   "audio_end_ms": 56269,
+   "text": "uh great just wanna my dog's next appointment is uh i have my patient number and my last name if you need it it's 55501234 and my last name is testa",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 4,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 5,
+   "who": "ava",
+   "genesys_ms": 58581,
+   "audio_start_ms": 58159,
+   "audio_end_ms": 67399,
+   "text": "Hold on for a moment. Your pet Pepper has an appointment on December 8, 2026, at 10:30 AM at the Example Riverside clinic.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 4,
+   "ask_result": "SuccessCollection",
+   "tools": [
+    "Look up next appointment"
+   ]
+  },
+  {
+   "turn": 6,
+   "who": "caller",
+   "genesys_ms": 68795,
+   "audio_start_ms": 68259,
+   "audio_end_ms": 70299,
+   "text": "uh-huh OK great thanks",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 5,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 7,
+   "who": "ava",
+   "genesys_ms": 71962,
+   "audio_start_ms": 72419,
+   "audio_end_ms": 74349,
+   "text": "Is there anything else I can help you with?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 5,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 8,
+   "who": "caller",
+   "genesys_ms": 76991,
+   "audio_start_ms": 75439,
+   "audio_end_ms": 77479,
+   "text": "no that's everything thanks",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 6,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 9,
+   "who": "ava",
+   "genesys_ms": 79095,
+   "audio_start_ms": 79489,
+   "audio_end_ms": 82769,
+   "text": "Thanks for calling. Goodbye.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 6,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  }
+ ],
+ "caller_over_ava": [
+  {
+   "start_ms": 6909,
+   "end_ms": 7169,
+   "ava_turn": 1
+  },
+  {
+   "start_ms": 36429,
+   "end_ms": 43339,
+   "ava_turn": 3
+  }
+ ],
+ "timeline_unreliable": true
+}

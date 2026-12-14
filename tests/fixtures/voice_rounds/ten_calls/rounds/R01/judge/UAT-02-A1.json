@@ -1,0 +1,85 @@
+{
+ "slot_id": "UAT-02-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1-mini",
+ "judge_model": "gpt-realtime-2.1-mini",
+ "judge_cost_usd": 0.009256,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 3,
+  "naturalness": 3,
+  "brevity": 3,
+  "empathy_tone": 3,
+  "confidence": 3
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-02-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "pacing": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "brevity": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "confidence": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "table turn 3 (Genesys 00:18.8) shows the AVA’s reply includes the policy answer and the tool trajectory status is pass. The agent says «Hold on for a moment. Clinics are open on Saturday from 9 am to 3 pm.» table turn 5 (Genesys 00:29.4) is the same policy answer, and the deterministic tool trajectory confirms the Example client policies tool was used. This meets R11 when answered from the Example Client Policies."
+  }
+ ]
+}

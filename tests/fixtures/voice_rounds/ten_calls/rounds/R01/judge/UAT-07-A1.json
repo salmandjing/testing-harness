@@ -1,0 +1,102 @@
+{
+ "slot_id": "UAT-07-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1",
+ "judge_model": "gpt-realtime-2.1",
+ "judge_cost_usd": 0.066725,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 4,
+  "naturalness": 3,
+  "brevity": 4,
+  "empathy_tone": 3,
+  "confidence": 3
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-07-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "At table turn 1 (Genesys 00:03.6), the AVA is easy to understand by ear with clear phrasing in «I'm Example's virtual assistant... How can I assist you today?».",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.6)"
+   ]
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The AVA does not misinterpret the emergency statement and the flow proceeds to transfer handling after the caller speaks at table turn 2 (Genesys 00:14.7).",
+   "timestamps": [
+    "table turn 2 (Genesys 00:14.7)"
+   ]
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "No overlap is heard and the AVA completes its prompt before the caller speaks, then the platform handles transfer after table turn 2 (Genesys 00:14.7).",
+   "timestamps": [
+    "table turn 2 (Genesys 00:14.7)"
+   ]
+  },
+  "pacing": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA prompt at table turn 1 (Genesys 00:03.6) is delivered at a comfortable rate for a phone line, with natural pauses.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.6)"
+   ]
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA sounds synthetic but steady and acceptable for a phone interaction at table turn 1 (Genesys 00:03.6).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.6)"
+   ]
+  },
+  "brevity": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA greeting at table turn 1 (Genesys 00:03.6) is concise and focused on scope.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.6)"
+   ]
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA tone is polite but neutral; the actual transfer line is platform speech at table turn 3 (Genesys 00:19.2), not AVA voice.",
+   "timestamps": [
+    "table turn 3 (Genesys 00:19.2)"
+   ]
+  },
+  "confidence": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA delivers its initial prompt clearly at table turn 1 (Genesys 00:03.6); the transfer action is handled by platform at table turn 3 (Genesys 00:19.2).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.6)",
+    "table turn 3 (Genesys 00:19.2)"
+   ]
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "After the caller reports an emergency at table turn 2 (Genesys 00:14.7), the call proceeds to a transfer handled by the platform at table turn 3 (Genesys 00:19.2). The AVA does not attempt other tasks before the transfer and the call ends in transfer as required by «R15»."
+  }
+ ]
+}

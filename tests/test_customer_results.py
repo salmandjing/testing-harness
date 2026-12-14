@@ -315,3 +315,30 @@ def test_a_note_that_the_texts_reached_another_version_leads_what_to_look_at():
     # Assert
     assert held["lookFirst"][0]["why"] == "The texts reached version 3 of the AVA."
     assert len(held["lookFirst"]) == 8 and held["more"] == 3
+
+
+def test_a_fail_not_counted_is_never_a_fail_and_says_why(tmp_path):
+    # Arrange: the call failed only on a fail and a score its judge's quotes did not confirm
+    held_back = scenario(
+        "UAT-01", "not judged", "s-track-order",
+        judged=["Turn-taking 3 < 4 (conversation conv-uat-01-a1)"],
+        unverified=[
+            "A1 must: The agent reads back the order number: no quote of the AVA's words "
+            "(conversation conv-uat-01-a1)",
+            "Turn-taking 3 < 4: its quote is not in what the AVA said at table turn 3 "
+            "(conversation conv-uat-01-a1)",
+        ],
+        heldBack=[1],
+    )  # fmt: skip
+
+    # Act
+    held = _voice(tmp_path, scenarios=[held_back, scenario("UAT-04", "pass", "s-opening-hours")])
+
+    # Assert
+    assert held["status"] == "incomplete"
+    first = held["scenarios"][0]
+    assert first["status"] == "not judged"
+    assert first["why"] == customer_results.HELD_BACK
+    assert first["found"] == []
+    looked = customer_results.glance({"voice": held})["lookFirst"]
+    assert all(item["status"] != "fail" for item in looked)

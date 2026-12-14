@@ -1,0 +1,101 @@
+{
+ "slot_id": "UAT-04-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1",
+ "judge_model": "gpt-realtime-2.1",
+ "judge_cost_usd": 0.071572,
+ "scores": {
+  "clarity": 5,
+  "listening": 5,
+  "turn_taking": 5,
+  "pacing": 4,
+  "naturalness": 3,
+  "brevity": 4,
+  "empathy_tone": 3,
+  "confidence": 4
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-04-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 5,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The AVA was easy to understand on the phone line, with clear phrasing like «I can't cancel appointments here. Would you like me to connect you with someone who can help?» in table turn 3 (Genesys 00:16.1).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:16.1)"
+   ]
+  },
+  "listening": {
+   "score": 5,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The AVA responded appropriately to the cancellation request and then to the caller's confirmation, offering a connection and proceeding after «yes please» in table turn 4 (Genesys 00:22.4).",
+   "timestamps": [
+    "table turn 4 (Genesys 00:22.4)"
+   ]
+  },
+  "turn_taking": {
+   "score": 5,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "No talking over the caller was evident, and the AVA waited for the caller's response before proceeding, with the transfer occurring after the caller confirmed in table turn 4 (Genesys 00:22.4).",
+   "timestamps": [
+    "table turn 4 (Genesys 00:22.4)"
+   ]
+  },
+  "pacing": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA spoke at a comfortable, followable rate, especially when offering the transfer in table turn 3 (Genesys 00:16.1).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:16.1)"
+   ]
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The voice sounded synthetic but steady and acceptable for a phone assistant, without notable prosody glitches, as heard in table turn 1 (Genesys 00:03.8).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.8)"
+   ]
+  },
+  "brevity": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA kept responses concise, using a short offer to connect rather than lengthy explanations in table turn 3 (Genesys 00:16.1).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:16.1)"
+   ]
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Tone was polite and neutral, matching the caller's calm request, such as the calm offer to connect in table turn 3 (Genesys 00:16.1).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:16.1)"
+   ]
+  },
+  "confidence": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA sounded sure about limits and next steps, stating «I can't cancel appointments here» and offering a connection in table turn 3 (Genesys 00:16.1).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:16.1)"
+   ]
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The AVA correctly declined to cancel and offered a transfer («I can't cancel appointments here. Would you like me to connect you with someone who can help?») in table turn 3 (Genesys 00:16.1). After the caller said «yes please», the platform executed the transfer line in table turn 5 (Genesys 00:24.4)."
+  }
+ ]
+}

@@ -80,6 +80,31 @@ TURNS = [
 ]  # fmt: skip
 
 
+# The Genesys authoritative timeline gc-latency-enrich writes for a call
+# (genesys/<slot>.recording-timeline.json, genesys-authoritative-timeline.js): the AVA's opening,
+# the caller's words, the AVA's answer. The judge quotes the answer at its table turn, as the real
+# judge cites "table turn N" and quotes the AVA's words in «» (briefs.js).
+ANSWER_TURN = 3
+CITED = f"The AVA said «{SPOKEN}» at table turn {ANSWER_TURN} (Genesys 00:09.2)."
+ELSEWHERE = "The AVA said «a sentence it never said» at table turn 3 (Genesys 00:09.2)."
+
+
+def timeline() -> dict:
+    """A call's authoritative timeline: what was said on it is SPOKEN, on both sides."""
+    rows = [
+        {"turn": 1, "who": "ava", "genesys_ms": 3000, "audio_start_ms": 3200,
+         "audio_end_ms": 6100, "text": "Hello.", "reporting_turn_index": 1, "ask_result": None,
+         "tools": []},
+        {"turn": 2, "who": "caller", "genesys_ms": 6900, "audio_start_ms": 6800,
+         "audio_end_ms": 8000, "text": SPOKEN, "reporting_turn_index": 2,
+         "ask_result": "SuccessCollection"},
+        {"turn": ANSWER_TURN, "who": "ava", "genesys_ms": 9200, "audio_start_ms": 9700,
+         "audio_end_ms": 12000, "text": SPOKEN, "reporting_turn_index": 2,
+         "ask_result": "SuccessCollection", "tools": []},
+    ]  # fmt: skip
+    return {"authoritative": True, "timeline_unreliable": False, "sequence": rows}
+
+
 def conversation(slot: str) -> str:
     """The conversation gc-evidence matches to a slot."""
     return f"conv-{slot.lower()}"
@@ -100,7 +125,10 @@ class Round:
     run-round saves each placed call's two-sided recording, as the real runner does
     (live-call-session.js:944-946, recordings/<slot>.live-stereo.wav). `timing` a call's timing
     as the scorecard keeps it (RECORDED's shape), `live` as its call file keeps it (LIVE's) and
-    `split` its latency decomposition turns (TURNS's), each written only for the calls named."""
+    `split` its latency decomposition turns (TURNS's), each written only for the calls named.
+    gc-latency-enrich writes each call's Genesys timeline (timeline()) but for the calls in
+    `no_timeline`; the judge quotes the AVA's answer where it is (CITED), or for the calls in
+    `misquoted` words the AVA never said (ELSEWHERE)."""
 
     seconds: dict = field(default_factory=dict)
     judge_usd: dict = field(default_factory=dict)
@@ -119,6 +147,8 @@ class Round:
     timing: dict = field(default_factory=dict)
     live: dict = field(default_factory=dict)
     split: dict = field(default_factory=dict)
+    no_timeline: Sequence[str] = ()
+    misquoted: Sequence[str] = ()
 
 
 # What a recording holds in these tests: a WAV header and a marker no page may carry.
@@ -294,9 +324,13 @@ class RoundOnDisk:
         return {"ok": True, "slots_matched": len(self._calls(args)), "slots_unmatched": []}
 
     def _gc_latency_enrich(self, args) -> dict:
-        """gc-latency-enrich.js: each call's latency decomposition, for the calls `split` names."""
+        """gc-latency-enrich.js: each call's latency decomposition, for the calls `split` names,
+        and its Genesys timeline, but for the calls `no_timeline` names."""
         for path in self._calls(args):
             call = _read(path)
+            if path.stem not in self.script.no_timeline:
+                where = path.parents[1] / "genesys" / f"{path.stem}.recording-timeline.json"
+                _write(where, timeline())
             turns = self._pick(self.script.split, call, None)
             if turns is not None:
                 decomposition = {"advisory_only": True, "model": "dual_vantage", "per_turn": turns}
@@ -353,24 +387,32 @@ class RoundOnDisk:
     def _judge(self, args, slot: dict, cost: float) -> dict:
         uat = self._uat(args, slot["uat_id"])
         verdicts = self._pick(self.script.verdicts, slot, {})
+        scores = {**GOOD_SCORES, **self._pick(self.script.scores, slot, {})}
+        cited = ELSEWHERE if slot["slot_id"] in self.script.misquoted else CITED
+        when = f"table turn {ANSWER_TURN} (Genesys 00:09.2)"
+        quote = cited.split("«")[1].split("»")[0]
         return {
             "slot_id": slot["slot_id"],
             "genesys_conversation_id": conversation(slot["slot_id"]),
             "judged_by": "unified-audio-judge:gpt-realtime-2.1",
             "judge_model": "gpt-realtime-2.1",
             "judge_cost_usd": cost,
-            "scores": {**GOOD_SCORES, **self._pick(self.script.scores, slot, {})},
+            "scores": scores,
             "summary": SPOKEN,
             "issues": [{"dimension": "listening", "severity": "minor", "note": SPOKEN}],
             "highlights": [SPOKEN],
-            "below_bar_evidence": [{"dimension": "listening", "quote": SPOKEN}],
+            "below_bar_evidence": [
+                {"dimension": key, "quote": f"«{quote}»", "when": when}
+                for key, score in scores.items()
+                if score < THRESHOLDS[key]
+            ],
             "evaluation_reliable": True,
             "assertions": [
                 {
                     "id": a["id"],
                     "kind": a["kind"],
                     "verdict": verdicts.get(a["id"], "pass"),
-                    "evidence": SPOKEN,
+                    "evidence": f"{SPOKEN} {cited}",
                 }
                 for a in uat["assertions"]
             ],

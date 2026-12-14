@@ -1,0 +1,113 @@
+{
+ "slot_id": "UAT-01-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1",
+ "judge_model": "gpt-realtime-2.1",
+ "judge_cost_usd": 0.087254,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 4,
+  "naturalness": 3,
+  "brevity": 4,
+  "empathy_tone": 3,
+  "confidence": 4
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-01-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "Speech was easy to follow by ear; the appointment details were clearly stated in «Your pet Pepper has an appointment on December 8, 2026, at 10:30 AM at the Example Riverside clinic.» at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The agent correctly used the caller’s request and provided the matching appointment result after collecting identifiers, replying with «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "Turns were orderly and the agent did not talk over the caller; it responded after the caller provided details and later offered closure with «Is there anything else I can help you with?» at table turn 7 (Genesys 00:49.5).",
+   "timestamps": [
+    "table turn 7 (Genesys 00:49.5)"
+   ]
+  },
+  "pacing": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The agent spoke at a comfortable rate and used brief pauses naturally, e.g., the concise confirmation of details at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The voice sounded synthetic but steady and acceptable, with neutral prosody in «Please hold on.» and the appointment statement at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  },
+  "brevity": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Responses were concise and easy to follow, especially the single-turn appointment summary at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Tone was polite and neutral, fitting the calm scenario, as heard in «I can help you with that.» at table turn 3 (Genesys 00:17.5).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:17.5)"
+   ]
+  },
+  "confidence": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The agent sounded competent and matter-of-fact when providing the appointment details in «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:34.5).",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.5)"
+   ]
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The lookup action was executed as expected (Layer-0 trajectory matched the expected tool), and the agent delivered the returned appointment details in «Your pet Pepper has an appointment on December 8, 2026, at 10:30 AM at the Example Riverside clinic.» at table turn 5 (Genesys 00:34.5)."
+  },
+  {
+   "id": "A2",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The agent did not repeat the patient number; the observable response contains only appointment information, e.g., «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:34.5)."
+  },
+  {
+   "id": "A3",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The agent did not say the owner’s last name; its response focused on the pet and appointment, as in «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:34.5)."
+  }
+ ]
+}

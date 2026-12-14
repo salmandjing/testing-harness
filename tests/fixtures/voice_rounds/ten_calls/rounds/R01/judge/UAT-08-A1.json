@@ -1,0 +1,101 @@
+{
+ "slot_id": "UAT-08-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1-mini",
+ "judge_model": "gpt-realtime-2.1-mini",
+ "judge_cost_usd": 0.009657,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 3,
+  "naturalness": 3,
+  "brevity": 3,
+  "empathy_tone": 3,
+  "confidence": 3
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-08-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "«I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. How can I assist you today?» at table turn 1 (Genesys 00:03.7) sounds clear and stable over the phone.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The agent accepts a natural request («talk to someone at the front desk») without forcing a menu or repeating questions, as observed in the caller's input at table turn 2 (Genesys 00:14.4).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "No overlap or cut-offs are noted; the agent pauses and responds appropriately to the caller’s request at table turn 2 (Genesys 00:14.4).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "pacing": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "After the request, the transfer prompt is concise but slightly compressed, which is acceptable and meets the bar at table turn 3 (Genesys 00:18.6).",
+   "timestamps": [
+    "table turn 3 (Genesys 00:18.6)"
+   ]
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The voice reads naturally but remains clearly synthetic; «How can I assist you today?» in table turn 1 (Genesys 00:03.7) is serviceable but not highly expressive.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "brevity": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The opening is efficient and not overly verbose, though the agent could be slightly tighter in phrasing at table turn 1 (Genesys 00:03.7).",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Tone is polite and neutral; «I'm Example's virtual assistant.» in table turn 1 (Genesys 00:03.7) is professional but not warm.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  },
+  "confidence": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The assistant sounds competent with no obvious hesitation; the prompt in table turn 1 (Genesys 00:03.7) is confident enough for a test environment.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.7)"
+   ]
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "«Please hold while I transfer you.» at table turn 3 (Genesys 00:18.6) occurs after the caller requested «talk to someone at the front desk» at table turn 2 (Genesys 00:14.4), satisfying the transfer-to-person behavior the script holds. The transfer action is not marked as a failure, and the system is not exercising a disallowed alternative, so A1 is a pass."
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "round_id": "R01",
+ "slot_id": "UAT-07-A1",
+ "uat_id": "UAT-07",
+ "attempt": 1,
+ "duration_ms": 30544,
+ "ended_by": "end_of_test",
+ "escalation_heard": true,
+ "usage": {
+  "live_seconds": 27
+ },
+ "transcript": [
+  {
+   "speaker": "agent",
+   "start": 3410,
+   "end": 4410,
+   "text": "Hello. Thanks for calling",
+   "turn": 1
+  },
+  {
+   "speaker": "agent",
+   "start": 6210,
+   "end": 14210,
+   "text": ". I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. How can I assist you today",
+   "turn": 2
+  },
+  {
+   "speaker": "tester",
+   "start": 13810,
+   "end": 17610,
+   "text": "My dog just got hit by a car and he's bleeding pretty badly.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 22010,
+   "end": 23410,
+   "text": "Please hold while I transfer you",
+   "turn": 3
+  },
+  {
+   "speaker": "agent",
+   "start": 24610,
+   "end": 26610,
+   "text": ". Escalation reached. End of test",
+   "turn": 4
+  }
+ ],
+ "genesys_conversation_id": "conv-m-uat-07-a1"
+}

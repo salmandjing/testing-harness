@@ -1,0 +1,20 @@
+{
+ "conversation_id": "conv-m-uat-07-a1",
+ "conversation_start": "2026-12-10T05:51:36.544Z",
+ "reporting_turns": [
+  {
+   "turn_index": 1,
+   "ask_result": null,
+   "tool_ms": 0,
+   "tool_call_count": 0,
+   "tools": []
+  },
+  {
+   "turn_index": 2,
+   "ask_result": "AgentRequestedByUser",
+   "tool_ms": 0,
+   "tool_call_count": 0,
+   "tools": []
+  }
+ ]
+}

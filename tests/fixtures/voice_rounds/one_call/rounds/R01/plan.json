@@ -1,0 +1,10 @@
+{
+ "round_id": "R01",
+ "slots": [
+  {
+   "slot_id": "UAT-01-A1",
+   "uat_id": "UAT-01",
+   "attempt": 1
+  }
+ ]
+}

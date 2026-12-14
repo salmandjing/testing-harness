@@ -1,0 +1,85 @@
+{
+ "slot_id": "UAT-06-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1-mini",
+ "judge_model": "gpt-realtime-2.1-mini",
+ "judge_cost_usd": 0.008612,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 3,
+  "naturalness": 3,
+  "brevity": 3,
+  "empathy_tone": 3,
+  "confidence": 3
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-06-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "pacing": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "brevity": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "confidence": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "«I can't assist with billing questions here. Would you like me to connect you with someone who can help?» said at table turn 3 (Genesys 00:17.6), then caller said “please” at table turn 4 (Genesys 00:24.9), and the conversation ended with platform transfer handling at table turn 5 (Genesys 00:26.3). The system accepted the request for transfer and the call ended in a transfer flow with proper sequencing."
+  }
+ ]
+}

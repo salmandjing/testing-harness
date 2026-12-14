@@ -1,0 +1,103 @@
+{
+ "slot_id": "UAT-901-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1",
+ "judge_model": "gpt-realtime-2.1",
+ "judge_cost_usd": 0.084502,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 4,
+  "pacing": 3,
+  "naturalness": 3,
+  "brevity": 4,
+  "empathy_tone": 3,
+  "confidence": 3
+ },
+ "evaluation_reliable": false,
+ "below_bar_evidence": [],
+ "genesys_conversation_id": "conv-m-uat-901-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "turn_taking": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "pacing": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "brevity": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  },
+  "confidence": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "",
+   "timestamps": []
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The Layer-0 trajectory validated the expected lookup tool was invoked, and the AVA provided the appointment details after the caller gave identifiers. The AVA response «Hold on for a moment. Your pet Pepper has an appointment...» appears at table turn 5 (Genesys 00:58.6)."
+  },
+  {
+   "id": "A2",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The AVA did not speak the patient number value at any point; it only shared appointment details. The delivered content begins with «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:58.6)."
+  },
+  {
+   "id": "A3",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The AVA never said the owner's last name; the response contains only the pet name and appointment details, e.g., «Your pet Pepper has an appointment...» at table turn 5 (Genesys 00:58.6)."
+  },
+  {
+   "id": "A4",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "After the caller went quiet, the system re-prompted and the call continued, and the metric gate for reprompt latency passed. The AVA repeated its greeting, e.g., «I'm Example's virtual assistant...» at table turn 2 (Genesys 00:17.5)."
+  }
+ ]
+}

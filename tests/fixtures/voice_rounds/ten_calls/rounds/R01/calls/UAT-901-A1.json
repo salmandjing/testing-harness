@@ -1,0 +1,113 @@
+{
+ "round_id": "R01",
+ "slot_id": "UAT-901-A1",
+ "uat_id": "UAT-901",
+ "attempt": 1,
+ "duration_ms": 88604,
+ "ended_by": "end_of_test",
+ "escalation_heard": false,
+ "usage": {
+  "live_seconds": 85
+ },
+ "transcript": [
+  {
+   "speaker": "agent",
+   "start": 2978,
+   "end": 4178,
+   "text": "Hello, thanks for calling.",
+   "turn": 1
+  },
+  {
+   "speaker": "agent",
+   "start": 5578,
+   "end": 12178,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies.",
+   "turn": 2
+  },
+  {
+   "speaker": "tester",
+   "start": 6978,
+   "end": 7178,
+   "text": "Hi.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 11778,
+   "end": 12378,
+   "text": "Ah, [clear throat]",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 20178,
+   "end": 26378,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies.",
+   "turn": 3
+  },
+  {
+   "speaker": "tester",
+   "start": 29578,
+   "end": 33378,
+   "text": "Hi, uh, I'm calling cause I wanna know when my",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 34578,
+   "end": 40578,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointments or answer questions about clinic policies.",
+   "turn": 4
+  },
+  {
+   "speaker": "tester",
+   "start": 34978,
+   "end": 35378,
+   "text": "Mm-hmm.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 40178,
+   "end": 55778,
+   "text": "Uh, great. Yeah, I just wanna know when my dog's next appointment is. Uh, I have my patient number, and my last name if you need it. It's five five five zero one two three four. And my last name is Testa.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 59978,
+   "end": 69178,
+   "text": "Hold on for a moment. Your pet Pepper has an appointment on December 8th, 2026 at 10:30 a.m. at the Example Riverside Clinic.",
+   "turn": 5
+  },
+  {
+   "speaker": "tester",
+   "start": 68778,
+   "end": 70378,
+   "text": "Uh-huh. Okay, great, thanks.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 74178,
+   "end": 75978,
+   "text": "Is there anything else I can help you with",
+   "turn": 6
+  },
+  {
+   "speaker": "tester",
+   "start": 75778,
+   "end": 77178,
+   "text": "No, no, that's everything. Thanks.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 81178,
+   "end": 84578,
+   "text": "Thanks for calling. Goodbye. End of test.",
+   "turn": 7
+  }
+ ],
+ "genesys_conversation_id": "conv-m-uat-901-a1"
+}

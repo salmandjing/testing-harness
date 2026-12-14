@@ -1,0 +1,52 @@
+{
+ "authoritative": true,
+ "recording_offset_ms": 191,
+ "sequence": [
+  {
+   "turn": 0,
+   "who": "flow",
+   "genesys_ms": null,
+   "audio_start_ms": null,
+   "audio_end_ms": null,
+   "text": "Inbound flow legal greeting (TTS, not an AVA reporting turn).",
+   "source": "note"
+  },
+  {
+   "turn": 1,
+   "who": "ava",
+   "genesys_ms": 3565,
+   "audio_start_ms": 3881,
+   "audio_end_ms": 12171,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. How can I assist you today?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 1,
+   "ask_result": null,
+   "tools": []
+  },
+  {
+   "turn": 2,
+   "who": "caller",
+   "genesys_ms": 14718,
+   "audio_start_ms": 13231,
+   "audio_end_ms": 17601,
+   "text": "my dog just got hit by a car and he's bleeding pretty badly",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 2,
+   "ask_result": "AgentRequestedByUser"
+  },
+  {
+   "turn": 3,
+   "who": "ava",
+   "genesys_ms": 19241,
+   "audio_start_ms": 19671,
+   "audio_end_ms": 24611,
+   "text": "Please hold while I transfer you.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 2,
+   "ask_result": "AgentRequestedByUser",
+   "tools": []
+  }
+ ],
+ "caller_over_ava": [],
+ "timeline_unreliable": false
+}

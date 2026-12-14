@@ -1,0 +1,20 @@
+{
+ "id": "UAT-02",
+ "title": "Golden scenario s-policy-answer",
+ "critical": false,
+ "source": {
+  "type": "authored",
+  "ref": "s-policy-answer",
+  "changes": []
+ },
+ "expected_outcome": {
+  "end_state": "either"
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "text": "The agent uses Example client policies"
+  }
+ ]
+}

@@ -39,6 +39,14 @@ GRADED = (
 )
 
 
+# The quote check (voice_quotes), as the sheet says it.
+QUOTED = (
+    "A failed requirement or a score below its bar counts only when the words the judge quotes "
+    "for it are what was said at the point of the call it names. One that is not is shown as "
+    "Not counted and never fails a call on its own."
+)
+
+
 def _e(value: object) -> str:
     return html.escape(str(value), quote=True)
 
@@ -138,6 +146,7 @@ def _grading(attempts: int | None) -> str:
         '<p class="m-rule"><b>A call passes</b> when every check holds, every requirement '
         "passes, every voice score meets its bar and the call ends as the scenario expects. "
         f"{_e(_rule(attempts))}</p>"
+        f'<p class="m-rule">{_e(QUOTED)}</p>'
     )
     return _section("2", "How a call is graded", table + passes)
 

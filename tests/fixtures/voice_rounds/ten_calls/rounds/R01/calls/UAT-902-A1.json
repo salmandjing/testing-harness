@@ -1,0 +1,85 @@
+{
+ "round_id": "R01",
+ "slot_id": "UAT-902-A1",
+ "uat_id": "UAT-902",
+ "attempt": 1,
+ "duration_ms": 60208,
+ "ended_by": "end_of_test",
+ "escalation_heard": false,
+ "usage": {
+  "live_seconds": 55
+ },
+ "transcript": [
+  {
+   "speaker": "agent",
+   "start": 2853,
+   "end": 4053,
+   "text": "Hello, thanks for calling.",
+   "turn": 1
+  },
+  {
+   "speaker": "agent",
+   "start": 5053,
+   "end": 13053,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I help you with today",
+   "turn": 2
+  },
+  {
+   "speaker": "tester",
+   "start": 12653,
+   "end": 15453,
+   "text": "Okay. Um. Hi. When's [chuckle] my dog's next appointment?",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 19653,
+   "end": 23653,
+   "text": "To look up your next appointment, I'll need the owner's last name. Could you please provide those",
+   "turn": 3
+  },
+  {
+   "speaker": "tester",
+   "start": 20812,
+   "end": 23054,
+   "text": "Sorry, can I ask something?",
+   "kind": "barge_in"
+  },
+  {
+   "speaker": "tester",
+   "start": 23253,
+   "end": 30053,
+   "text": "Mm-hmm. Sure. It's five five five, one seven seven three six. And then my last name is Testa.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 33853,
+   "end": 45053,
+   "text": "One moment, please. Your dog Pepper's next appointment is on December 8th, 2026 at 10:30 a.m. at the Example Riverside Clinic. Is there anything else I can help you with",
+   "turn": 4
+  },
+  {
+   "speaker": "tester",
+   "start": 44253,
+   "end": 47853,
+   "text": "Oh, no, that sounds good. Um. Thanks, yeah, that's everything.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 51453,
+   "end": 54253,
+   "text": "Thanks for calling. Goodbye. End of test.",
+   "turn": 5
+  },
+  {
+   "speaker": "tester",
+   "start": 52453,
+   "end": 52653,
+   "text": "Bye.",
+   "kind": "speech"
+  }
+ ],
+ "genesys_conversation_id": "conv-m-uat-902-a1"
+}

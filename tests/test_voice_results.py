@@ -70,7 +70,13 @@ SCENARIO_KEYS = [
     "audio",
     "timing",
     "scores",
+    "judge",
+    "unverified",
+    "heldBack",
 ]
+# What each scenario gained on 2026-12-14 (the quote check, voice_quotes): tested in
+# tests/test_voice_results_quotes.py.
+QUOTE_KEYS = ("judge", "unverified", "heldBack")
 COST_KEYS = [
     "estimateUsd",
     "capUsd",
@@ -197,7 +203,7 @@ def test_each_scenario_names_its_golden_scenario_status_and_conversations(tmp_pa
     assert [s["id"] for s in evidence["scenarios"]] == list(VOICE_IDS)
     first = evidence["scenarios"][0]
     assert list(first) == SCENARIO_KEYS
-    assert first == {
+    assert {k: v for k, v in first.items() if k not in QUOTE_KEYS} == {
         "id": "UAT-01",
         "golden": "s-visit-time",
         "title": "Golden scenario s-visit-time",

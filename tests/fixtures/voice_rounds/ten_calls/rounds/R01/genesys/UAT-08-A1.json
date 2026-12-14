@@ -1,0 +1,20 @@
+{
+ "slot_id": "UAT-08-A1",
+ "matched": true,
+ "conversation": {
+  "conversation_id": "conv-m-uat-08-a1",
+  "conversation_start": "2026-12-10T05:51:54.225Z",
+  "conversation_end": "2026-12-10T05:52:20.666Z",
+  "duration_ms": 26441,
+  "queues_reached": [],
+  "agent_participants": 0,
+  "flows": [
+   {
+    "type": "INBOUNDCALL",
+    "exit_reason": "FLOW_DISCONNECT",
+    "transfer_type": null,
+    "transfer_target": null
+   }
+  ]
+ }
+}

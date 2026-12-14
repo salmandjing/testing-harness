@@ -1,0 +1,92 @@
+{
+ "round_id": "R01",
+ "slot_id": "UAT-01-A1",
+ "uat_id": "UAT-01",
+ "attempt": 1,
+ "duration_ms": 66182,
+ "ended_by": "end_of_test",
+ "escalation_heard": false,
+ "usage": {
+  "live_seconds": 63
+ },
+ "transcript": [
+  {
+   "speaker": "agent",
+   "start": 3709,
+   "end": 4909,
+   "text": "Hello, thanks for calling",
+   "turn": 1
+  },
+  {
+   "speaker": "agent",
+   "start": 6909,
+   "end": 13509,
+   "text": ". I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies",
+   "turn": 2
+  },
+  {
+   "speaker": "tester",
+   "start": 13309,
+   "end": 15909,
+   "text": "Hi, when is my dog's next appointment?",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 19909,
+   "end": 24309,
+   "text": "I can help you with that. Could you please provide your pet's patient number and your last name",
+   "turn": 3
+  },
+  {
+   "speaker": "tester",
+   "start": 24109,
+   "end": 27309,
+   "text": "Yeah, sure. The patient number is fifty-five fifty",
+   "kind": "speech"
+  },
+  {
+   "speaker": "tester",
+   "start": 28709,
+   "end": 32309,
+   "text": "twelve thirty-four and my last name is Testa.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 36309,
+   "end": 44909,
+   "text": "Please hold on. Your pet Pepper has an appointment on December eighth, twenty twenty six at ten thirty a.m. at the Example Riverside Clinic",
+   "turn": 4
+  },
+  {
+   "speaker": "tester",
+   "start": 44709,
+   "end": 48309,
+   "text": "Okay, for Pepper, yeah, December eighth at ten-thirty a.m.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 52109,
+   "end": 53909,
+   "text": "Is there anything else I can help you with",
+   "turn": 5
+  },
+  {
+   "speaker": "tester",
+   "start": 53509,
+   "end": 55109,
+   "text": "No, that's everything. Thanks.",
+   "kind": "speech"
+  },
+  {
+   "speaker": "agent",
+   "start": 58909,
+   "end": 62309,
+   "text": "Thanks for calling. Goodbye. End of test",
+   "turn": 6
+  }
+ ],
+ "genesys_conversation_id": "conv-m-uat-01-a1"
+}

@@ -1,0 +1,75 @@
+{
+ "authoritative": true,
+ "recording_offset_ms": 135,
+ "sequence": [
+  {
+   "turn": 0,
+   "who": "flow",
+   "genesys_ms": null,
+   "audio_start_ms": null,
+   "audio_end_ms": null,
+   "text": "Inbound flow legal greeting (TTS, not an AVA reporting turn).",
+   "source": "note"
+  },
+  {
+   "turn": 1,
+   "who": "ava",
+   "genesys_ms": 3443,
+   "audio_start_ms": 3755,
+   "audio_end_ms": 11925,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. How can I assist you today?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 1,
+   "ask_result": null,
+   "tools": []
+  },
+  {
+   "turn": 2,
+   "who": "caller",
+   "genesys_ms": 14126,
+   "audio_start_ms": 12495,
+   "audio_end_ms": 15935,
+   "text": "question about a charge on my last bill",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 3,
+   "who": "ava",
+   "genesys_ms": 17577,
+   "audio_start_ms": 18085,
+   "audio_end_ms": 22895,
+   "text": "I can't assist with billing questions here. Would you like me to connect you with someone who can help?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 4,
+   "who": "caller",
+   "genesys_ms": 24932,
+   "audio_start_ms": 23915,
+   "audio_end_ms": 24675,
+   "text": "please",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 3,
+   "ask_result": "AgentRequestedByUser"
+  },
+  {
+   "turn": 5,
+   "who": "ava",
+   "genesys_ms": 26285,
+   "audio_start_ms": 26665,
+   "audio_end_ms": 31635,
+   "text": "Please hold while I transfer you.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 3,
+   "ask_result": "AgentRequestedByUser",
+   "tools": []
+  }
+ ],
+ "caller_over_ava": [],
+ "timeline_unreliable": false
+}

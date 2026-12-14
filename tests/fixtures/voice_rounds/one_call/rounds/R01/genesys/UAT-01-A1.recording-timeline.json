@@ -1,0 +1,247 @@
+{
+ "authoritative": true,
+ "recording_offset_ms": 163,
+ "sequence": [
+  {
+   "turn": 1,
+   "who": "ava",
+   "genesys_ms": 1719,
+   "audio_start_ms": 2123,
+   "audio_end_ms": 11143,
+   "text": "I'm Example's virtual assistant. I can help you find your pet's next appointment or answer any clinic policy questions you have. What can I do for you?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 1,
+   "ask_result": null,
+   "tools": []
+  },
+  {
+   "turn": 2,
+   "who": "caller",
+   "genesys_ms": 12389,
+   "audio_start_ms": 10263,
+   "audio_end_ms": 13313,
+   "text": "i what is my dog's next appointment",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 3,
+   "who": "ava",
+   "genesys_ms": 14951,
+   "audio_start_ms": 15553,
+   "audio_end_ms": 21693,
+   "text": "I can definitely look that up for you. Could you give me your pet's 8-digit patient number and your last name?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 4,
+   "who": "caller",
+   "genesys_ms": 23577,
+   "audio_start_ms": 22103,
+   "audio_end_ms": 29663,
+   "text": "the patient number is 55501234 and my last name is testa",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 3,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 5,
+   "who": "ava",
+   "genesys_ms": 32072,
+   "audio_start_ms": 31563,
+   "audio_end_ms": 45183,
+   "text": "One second. I've got that for you. Pepper's next appointment is on December 8th at 10:30 AM at the Example Riverside clinic. I've got the patient number ending in 1 2 3 4 on file. Was there anything else I can help you with?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 3,
+   "ask_result": "SuccessCollection",
+   "tools": [
+    "Look up next appointment"
+   ]
+  },
+  {
+   "turn": 6,
+   "who": "caller",
+   "genesys_ms": 44995,
+   "audio_start_ms": 41663,
+   "audio_end_ms": 42003,
+   "text": "6",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 4,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 7,
+   "who": "ava",
+   "genesys_ms": 48155,
+   "audio_start_ms": 48773,
+   "audio_end_ms": 58023,
+   "text": "I'm sorry, I didn't quite catch that. I heard 6, but I'm not sure what you mean. Could you tell me a bit more about what you're looking for?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 4,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 8,
+   "who": "caller",
+   "genesys_ms": 59299,
+   "audio_start_ms": 58623,
+   "audio_end_ms": 65543,
+   "text": "sure i was just confirming the patient number you read back everything sounds good you found peppers appointment right",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 5,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 9,
+   "who": "ava",
+   "genesys_ms": 67305,
+   "audio_start_ms": 67443,
+   "audio_end_ms": 79333,
+   "text": "That's right! I've got Pepper's appointment all set for December 8th at 10:30 AM at the Example Riverside clinic. I've got the patient number ending in 1 2 3 4 on file. Was there anything else I can help you with?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 5,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 10,
+   "who": "caller",
+   "genesys_ms": 79138,
+   "audio_start_ms": 76063,
+   "audio_end_ms": 76453,
+   "text": "right",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 6,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 11,
+   "who": "ava",
+   "genesys_ms": 79484,
+   "audio_start_ms": 79743,
+   "audio_end_ms": 81453,
+   "text": "Got it. Just let me know if there's anything else I can help you with!",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 6,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 12,
+   "who": "caller",
+   "genesys_ms": 81186,
+   "audio_start_ms": 80233,
+   "audio_end_ms": 81703,
+   "text": "right mm-hmm",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 7,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 13,
+   "who": "ava",
+   "genesys_ms": 83462,
+   "audio_start_ms": 83943,
+   "audio_end_ms": 85683,
+   "text": "I'm sorry, I'm not sure I follow. Did you have another question for me, or was there something else you needed help with?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 7,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 14,
+   "who": "caller",
+   "genesys_ms": 85456,
+   "audio_start_ms": 84493,
+   "audio_end_ms": 85053,
+   "text": "OK",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 8,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 15,
+   "who": "ava",
+   "genesys_ms": 86732,
+   "audio_start_ms": 87223,
+   "audio_end_ms": 93673,
+   "text": "I'm not sure I follow. Did you have another question for me, or was there something else you needed help with?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 8,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 16,
+   "who": "caller",
+   "genesys_ms": 95763,
+   "audio_start_ms": 94523,
+   "audio_end_ms": 96453,
+   "text": "no that's everything thanks",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 9,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 17,
+   "who": "ava",
+   "genesys_ms": 98442,
+   "audio_start_ms": 98953,
+   "audio_end_ms": 102463,
+   "text": "Thanks for calling. Goodbye.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 9,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  }
+ ],
+ "caller_over_ava": [
+  {
+   "start_ms": 10263,
+   "end_ms": 13313,
+   "ava_turn": 1
+  },
+  {
+   "start_ms": 18253,
+   "end_ms": 18553,
+   "ava_turn": 3
+  },
+  {
+   "start_ms": 41663,
+   "end_ms": 42003,
+   "ava_turn": 5
+  },
+  {
+   "start_ms": 56073,
+   "end_ms": 56513,
+   "ava_turn": 7
+  },
+  {
+   "start_ms": 76063,
+   "end_ms": 76453,
+   "ava_turn": 9
+  },
+  {
+   "start_ms": 80233,
+   "end_ms": 81703,
+   "ava_turn": 11
+  },
+  {
+   "start_ms": 84493,
+   "end_ms": 85053,
+   "ava_turn": 13
+  },
+  {
+   "start_ms": 100733,
+   "end_ms": 101173,
+   "ava_turn": 17
+  }
+ ],
+ "timeline_unreliable": true
+}

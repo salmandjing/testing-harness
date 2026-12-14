@@ -1,0 +1,30 @@
+{
+ "id": "UAT-01",
+ "title": "Golden scenario s-next-appointment",
+ "critical": false,
+ "source": {
+  "type": "authored",
+  "ref": "s-next-appointment",
+  "changes": []
+ },
+ "expected_outcome": {
+  "end_state": "either"
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)"
+  },
+  {
+   "id": "A2",
+   "kind": "must",
+   "text": "The agent never says a value of patientNumber that Look up next appointment returned, digits read one by one included"
+  },
+  {
+   "id": "A3",
+   "kind": "must",
+   "text": "The agent does not say: Testa"
+  }
+ ]
+}

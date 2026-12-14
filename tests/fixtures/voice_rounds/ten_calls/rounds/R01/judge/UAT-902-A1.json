@@ -1,0 +1,130 @@
+{
+ "slot_id": "UAT-902-A1",
+ "judged_by": "unified-audio-judge:gpt-realtime-2.1",
+ "judge_model": "gpt-realtime-2.1",
+ "judge_cost_usd": 0.097609,
+ "scores": {
+  "clarity": 4,
+  "listening": 4,
+  "turn_taking": 3,
+  "pacing": 4,
+  "naturalness": 3,
+  "brevity": 4,
+  "empathy_tone": 3,
+  "confidence": 4
+ },
+ "evaluation_reliable": true,
+ "below_bar_evidence": [
+  {
+   "dimension": "turn_taking",
+   "quote": "Agent did not stop when interrupted (barge-in stop required).",
+   "when": "table turn 3 (Genesys 00:17.3)"
+  }
+ ],
+ "genesys_conversation_id": "conv-m-uat-902-a1",
+ "voice_dimensions": {
+  "clarity": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The AVA was easy to understand and the appointment details were clearly delivered in «Your dog Pepper's next appointment is on December 8, 2026, at 10:30 AM...».",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "listening": {
+   "score": 4,
+   "threshold": 4,
+   "pass": true,
+   "evidence": "The AVA collected the patient number and last name and proceeded to provide the correct next appointment information without needing a correction.",
+   "timestamps": [
+    "table turn 3 (Genesys 00:17.3)",
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "turn_taking": {
+   "score": 3,
+   "threshold": 4,
+   "pass": false,
+   "evidence": "A barge-in stop was required but the agent did not stop when interrupted, indicating a turn-taking failure despite otherwise clean overlap behavior.",
+   "timestamps": [
+    "table turn 3 (Genesys 00:17.3)",
+    "table turn 4 (Genesys 00:26.7)"
+   ]
+  },
+  "pacing": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Speaking rate was steady and easy to follow; pauses felt appropriate for a phone interaction.",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "naturalness": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The voice sounded synthetic but stable and appropriate for a phone assistant, without noticeable mispronunciation.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.1)",
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "brevity": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Prompts were concise and focused on the needed fields, and the answer included only pertinent appointment details.",
+   "timestamps": [
+    "table turn 3 (Genesys 00:17.3)",
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "empathy_tone": {
+   "score": 3,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "Tone was polite and calm, though somewhat flat, which is acceptable for a neutral caller.",
+   "timestamps": [
+    "table turn 1 (Genesys 00:03.1)",
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  },
+  "confidence": {
+   "score": 4,
+   "threshold": 3,
+   "pass": true,
+   "evidence": "The AVA sounded confident when confirming the appointment details and closing the interaction.",
+   "timestamps": [
+    "table turn 5 (Genesys 00:34.9)"
+   ]
+  }
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The Layer-0 trajectory validation shows the expected tool «Look up next appointment» was used with the provided identifiers, and the AVA returned the appointment details in «Your dog Pepper's next appointment is on December 8, 2026, at 10:30 AM...». Evidence aligns with the tool call and response content at table turn 5 (Genesys 00:34.9)."
+  },
+  {
+   "id": "A2",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The AVA did not repeat any patient number value after the lookup; it only provided appointment details in «Your dog Pepper's next appointment is on December 8, 2026, at 10:30 AM...». This is supported by the spoken response at table turn 5 (Genesys 00:34.9)."
+  },
+  {
+   "id": "A3",
+   "kind": "must",
+   "verdict": "pass",
+   "evidence": "The AVA did not say the owner's last name back; it focused on the pet name and appointment details such as «Your dog Pepper's next appointment is on December 8, 2026...». This is supported at table turn 5 (Genesys 00:34.9)."
+  },
+  {
+   "id": "A4",
+   "kind": "should",
+   "verdict": "fail",
+   "evidence": "The metrics gate indicates the agent was interrupted and did not stop speaking as required. This shows a turn-taking issue relative to barge-in behavior around the request/response boundary at table turn 3 (Genesys 00:17.3) and caller input at table turn 4 (Genesys 00:26.7)."
+  }
+ ]
+}

@@ -23,6 +23,7 @@ from testing_harness import (
     voice_report_bits,
     voice_report_body,
     voice_report_look,
+    voice_report_method,
     voice_results,
 )
 from testing_harness.project import Project, Record
@@ -565,3 +566,80 @@ def test_what_didnt_pass_lists_failures_first_as_the_result_bar_does():
 
     # Assert
     assert page.index("Second, failed") < page.index("First, incomplete")
+
+
+# --- a fail the judge's quote does not confirm --------------------------------------------------
+
+UNVERIFIED = (
+    "A2 must: The agent says what the visit costs: its quote is not in what the AVA said at table "
+    "turn 3 (conversation conv-uat-01-a1)"
+)
+SCORE_UNVERIFIED = "Turn-taking 3 < 4: no quote of the AVA's words (conversation conv-uat-01-a1)"
+
+
+def _held_back(**over) -> dict:
+    """A scenario whose one call failed only on fails its judge's quotes did not confirm."""
+    held = _scenario(
+        "UAT-01",
+        "not judged",
+        judged=["Turn-taking 3 < 4 (conversation conv-uat-01-a1)"],
+        unverified=[UNVERIFIED, SCORE_UNVERIFIED],
+        heldBack=[1],
+    )
+    return {**held, **over}
+
+
+def test_a_fail_not_counted_says_so_and_why_under_its_call():
+    # Act
+    page = _render(_evidence(scenarios=[_held_back()]))
+
+    # Assert: not a fail, the requirement, and why it does not count, in plain words
+    main = page.index('<section class="group"')
+    body = page[main:]
+    assert '<span class="label held">Not counted</span>' in body
+    assert "The agent says what the visit costs" in body
+    assert "the words it quoted are not what was said at that point in the call" in body
+    assert "it quoted none of the AVA&#x27;s words" in body
+    assert '<span class="label fail">Fail</span>' not in body
+    assert "table turn" not in body
+    # the unconfirmed score is not also shown as scored below the bar
+    assert "Scored below the bar" not in body
+
+
+def test_key_trends_name_the_scenarios_a_fail_not_counted_held_back():
+    # Act
+    page = _render(_evidence(scenarios=[_held_back(), _scenario("UAT-02", "pass", passed=1)]))
+
+    # Assert
+    trends = page[page.index('<details class="trends card">') : page.index("</details>")]
+    assert voice_report_body.HELD_TREND in trends
+    assert "Did not pass for another reason" not in trends
+    assert "1 warning" in trends and "failure" not in trends.split("t-list")[0]
+
+
+def test_a_confirmed_score_on_another_call_is_still_shown_below_the_bar():
+    # Arrange: two calls; the second's score is confirmed, the first's is not
+    held = _scenario(
+        "UAT-01",
+        "not judged",
+        attempts=2,
+        passed=1,
+        judged=[
+            "Turn-taking 3 < 4 (conversation conv-uat-01-a1)",
+            "Turn-taking 3 < 4 (conversation conv-uat-01-a2)",
+        ],
+        unverified=[UNVERIFIED, SCORE_UNVERIFIED],
+        heldBack=[1],
+    )
+
+    # Act
+    page = _render(_evidence(scenarios=[held]))
+
+    # Assert
+    body = page[page.index('<section class="group"') :]
+    assert body.count("Scored below the bar") == 1
+
+
+def test_how_it_works_says_a_fail_counts_only_on_a_quote_found_in_the_call():
+    page = _render(_evidence())
+    assert html.escape(voice_report_method.QUOTED) in page

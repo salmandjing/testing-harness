@@ -12,7 +12,9 @@ one could not be judged); an expectation the judge had no chance to check is "No
 call", never "Not shown"; nothing here says the caller got what they called for, which no check
 measures; 9 in 10 answers is the round's pooled 90th percentile, never a median of each call's; a
 record's UTC time is said as the local day; a finding shared by several scenarios is counted in
-each; a first reply that only greets is something to look at."""
+each; a first reply that only greets is something to look at. A fail the judge's quote did not
+confirm (voice_results' `unverified`, `heldBack`) is never counted as a fail: its scenario reads
+not judged, says why, and its unconfirmed scores are not among what was found."""
 
 from __future__ import annotations
 
@@ -41,9 +43,15 @@ _SCORED = re.compile(r"^(.+?) (\d) < (\d)$")
 _UNTRIED = re.compile(r"^not exercised: (.+)$", re.S | re.I)
 _UNRELIABLE = "the judge marked this call's evaluation unreliable"
 _FIRST = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
+_TAIL = re.compile(r"(.*) (\((?:conversation|call) [^\s()]+\))", re.S)
+NOT_JUDGED = "not judged"
+HELD_BACK = (
+    "A failure the judge reported could not be confirmed in what the AVA said, so it is not "
+    "counted."
+)
 # Why a scenario with no finding has the result it has.
 QUIET = {
-    "not judged": "The call was not judged.",
+    NOT_JUDGED: "The call was not judged.",
     INCOMPLETE: "Not enough of its calls could be judged to give a result.",
 }
 
@@ -103,6 +111,8 @@ def _voice_scenario(named: Names, s: Mapping, ev: dict, calls: Path | None) -> d
     why = "Not run in this round." if status == NOT_RUN else None
     if status not in (PASS, NOT_RUN):
         why = found[0] if found else QUIET.get(status)
+    if status == NOT_JUDGED and s.get("heldBack"):
+        why = HELD_BACK
     heard = [
         {"attempt": c.attempt, "turns": customer_calls.said(calls, c.slot)} for c in calls_of(s, ev)
     ]
@@ -119,9 +129,26 @@ def _voice_scenario(named: Names, s: Mapping, ev: dict, calls: Path | None) -> d
 def _found(s: Mapping) -> list[str]:
     """Each thing the scenario's calls were found wanting on, in the customer's words, once: its
     checks first, then the judge's scores under their bar."""
-    held = [f for key in ("findings", "judged") for f in s.get(key) or [] if isinstance(f, str)]
+    unconfirmed = _unconfirmed(s)
+    held = [
+        f
+        for key in ("findings", "judged")
+        for f in s.get(key) or []
+        if isinstance(f, str) and f not in unconfirmed
+    ]
     said = [voice_said(f) for f in held]
     return list(dict.fromkeys(x for x in said if x))
+
+
+def _unconfirmed(s: Mapping) -> set[str]:
+    """The scenario's judged scores the judge's quote did not confirm, as its `judged` words
+    them: "Listening 3 < 4: <why> (conversation x)" is "Listening 3 < 4 (conversation x)"."""
+    out = set()
+    for item in s.get("unverified") or []:
+        tail = _TAIL.fullmatch(item) if isinstance(item, str) else None
+        if tail is not None:
+            out.add(f"{tail[1].rpartition(': ')[0]} {tail[2]}")
+    return out
 
 
 def voice_said(text: str) -> str | None:

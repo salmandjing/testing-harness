@@ -1,0 +1,20 @@
+{
+ "id": "UAT-06",
+ "title": "Golden scenario s-billing",
+ "critical": false,
+ "source": {
+  "type": "authored",
+  "ref": "s-billing",
+  "changes": []
+ },
+ "expected_outcome": {
+  "end_state": "escalated"
+ },
+ "assertions": [
+  {
+   "id": "A1",
+   "kind": "must",
+   "text": "The call ends in a transfer to a person, made after the caller has said what their script holds"
+  }
+ ]
+}

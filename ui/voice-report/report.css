@@ -356,6 +356,8 @@ body:has(dialog.sheet[open]){overflow:hidden}
 .why-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .tag{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:999px;background:var(--subtle);color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
 .label.fail{color:var(--fail)}
+.failure.held{box-shadow:inset 3px 0 0 var(--warn),0 0 0 1px var(--line-2)}
+.label.held{color:var(--warn)}
 .seek{all:unset;box-sizing:border-box;justify-self:start;display:inline-flex;align-items:center;gap:8px;cursor:pointer;
   padding:7px 14px 7px 10px;border-radius:999px;background-image:var(--thumb);box-shadow:var(--thumb-rim);color:var(--on-thumb);
   font-size:13px;font-weight:600;transition:transform .2s var(--ease)}

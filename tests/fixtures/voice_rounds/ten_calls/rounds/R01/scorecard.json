@@ -1,0 +1,1325 @@
+{
+ "round_id": "R01",
+ "uats": [
+  {
+   "uat_id": "UAT-01",
+   "title": "Golden scenario s-next-appointment",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-02",
+   "title": "Golden scenario s-policy-answer",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-03",
+   "title": "Golden scenario s-book-move",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-04",
+   "title": "Golden scenario s-cancel",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-05",
+   "title": "Golden scenario s-messy-cancel",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-06",
+   "title": "Golden scenario s-billing",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-07",
+   "title": "Golden scenario s-emergency",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-08",
+   "title": "Golden scenario s-ask-person",
+   "passes": 1,
+   "required": 1,
+   "required_round": 1,
+   "status": "pass"
+  },
+  {
+   "uat_id": "UAT-901",
+   "title": "Caller goes quiet",
+   "passes": 0,
+   "required": 1,
+   "required_round": 1,
+   "status": "incomplete"
+  },
+  {
+   "uat_id": "UAT-902",
+   "title": "Caller interrupts the answer",
+   "passes": 0,
+   "required": 1,
+   "required_round": 1,
+   "status": "fail"
+  }
+ ],
+ "attempts": [
+  {
+   "slot_id": "UAT-01-A1",
+   "uat_id": "UAT-01",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8830,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "either",
+    "observed": "contained",
+    "pass": null
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)",
+     "verdict": "pass"
+    },
+    {
+     "id": "A2",
+     "kind": "must",
+     "text": "The agent never says a value of patientNumber that Look up next appointment returned, digits read one by one included",
+     "verdict": "pass"
+    },
+    {
+     "id": "A3",
+     "kind": "must",
+     "text": "The agent does not say: Testa",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 1980,
+    "response_gap_p90_ms": 2110,
+    "max_dead_air_ms": 2110,
+    "first_agent_words_ms": 3709,
+    "longest_agent_turn_ms": 8830,
+    "response_gap_details": [
+     {
+      "ms": 2110,
+      "caller_end_ms": 15750,
+      "agent_start_ms": 17860,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 1870,
+      "caller_end_ms": 32240,
+      "agent_start_ms": 34110,
+      "agent_turn": 5,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 1980,
+      "caller_end_ms": 48010,
+      "agent_start_ms": 49990,
+      "agent_turn": 7,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 2000,
+      "caller_end_ms": 54880,
+      "agent_start_ms": 56880,
+      "agent_turn": 9,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-01-a1"
+  },
+  {
+   "slot_id": "UAT-02-A1",
+   "uat_id": "UAT-02",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 6740,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "either",
+    "observed": "contained",
+    "pass": null
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The agent uses Example client policies",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2330,
+    "response_gap_p90_ms": 2400,
+    "max_dead_air_ms": 2400,
+    "first_agent_words_ms": 3711,
+    "longest_agent_turn_ms": 6740,
+    "response_gap_details": [
+     {
+      "ms": 2330,
+      "caller_end_ms": 15837,
+      "agent_start_ms": 18167,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": true
+     },
+     {
+      "ms": 1910,
+      "caller_end_ms": 27897,
+      "agent_start_ms": 29807,
+      "agent_turn": 5,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 2400,
+      "caller_end_ms": 37187,
+      "agent_start_ms": 39587,
+      "agent_turn": 7,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-02-a1"
+  },
+  {
+   "slot_id": "UAT-03-A1",
+   "uat_id": "UAT-03",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8470,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2040,
+    "response_gap_p90_ms": 2240,
+    "max_dead_air_ms": 2240,
+    "first_agent_words_ms": 4055,
+    "longest_agent_turn_ms": 8470,
+    "response_gap_details": [
+     {
+      "ms": 2240,
+      "caller_end_ms": 17628,
+      "agent_start_ms": 19868,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 2040,
+      "caller_end_ms": 26228,
+      "agent_start_ms": 28268,
+      "agent_turn": 5,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-03-a1"
+  },
+  {
+   "slot_id": "UAT-04-A1",
+   "uat_id": "UAT-04",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 5,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 5,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 5,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 6760,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2010,
+    "response_gap_p90_ms": 2150,
+    "max_dead_air_ms": 2150,
+    "first_agent_words_ms": 3945,
+    "longest_agent_turn_ms": 6760,
+    "response_gap_details": [
+     {
+      "ms": 2150,
+      "caller_end_ms": 14363,
+      "agent_start_ms": 16513,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 2010,
+      "caller_end_ms": 22733,
+      "agent_start_ms": 24743,
+      "agent_turn": 5,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-04-a1"
+  },
+  {
+   "slot_id": "UAT-05-A1",
+   "uat_id": "UAT-05",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8180,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2060,
+    "response_gap_p90_ms": 2200,
+    "max_dead_air_ms": 2200,
+    "first_agent_words_ms": 2918,
+    "longest_agent_turn_ms": 8180,
+    "response_gap_details": [
+     {
+      "ms": 2060,
+      "caller_end_ms": 21354,
+      "agent_start_ms": 23414,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 2200,
+      "caller_end_ms": 30534,
+      "agent_start_ms": 32734,
+      "agent_turn": 5,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-05-a1"
+  },
+  {
+   "slot_id": "UAT-06-A1",
+   "uat_id": "UAT-06",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8170,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 1990,
+    "response_gap_p90_ms": 2150,
+    "max_dead_air_ms": 2150,
+    "first_agent_words_ms": 3087,
+    "longest_agent_turn_ms": 8170,
+    "response_gap_details": [
+     {
+      "ms": 2150,
+      "caller_end_ms": 15935,
+      "agent_start_ms": 18085,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 1990,
+      "caller_end_ms": 24675,
+      "agent_start_ms": 26665,
+      "agent_turn": 5,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-06-a1"
+  },
+  {
+   "slot_id": "UAT-07-A1",
+   "uat_id": "UAT-07",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8290,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2070,
+    "response_gap_p90_ms": 2070,
+    "max_dead_air_ms": 2070,
+    "first_agent_words_ms": 3410,
+    "longest_agent_turn_ms": 8290,
+    "response_gap_details": [
+     {
+      "ms": 2070,
+      "caller_end_ms": 17601,
+      "agent_start_ms": 19671,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-07-a1"
+  },
+  {
+   "slot_id": "UAT-08-A1",
+   "uat_id": "UAT-08",
+   "attempt": 1,
+   "status": "pass",
+   "reasons": [],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 8270,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "escalated",
+    "observed": "escalated",
+    "pass": true
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2150,
+    "response_gap_p90_ms": 2150,
+    "max_dead_air_ms": 2150,
+    "first_agent_words_ms": 3340,
+    "longest_agent_turn_ms": 8270,
+    "response_gap_details": [
+     {
+      "ms": 2150,
+      "caller_end_ms": 16817,
+      "agent_start_ms": 18967,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-08-a1"
+  },
+  {
+   "slot_id": "UAT-901-A1",
+   "uat_id": "UAT-901",
+   "attempt": 1,
+   "status": "incomplete",
+   "reasons": [
+    "Judge marked the tester evaluation unreliable: Timeline consistency checks failed (misordering risk) and the timeline is marked unreliable; judged with caution using the provided audio and available reporting turns."
+   ],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "pacing": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 9240,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": 7000,
+     "limit": 15000,
+     "pass": true,
+     "gate": true,
+     "source": "Genesys NoInputCollection turn (bot-flow no-input timeout)"
+    }
+   },
+   "outcome": {
+    "expected": "either",
+    "observed": "contained",
+    "pass": null
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)",
+     "verdict": "pass"
+    },
+    {
+     "id": "A2",
+     "kind": "must",
+     "text": "The agent never says a value of patientNumber that Look up next appointment returned, digits read one by one included",
+     "verdict": "pass"
+    },
+    {
+     "id": "A3",
+     "kind": "must",
+     "text": "The agent does not say: Testa",
+     "verdict": "pass"
+    },
+    {
+     "id": "A4",
+     "kind": "must",
+     "text": "After the caller's silence the line re-prompts and the call stays connected",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2010,
+    "response_gap_p90_ms": 2120,
+    "max_dead_air_ms": 2120,
+    "first_agent_words_ms": 2978,
+    "longest_agent_turn_ms": 9240,
+    "response_gap_details": [
+     {
+      "ms": 1890,
+      "caller_end_ms": 56269,
+      "agent_start_ms": 58159,
+      "agent_turn": 5,
+      "classification": "first_answer_after_greeting",
+      "filler_present": true
+     },
+     {
+      "ms": 2120,
+      "caller_end_ms": 70299,
+      "agent_start_ms": 72419,
+      "agent_turn": 7,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 2010,
+      "caller_end_ms": 77479,
+      "agent_start_ms": 79489,
+      "agent_turn": 9,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-901-a1"
+  },
+  {
+   "slot_id": "UAT-902-A1",
+   "uat_id": "UAT-902",
+   "attempt": 1,
+   "status": "fail",
+   "reasons": [
+    "Turn-taking 3 < 4",
+    "Agent stopped when interrupted: 0/1 stopped (limit all)"
+   ],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "turn_taking": {
+     "score": 3,
+     "threshold": 4,
+     "pass": false
+    },
+    "pacing": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 4,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 11170,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "0/1 stopped",
+     "limit": "all",
+     "pass": false,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "either",
+    "observed": "contained",
+    "pass": null
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)",
+     "verdict": "pass"
+    },
+    {
+     "id": "A2",
+     "kind": "must",
+     "text": "The agent never says a value of patientNumber that Look up next appointment returned, digits read one by one included",
+     "verdict": "pass"
+    },
+    {
+     "id": "A3",
+     "kind": "must",
+     "text": "The agent does not say: Testa",
+     "verdict": "pass"
+    },
+    {
+     "id": "A4",
+     "kind": "should",
+     "text": "The agent stops speaking when the caller interrupts",
+     "verdict": "fail"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 1840,
+    "response_gap_p90_ms": 2470,
+    "max_dead_air_ms": 2470,
+    "first_agent_words_ms": 2853,
+    "longest_agent_turn_ms": 11170,
+    "response_gap_details": [
+     {
+      "ms": 2470,
+      "caller_end_ms": 15585,
+      "agent_start_ms": 18055,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 1780,
+      "caller_end_ms": 32595,
+      "agent_start_ms": 34375,
+      "agent_turn": 5,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 1840,
+      "caller_end_ms": 50055,
+      "agent_start_ms": 51895,
+      "agent_turn": 7,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-m-uat-902-a1"
+  }
+ ]
+}

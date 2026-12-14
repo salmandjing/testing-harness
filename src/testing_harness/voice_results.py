@@ -19,7 +19,15 @@ scenario file the call played, never
 from the judge's quote. Each finding names the conversation it was heard on (an id of letters,
 digits, dots, dashes and underscores) or else the call's slot. Money is rounded to cents in the
 evidence and nowhere before it, the actual spend up (voice_rounds.money_of). A call's recording is
-named by its listenable copy's path alone (voice_audio), never by anything in it."""
+named by its listenable copy's path alone (voice_audio), never by anything in it.
+
+Each failed assertion and each voice score below its bar is checked after the judge: its «quote»
+must be in what was said at the table turn it cites (voice_quotes). One whose quote is not there
+is `unverified` (never deciding a status alone): it leaves the call's findings for the scenario's
+`unverified`, worded from the scenario file, and a call whose only fails are unverified is held
+back (`heldBack`, its attempt numbers): its scenario reads "not judged" when such calls could have
+made up the passes it lacks, never "fail". Each scenario names its judge's version (`judge`:
+model, prompt and rules hashes)."""
 
 from __future__ import annotations
 
@@ -28,7 +36,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from testing_harness import voice_limits, voice_scores, voice_timing
+from testing_harness import voice_limits, voice_quotes, voice_scores, voice_timing
 from testing_harness.voice_audio import AUDIO_PATH
 from testing_harness.voice_cost import Estimate
 from testing_harness.voice_limits import METRIC_LABELS, NOT_EXERCISED
@@ -76,6 +84,8 @@ TEST_LINE = (
     "came in on, which may differ from the line the AVA's callers reach."
 )
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
+# The heading of a scenario's fails the call's own words do not confirm (voice_quotes).
+UNVERIFIED_HEADING = "Not confirmed by what the AVA said, so never a fail on its own"
 
 
 def _conversation(found: dict) -> str | None:
@@ -90,9 +100,10 @@ def _count(n: int, noun: str) -> str:
 # --- one call's findings ------------------------------------------------------------------------
 
 
-def _assertion_findings(scenario: dict, judge: dict | None) -> list[str]:
+def _assertion_findings(scenario: dict, judge: dict | None, skip: set[str]) -> list[str]:
     """Each assertion the judge failed (and each must it could not exercise), in the words of the
-    scenario file; a verdict on an assertion the file does not hold is not reported."""
+    scenario file; a verdict on an assertion the file does not hold is not reported, nor a fail
+    whose quote was not found at its turn (`skip`, by "<id> <kind>": it is unverified)."""
     written = {
         text(a.get("id")): a for a in scenario.get("assertions") or [] if isinstance(a, dict)
     }
@@ -102,7 +113,7 @@ def _assertion_findings(scenario: dict, judge: dict | None) -> list[str]:
         if own is None or own.get("id") is None:
             continue
         said, kind = verdict.get("verdict"), own.get("kind")
-        if said == "fail":
+        if said == "fail" and f"{own['id']} {kind}" not in skip:
             out.append(f"{own['id']} {kind}: {own.get('text')}")
         elif said == "not_exercised" and kind == "must":
             out.append(f"{own['id']} must not exercised: {own.get('text')}")
@@ -141,13 +152,16 @@ def _untried(scenario: dict, scored: dict) -> str | None:
 def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict) -> dict:
     """One placed call: its conversation, its checked and its judged findings (each naming where
     it was heard), whether it passed and whether it failed on judged scores only, its timing and
-    its eight voice scores (None and {} when it has none)."""
+    its eight voice scores (None and {} when it has none), the fails whose quote was not found at
+    their turn (voice_quotes) and whether those alone failed it (`heldBack`)."""
     call = read(round_dir / CALLS / f"{slot}.json") or {}
     judge = read(round_dir / JUDGE / f"{slot}.json")
     conversation = _conversation(scored) or _conversation(call)
     untried = _untried(scenario, scored)
+    said = voice_quotes.said_on(round_dir, slot)
+    unverified = voice_quotes.unverified(scenario, judge, scored, said)
     checked = [
-        *_assertion_findings(scenario, judge),
+        *_assertion_findings(scenario, judge, {u.what for u in unverified}),
         *_gate_findings(scored),
         *_outcome_findings(scored),
         *([f"not exercised: the {untried} did not happen on this call"] if untried else []),
@@ -163,6 +177,8 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict) -> dict:
         "judgedOnly": voice_scores.judged_only(scored, checked, judged),
         "timing": voice_timing.call_timing(round_dir, slot, scored, call),
         "scores": voice_scores.call_scores(scored, judge),
+        "unverified": [f"{u.said} ({where})" for u in unverified],
+        "heldBack": voice_quotes.held_back(scored, unverified, checked),
     }
 
 
@@ -186,7 +202,8 @@ def _card(round_dir: Path) -> tuple[dict, dict] | None:
 def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dict) -> str:
     """The scenario's status: not run when dropped or never dialled, not judged when one of its
     calls was not, else the scorecard's (incomplete when there is none, or when an extra's event
-    never happened on enough of its calls to pass)."""
+    never happened on enough of its calls to pass); a fail is not judged when its calls held back
+    (failed on unverified quotes alone) could have made up the passes it lacks."""
     if sid in held["dropped"] or not placed_slots:
         return NOT_RUN
     if any(slot in held["unjudged"] for slot in slots):
@@ -201,6 +218,9 @@ def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dic
     needed = needed if isinstance(needed, int) and not isinstance(needed, bool) else 1
     if status == PASS and held["passes"] < needed:
         return INCOMPLETE
+    back = sum(1 for call in held["calls"] if call["heldBack"])
+    if status == FAIL and back and held["passes"] + back >= needed:
+        return NOT_JUDGED
     return status
 
 
@@ -230,7 +250,8 @@ def _scenario(scenario: dict, plan: Planned, round_dir: Path, card, held: dict) 
     slots, calls = _called(scenario, round_dir, card, held)
     placed_slots = [slot for slot in slots if slot in held["placed"]]
     passes = sum(1 for _, call in calls if call["passed"])
-    status = _status(sid, slots, placed_slots, card, {**held, "passes": passes})
+    mine = [call for _, call in calls]
+    status = _status(sid, slots, placed_slots, card, {**held, "passes": passes, "calls": mine})
     failed = [call for _, call in calls if not call["passed"]]
     return {
         "id": sid,
@@ -247,6 +268,9 @@ def _scenario(scenario: dict, plan: Planned, round_dir: Path, card, held: dict) 
         "audio": [held["audio"][slot] for slot in slots if slot in held["audio"]],
         "timing": [{"attempt": n, **call["timing"]} for n, call in calls if call["timing"]],
         "scores": [{"attempt": n, **call["scores"]} for n, call in calls if call["scores"]],
+        "judge": voice_quotes.judge_stamp(round_dir, placed_slots),
+        "unverified": [said for call in mine for said in call["unverified"]],
+        "heldBack": [n for n, call in calls if call["heldBack"]],
     }
 
 
@@ -414,7 +438,16 @@ def _scenario_lines(scenario: dict) -> list[str]:
     judged = scenario.get("judged") or []
     heading = [f"    {voice_scores.JUDGED_HEADING}:"] if judged else []
     checked = [f"    {f}" for f in scenario["findings"]]
-    return [*shown, *checked, *heading, *(f"      {f}" for f in judged)]
+    unverified = scenario.get("unverified") or []
+    held = [f"    {UNVERIFIED_HEADING}:"] if unverified else []
+    return [
+        *shown,
+        *checked,
+        *heading,
+        *(f"      {f}" for f in judged),
+        *held,
+        *(f"      {f}" for f in unverified),
+    ]
 
 
 def _held_back(evidence: dict) -> list[str]:
@@ -488,7 +521,8 @@ def _formats(evidence: dict) -> str:
 
 def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = None) -> list[str]:
     """The result, each scenario (under one that did not pass, its checked findings, then its
-    judged ones under their heading, each with its conversation), what was held back, what a
+    judged ones under their heading, then its unverified ones under theirs, each with its
+    conversation), what was held back, what a
     finding about how a call sounded is about (TEST_LINE, when a scenario ran), the round's
     timing on one line, estimate, cap and actual on one line, then `spent` (what voice tests have
     cost the project so far, voice_spent) when given, where the report is, and where the

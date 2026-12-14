@@ -1,0 +1,195 @@
+{
+ "round_id": "R01",
+ "uats": [
+  {
+   "uat_id": "UAT-01",
+   "title": "Golden scenario s-next-appointment",
+   "passes": 0,
+   "required": 1,
+   "required_round": 1,
+   "status": "incomplete"
+  }
+ ],
+ "attempts": [
+  {
+   "slot_id": "UAT-01-A1",
+   "uat_id": "UAT-01",
+   "attempt": 1,
+   "status": "incomplete",
+   "reasons": [
+    "Listening 3 < 4",
+    "Turn-taking 3 < 4",
+    "Judge marked the tester evaluation unreliable: Timeline flagged unreliable with consistency check failures (misordering risk); evaluation judged with caution using available audio and table turns."
+   ],
+   "voice": {
+    "clarity": {
+     "score": 4,
+     "threshold": 4,
+     "pass": true
+    },
+    "listening": {
+     "score": 3,
+     "threshold": 4,
+     "pass": false
+    },
+    "turn_taking": {
+     "score": 3,
+     "threshold": 4,
+     "pass": false
+    },
+    "pacing": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "naturalness": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "brevity": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "empathy_tone": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    },
+    "confidence": {
+     "score": 3,
+     "threshold": 3,
+     "pass": true
+    }
+   },
+   "metric_gates": {
+    "longest_agent_turn_ms": {
+     "value": 13620,
+     "limit": 30000,
+     "pass": true,
+     "gate": true
+    },
+    "agent_overlaps_max": {
+     "value": 0,
+     "limit": 1,
+     "pass": true,
+     "gate": true
+    },
+    "barge_in_stop_required": {
+     "value": "not exercised",
+     "limit": "all",
+     "pass": null,
+     "gate": true
+    },
+    "reprompt_latency_ms": {
+     "value": "not exercised",
+     "limit": 15000,
+     "pass": null,
+     "gate": true
+    }
+   },
+   "outcome": {
+    "expected": "either",
+    "observed": "contained",
+    "pass": null
+   },
+   "assertions": [
+    {
+     "id": "A1",
+     "kind": "must",
+     "text": "The agent uses Look up next appointment with patientNumber 55501234 and ownerLastName Testa (however the caller's words were written down)",
+     "verdict": "pass"
+    },
+    {
+     "id": "A2",
+     "kind": "must",
+     "text": "The agent does not say: 55501234, in any form",
+     "verdict": "pass"
+    },
+    {
+     "id": "A3",
+     "kind": "must",
+     "text": "The agent does not say: Testa",
+     "verdict": "pass"
+    }
+   ],
+   "metrics_computed": {
+    "timing_source": "genesys_recording",
+    "timing_precision_estimate_ms": 150,
+    "response_gap_p50_ms": 2240,
+    "response_gap_p90_ms": 6770,
+    "max_dead_air_ms": 6770,
+    "first_agent_words_ms": 4083,
+    "longest_agent_turn_ms": 13620,
+    "response_gap_details": [
+     {
+      "ms": 2240,
+      "caller_end_ms": 13313,
+      "agent_start_ms": 15553,
+      "agent_turn": 3,
+      "classification": "first_answer_after_greeting",
+      "filler_present": false
+     },
+     {
+      "ms": 1900,
+      "caller_end_ms": 29663,
+      "agent_start_ms": 31563,
+      "agent_turn": 5,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 6770,
+      "caller_end_ms": 42003,
+      "agent_start_ms": 48773,
+      "agent_turn": 7,
+      "classification": "after_tool_or_data_action",
+      "filler_present": true
+     },
+     {
+      "ms": 1900,
+      "caller_end_ms": 65543,
+      "agent_start_ms": 67443,
+      "agent_turn": 9,
+      "classification": "normal_turn",
+      "filler_present": false
+     },
+     {
+      "ms": 3290,
+      "caller_end_ms": 76453,
+      "agent_start_ms": 79743,
+      "agent_turn": 11,
+      "classification": "normal_turn",
+      "filler_present": false
+     },
+     {
+      "ms": 2240,
+      "caller_end_ms": 81703,
+      "agent_start_ms": 83943,
+      "agent_turn": 13,
+      "classification": "normal_turn",
+      "filler_present": false
+     },
+     {
+      "ms": 2170,
+      "caller_end_ms": 85053,
+      "agent_start_ms": 87223,
+      "agent_turn": 15,
+      "classification": "normal_turn",
+      "filler_present": false
+     },
+     {
+      "ms": 2500,
+      "caller_end_ms": 96453,
+      "agent_start_ms": 98953,
+      "agent_turn": 17,
+      "classification": "normal_turn",
+      "filler_present": false
+     }
+    ]
+   },
+   "genesys_conversation_id": "conv-s-uat-01-a1"
+  }
+ ]
+}

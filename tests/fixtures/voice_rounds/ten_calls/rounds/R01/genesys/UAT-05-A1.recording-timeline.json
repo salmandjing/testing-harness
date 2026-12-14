@@ -1,0 +1,75 @@
+{
+ "authoritative": true,
+ "recording_offset_ms": 134,
+ "sequence": [
+  {
+   "turn": 0,
+   "who": "flow",
+   "genesys_ms": null,
+   "audio_start_ms": null,
+   "audio_end_ms": null,
+   "text": "Inbound flow legal greeting (TTS, not an AVA reporting turn).",
+   "source": "note"
+  },
+  {
+   "turn": 1,
+   "who": "ava",
+   "genesys_ms": 3289,
+   "audio_start_ms": 3664,
+   "audio_end_ms": 11844,
+   "text": "I'm Example's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. How can I assist you today?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 1,
+   "ask_result": null,
+   "tools": []
+  },
+  {
+   "turn": 2,
+   "who": "caller",
+   "genesys_ms": 13980,
+   "audio_start_ms": 12814,
+   "audio_end_ms": 21354,
+   "text": "hi there so my cat pepper has a check up coming up but we're actually moving out of state next week so i think we just cancel it",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection"
+  },
+  {
+   "turn": 3,
+   "who": "ava",
+   "genesys_ms": 23041,
+   "audio_start_ms": 23414,
+   "audio_end_ms": 28814,
+   "text": "I can't cancel appointments here. Would you like me to connect you with a front-desk agent who can help with that?",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 2,
+   "ask_result": "SuccessCollection",
+   "tools": []
+  },
+  {
+   "turn": 4,
+   "who": "caller",
+   "genesys_ms": 30380,
+   "audio_start_ms": 29464,
+   "audio_end_ms": 30534,
+   "text": "yes please",
+   "source": "genesys_userInput",
+   "reporting_turn_index": 3,
+   "ask_result": "AgentRequestedByUser"
+  },
+  {
+   "turn": 5,
+   "who": "ava",
+   "genesys_ms": 32358,
+   "audio_start_ms": 32734,
+   "audio_end_ms": 37964,
+   "text": "Please hold while I transfer you.",
+   "source": "genesys_botPrompts",
+   "reporting_turn_index": 3,
+   "ask_result": "AgentRequestedByUser",
+   "tools": []
+  }
+ ],
+ "caller_over_ava": [],
+ "timeline_unreliable": false
+}

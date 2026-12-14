@@ -1,10 +1,12 @@
 """The voice report's page (voice_report): what did not pass first. Each requirement a call
 failed is one line saying so, and one line of the judge's reason, with a button that plays the
-call from the moment it cites (voice_report_moments). The report names what went wrong on the
-call, never a fix. Then what passed, one line each, and the run's facts in a footer, where the ids
-a reader does not need to decode the result (scenario ids, conversation ids) are kept. Scores
-show only below their bar and timing only when the AVA was slow to answer, with when and after
-what. Every value is escaped. Pure apart from reading the recordings."""
+call from the moment it cites (voice_report_moments). A fail the judge's own quote does not
+confirm (voice_quotes) is "Not counted", with why: it never decides a result on its own. The
+report names what went wrong on the call, never a fix. Then what passed, one line each, and the
+run's facts in a footer, where the ids a reader does not need to decode the result (scenario ids,
+conversation ids) are kept. Scores show only below their bar and timing only when the AVA was
+slow to answer, with when and after what. Every value is escaped. Pure apart from reading the
+recordings."""
 
 from __future__ import annotations
 
@@ -45,6 +47,21 @@ _ASSERTION = re.compile(r"(A\d+) (must|should|may)( not exercised)?: (.*)", re.S
 UNRELIABLE = "the judge marked this call's evaluation unreliable"
 
 REQUIREMENT = '<span class="tag">Requirement</span>'  # what the line after it is
+# Why a fail was not counted (voice_quotes' reasons), as a reader takes it in.
+NOT_COUNTED = "Not counted"
+_UNCONFIRMED = {
+    "no quote of the AVA's words": "it quoted none of the AVA's words",
+    "its quote cites no table turn": "it did not say where in the call it heard it",
+    "no Genesys timeline to find its quote in": (
+        "the call has no Genesys timeline to check its quote against"
+    ),
+}
+_NOT_AT_TURN = re.compile(r"its quote is not in what the AVA said at table turns? [\d, ]+")
+HELD_WHY = (
+    "The judge failed this, but {why}, so it does not count on its own: a failure counts only "
+    "when the words the judge quotes are what was said at that point in the call."
+)
+HELD_TREND = "A failure the judge reported was not counted: its quote was not found in the call"
 WHY_MAX = 180  # characters of the judge's reason shown: one line
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ«\"“])")
 
@@ -129,6 +146,33 @@ def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = 
         f'<li class="failure"><p class="req"><span class="label fail">{mark}</span>'
         f"{REQUIREMENT}{e(said[4])}</p>{_why(held, slot or '')}</li>"
     )
+
+
+def _unconfirmed(item: str) -> str:
+    """A fail the judge's quote did not confirm (voice_results' `unverified`, its tail cut): what
+    it was, and why it was not counted, in a reader's words."""
+    what, _, why = item.rpartition(": ")
+    if not what:
+        return f'<li class="failure held"><p class="req">{e(item)}</p></li>'
+    said = _ASSERTION.fullmatch(what)
+    shown = said[4] if said else what
+    plain = _UNCONFIRMED.get(why) or (
+        "the words it quoted are not what was said at that point in the call"
+        if _NOT_AT_TURN.fullmatch(why)
+        else why
+    )
+    return (
+        f'<li class="failure held"><p class="req"><span class="label held">{NOT_COUNTED}</span>'
+        f"{REQUIREMENT if said else ''}{e(shown)}</p>"
+        f'<p class="why"><span class="tag">Why</span>{e(HELD_WHY.format(why=plain))}</p></li>'
+    )
+
+
+def _confirmed(judged: list[str], unverified: list[str]) -> list[str]:
+    """The judged scores below their bar the judge's quotes confirm: an unverified one ("Listening
+    3 < 4: why") is shown as not counted instead."""
+    held = {u.rpartition(": ")[0] for u in unverified}
+    return [j for j in judged if j not in held]
 
 
 def _belongs(finding: str, call: Call, alone: bool) -> bool:
@@ -224,12 +268,13 @@ def _call(scenario: dict, call: Call, path: Path | None, found: dict, many: int)
     unsure = UNRELIABLE in checked
     failures = [f for f in checked if f != UNRELIABLE]
     items = "".join(_failure(f, found, call.slot, unsure) for f in failures)
+    items += "".join(_unconfirmed(u) for u in _own(texts(scenario.get("unverified")), call, alone))
     named = "the call" if alone else f"call {call.attempt}"
     parts = [
         '<article class="call">',
         "" if alone else f'<h3 class="call-head">Call {call.attempt} of {many}</h3>',
         f'<ol class="failures">{items}</ol>' if items else "",
-        _below(_own(texts(scenario.get("judged")), call, alone)),
+        _below(_confirmed_on(scenario, call, alone)),
         _flag(call.timing, found.get("wait"), call.slot),
         player(call.slot, path, named),
         "</article>",
@@ -297,13 +342,19 @@ def _open(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     return "".join(parts)
 
 
+def _confirmed_on(scenario: dict, call: Call, alone: bool) -> list[str]:
+    """The call's judged scores below their bar that the judge's quotes confirm (_confirmed)."""
+    unverified = _own(texts(scenario.get("unverified")), call, alone)
+    return _confirmed(_own(texts(scenario.get("judged")), call, alone), unverified)
+
+
 def _passed(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     """A scenario that passed, as one line that opens on its recording."""
     calls = calls_of(scenario, evidence)
     title = plain(scenario.get("title")) or plain(scenario.get("id")) or "Scenario"
     alone = len(calls) == 1
     inside = "".join(
-        _below(_own(texts(scenario.get("judged")), c, alone))
+        _below(_confirmed_on(scenario, c, alone))
         + _flag(c.timing, found.get(c.slot, {}).get("wait"), c.slot)
         + player(c.slot, audio.get(c.slot), "the call" if alone else f"call {c.attempt}")
         for c in calls
@@ -317,13 +368,14 @@ def _passed(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     )
 
 
-def _patterns(evidence: dict, scenarios: list[dict]) -> tuple[list[dict], list[int]]:
+def _patterns(evidence: dict, scenarios: list[dict]) -> tuple[list[dict], list[int], list[int]]:
     """The run's failure patterns: each requirement a call failed (not one its calls never
     reached), in order, with how many calls failed it, whether the judge was unsure of every one,
-    and the scenarios it failed in (by their place on the page); and the scenarios that did not
-    pass with no requirement failed (a score below its bar, a judge unsure of the whole call)."""
+    and the scenarios it failed in (by their place on the page); the scenarios that did not
+    pass with no requirement failed (a score below its bar, a judge unsure of the whole call);
+    and apart from those, the ones a fail not counted held back (voice_quotes)."""
     held: dict[str, dict] = {}
-    other = []
+    other, back = [], []
     for index, scenario in enumerate(scenarios, 1):
         if scenario.get("status") in ("pass", NOT_RUN):
             continue
@@ -344,8 +396,8 @@ def _patterns(evidence: dict, scenarios: list[dict]) -> tuple[list[dict], list[i
             if index not in row["in"]:
                 row["in"].append(index)
         if not failed_here:
-            other.append(index)
-    return [{"requirement": r, **row} for r, row in held.items()], other
+            (back if scenario.get("heldBack") else other).append(index)
+    return [{"requirement": r, **row} for r, row in held.items()], other, back
 
 
 def _jump(index: int, scenarios: list[dict]) -> str:
@@ -376,7 +428,7 @@ def _warnings(evidence: dict, scenarios: list[dict], found: dict) -> list[dict]:
                 slow["calls"] += 1
                 slow["worst"] = max(slow["worst"], seconds)
                 slow["in"] += [] if index in slow["in"] else [index]
-            for judged in _own(texts(scenario.get("judged")), call, alone):
+            for judged in _confirmed_on(scenario, call, alone):
                 named = _SCORE.match(judged)
                 said = f"{named[1] if named else judged} scored below its bar"
                 row = below.setdefault(said, {"said": said, "calls": 0, "in": []})
@@ -398,7 +450,7 @@ def trends(evidence: dict, scenarios: list[dict], found: dict | None = None) -> 
     scenarios it failed in, and the scenarios that did not pass for another reason; then each
     warning (a slow answer, a voice score below its bar) the same way; "" when there is
     neither."""
-    patterns, other = _patterns(evidence, scenarios)
+    patterns, other, back = _patterns(evidence, scenarios)
     warned = _warnings(evidence, scenarios, found or {})
     rows = [
         _row(
@@ -412,12 +464,14 @@ def trends(evidence: dict, scenarios: list[dict], found: dict | None = None) -> 
     ]
     if other:
         rows.append(_row("fail", "Did not pass for another reason", "In", scenarios, other))
+    if back:
+        rows.append(_row("warn", HELD_TREND, "In", scenarios, back))
     for w in warned:
         worst = f", the longest {voice_timing.seconds(w['worst'] * 1000)} s" if "worst" in w else ""
         rows.append(_row("warn", w["said"], f"In {_calls(w['calls'])}{worst}", scenarios, w["in"]))
     if not rows:
         return ""
-    failures, warnings = len(patterns) + (1 if other else 0), len(warned)
+    failures, warnings = len(patterns) + (1 if other else 0), len(warned) + (1 if back else 0)
     counts = (f'<span class="t-count">{_many(failures, "failure")}</span>' if failures else "") + (
         f'<span class="t-count warn">{_many(warnings, "warning")}</span>' if warnings else ""
     )
