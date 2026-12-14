@@ -255,6 +255,7 @@ function smsPart(s, anchor) {
   return [upHead("Text messages" + (s.on || s.version ? ", " + when(s) : "")),
     h("p", { class: "cr-note" }, "Text conversations with the AVA: an AI customer texts each scenario in its own words, and an AI judge " +
       "reads each conversation. " + (s.passed || 0) + " of " + (s.of || 0) + " conversations passed."),
+    s.versionNote ? h("p", { class: "cr-note" }, s.versionNote) : null,
     firstReplyNote(s.firstReply, "conversations", "first text"),
     list(s.conversations).map((c, i) => h("div", { class: cardClass(c.status), id: anchor + "-sms-" + (i + 1), "data-item": "true" },
       h("div", { class: "cr-card-head" }, h("h4", null, c.title || "A test scenario"), result(c.status)),

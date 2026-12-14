@@ -258,11 +258,12 @@ def _lower(text: str) -> str:
 
 def glance(ava: Mapping) -> dict:
     """The summary of one AVA the report opens with: one row per kind of test (its result, what
-    it showed, when and on which version), and what to look at first, failures before anything
-    else, each in one sentence; each row and item names the part of the AVA's details its
+    it showed, when and on which version), and what to look at first: a note that the texts
+    reached another version than expected (it frames every result), then failures before
+    anything else, each in one sentence; each row and item names the part of the AVA's details its
     evidence is in (`part`) and, for one scenario or conversation, its place there (`index`). The
     SMS part is read when the AVA has one (the `sms` slot); without it, nothing of it shows."""
-    rows, look = [], []
+    rows, look, first = [], [], []
     for kind, held in ((VOICE, ava.get("voice")), (SMS, ava.get("sms"))):
         if not isinstance(held, Mapping):
             continue
@@ -273,12 +274,12 @@ def glance(ava: Mapping) -> dict:
             if item.get("status") not in (PASS, NOT_RUN):
                 look += _looks(kind, item, n, shared)
         look += _greeted(kind, held)
-    grouped = _grouped(look)
-    ranked = failures_first(grouped, lambda item: item.get("status", FAIL))
+        first += _version_note(kind, held)
+    ranked = first + failures_first(_grouped(look), lambda item: item.get("status", FAIL))
     return {
         "rows": rows,
         "lookFirst": ranked[:LOOK_FIRST],
-        "more": max(0, len(grouped) - LOOK_FIRST),
+        "more": max(0, len(ranked) - LOOK_FIRST),
     }
 
 
@@ -353,6 +354,18 @@ def _greeted(kind: str, held: Mapping) -> list[dict]:
             f"customer's {heard}{again}.",
         }
     ]
+
+
+def _version_note(kind: str, held: Mapping) -> list[dict]:
+    """The test's version note (the texts reached another version than the one expected) as one
+    item to watch, when it has one."""
+    said = held.get("versionNote")
+    if not isinstance(said, str) or not said:
+        return []
+    return [
+        {"test": kind, "part": PARTS[kind], "status": WATCH, "title": "the version tested",
+         "why": said}
+    ]  # fmt: skip
 
 
 def _grouped(look: list[dict]) -> list[dict]:

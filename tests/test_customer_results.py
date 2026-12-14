@@ -300,3 +300,18 @@ def test_evidence_of_a_scenario_is_kept_out_of_its_record(tmp_path):
 
     # Assert: it comes from the round's own files
     assert "parcel" in repr(held)
+
+
+def test_a_note_that_the_texts_reached_another_version_leads_what_to_look_at():
+    # Arrange: more failures than the summary lists, and a version note
+    failed = [{"title": f"Case {n}", "status": "fail", "why": f"Reason {n}.", "results": []}
+              for n in range(1, 11)]  # fmt: skip
+    sms = {"status": "fail", "passed": 0, "of": 10, "conversations": failed,
+           "versionNote": "The texts reached version 3 of the AVA."}  # fmt: skip
+
+    # Act
+    held = customer_results.glance({"voice": None, "sms": sms})
+
+    # Assert
+    assert held["lookFirst"][0]["why"] == "The texts reached version 3 of the AVA."
+    assert len(held["lookFirst"]) == 8 and held["more"] == 3

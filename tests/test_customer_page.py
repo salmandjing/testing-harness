@@ -167,3 +167,22 @@ def test_a_conversation_not_judged_shows_why_above_its_results(tmp_path):
     # Assert
     part = text[text.index("Text conversations with the AVA") :]
     assert part.index("Not judged: the customer went off script.") < part.index("It gave no hours.")
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome to draw the page in")
+def test_the_sms_part_says_when_the_texts_reached_another_version(tmp_path):
+    # Arrange
+    held = customer_copy.results_only(project(), folder(tmp_path))
+    note = "The texts reached version 3 of the AVA, though version 4 was its ready version."
+    sms = {"on": "2026-12-12", "version": "3", "versionNote": note, "status": "pass",
+           "passed": 1, "of": 1,
+           "conversations": [
+               {"title": "Opening hours", "status": "pass", "results": []}]}  # fmt: skip
+    held["avas"][0] = {**held["avas"][0], "sms": sms}
+
+    # Act
+    text = _text(_drawn(tmp_path, customer_page.render(held, "2026-12-14")))
+
+    # Assert
+    part = text[text.index("Text conversations with the AVA") :]
+    assert note in part

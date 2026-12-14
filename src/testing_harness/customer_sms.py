@@ -17,7 +17,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from testing_harness import sms_files, sms_why
+from testing_harness import sms_files, sms_versions, sms_why
 from testing_harness.customer_results import (
     FAIL,
     PASS,
@@ -53,18 +53,22 @@ def latest(project: Project, key: str) -> Record | None:
 
 
 def sms(project: Project, key: str, folder: Path) -> dict | None:
-    """The AVA's latest SMS test: when and on which version, its counts, and each conversation
-    failures first (title, first text, result, why, the three results with theirs and, when it
-    did not pass, its texts); None for an AVA with no SMS test."""
+    """The AVA's latest SMS test: when, the version its texts reached (sms_versions; a sentence
+    when that is not the version the round expected), its counts, and each conversation failures
+    first (title, first text, result, why, the three results with theirs and, when it did not
+    pass, its texts); None for an AVA with no SMS test."""
     record = latest(project, key)
     if record is None:
         return None
     ev = record.evidence
     named = Names(folder, key)
-    shown = [_conversation(named, entry, folder) for entry in objects(ev.get("conversations"))]
+    pairs = [(entry, _file(folder, entry)) for entry in objects(ev.get("conversations"))]
+    shown = [_conversation(named, entry, data) for entry, data in pairs]
+    counts = sms_versions.reached(data for _, data in pairs)
     return {
         "on": local_day(record.at),
-        "version": plain(ev.get("version")),
+        "version": sms_versions.label(plain(ev.get("version")), counts),
+        "versionNote": sms_versions.note(plain(ev.get("version")), counts),
         "status": scenarios_status(shown),
         "passed": sum(1 for c in shown if c["status"] == PASS),
         "of": len(shown),
@@ -73,10 +77,9 @@ def sms(project: Project, key: str, folder: Path) -> dict | None:
     }
 
 
-def _conversation(named: Names, entry: Mapping, folder: Path) -> dict:
+def _conversation(named: Names, entry: Mapping, data: Mapping) -> dict:
     scenario = str(entry.get("scenarioId") or "")
     status = str(entry.get("status") or "").replace("_", " ")
-    data = _file(folder, entry)
     verdict = data.get("verdict") if isinstance(data.get("verdict"), dict) else None
     why = sms_why.sms_why(status, verdict, entry.get("why"), data.get("turns"))
     shown = {

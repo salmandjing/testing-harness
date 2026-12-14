@@ -21,6 +21,7 @@ from sms_support import (
     turn,
 )
 from testing_harness import sms_files, sms_finish, sms_read, sms_report, sms_verdict
+from testing_harness.project import Record
 from testing_harness.sms_state import SmsRefused
 
 
@@ -173,3 +174,16 @@ def test_the_report_is_one_escaped_file_with_the_results_and_no_logo(tmp_path):
 def test_the_report_without_a_recorded_round_is_refused(tmp_path):
     with pytest.raises(SmsRefused, match="sms-finish"):
         sms_report.write(project(), AVA, ORG, folder=tmp_path, ava_name="x", org_name="y")
+
+
+def test_the_round_report_names_the_version_the_texts_reached_and_the_one_expected():
+    # Arrange
+    record = Record(seq=1, at="2026-12-14T04:10:00Z", stage="SMS test", status="fail",
+                    evidence={"round": "R01", "version": "4"})  # fmt: skip
+    pairs = [({"scenarioId": "s1", "status": "pass"}, {"readBack": {"avaVersion": "3"}})]
+
+    # Act
+    page = sms_report.render(record.evidence, record, "Desk", "Lab", pairs)
+
+    # Assert
+    assert "<dt>Version</dt><dd>3 reached (4 expected)</dd>" in page

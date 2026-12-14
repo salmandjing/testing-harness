@@ -15,7 +15,7 @@ import html
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from testing_harness import sms_files, sms_why
+from testing_harness import sms_files, sms_versions, sms_why
 from testing_harness import voice_report_look as look
 from testing_harness.durable import write_whole
 from testing_harness.project import Project, Record
@@ -105,6 +105,16 @@ def write(
     return target, [f"wrote {target}: one file, nothing fetched; open it in a browser"]
 
 
+def _version(expected: object, files: Sequence[Mapping]) -> str | None:
+    """The version the texts reached (sms_versions), and the expected one beside it when they
+    differ: "41.0 reached (42.0 expected)"."""
+    counts = sms_versions.reached(files)
+    named = sms_versions.label(expected, counts)
+    if sms_versions.note(expected, counts) is None:
+        return named
+    return f"{named} reached ({str(expected).strip()} expected)"
+
+
 def render(
     held: Mapping, record: Record, ava_name: str, org_name: str, pairs: Sequence[tuple[dict, dict]]
 ) -> str:
@@ -117,7 +127,7 @@ def render(
         ("Org", org_name),
         ("Round", named),
         ("Started", record.at),
-        ("Version", held.get("version")),
+        ("Version", _version(held.get("version"), [data for _, data in pairs])),
         ("Mode", held.get("mode")),
         ("Customer", held.get("customer")),
         ("Judged by", ", ".join(judges) or "none"),

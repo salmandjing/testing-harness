@@ -218,3 +218,46 @@ def test_two_avas_of_the_same_name_are_told_apart_by_their_keys(tmp_path):
 
     # Assert
     assert [a["name"] for a in held] == ["Order Desk (orders)", "Order Desk (orders-fr)"]
+
+
+def _read_back_on(at: Path, version: str) -> None:
+    """Each conversation file of the round read back on `version` of the AVA, as sms-read keeps
+    it."""
+    for path in (at / "sms" / AVA / ROUND).glob("*.json"):
+        data = json.loads(path.read_text())
+        data["readBack"] = {"sessionIds": ["sess-0001"], "avaVersion": version}
+        path.write_text(json.dumps(data))
+
+
+def test_the_version_named_is_the_one_the_texts_reached_and_a_difference_is_to_look_at(tmp_path):
+    # Arrange: the round expected version 4; every session ran version 3
+    at = with_sms(folder(tmp_path))
+    _read_back_on(at, "3")
+
+    # Act
+    ava = customer_copy.results_only(load(at / "project.json"), at)["avas"][0]
+
+    # Assert
+    held = ava["sms"]
+    assert held["version"] == "3"
+    assert held["versionNote"] == (
+        "The texts reached version 3 of the AVA, though version 4 was its ready version when the "
+        "test was set up, so version 4 was not tested."
+    )
+    row = next(r for r in ava["glance"]["rows"] if r["test"] == "Text messages")
+    assert row["version"] == "3"
+    assert [x["why"] for x in ava["glance"]["lookFirst"] if x["status"] == "watch"] == [
+        held["versionNote"]
+    ]
+
+
+def test_texts_that_reached_the_expected_version_carry_no_note(tmp_path):
+    # Arrange
+    at = with_sms(folder(tmp_path))
+    _read_back_on(at, "4")
+
+    # Act
+    held = _sms(at)
+
+    # Assert
+    assert (held["version"], held["versionNote"]) == ("4", None)
