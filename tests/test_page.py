@@ -65,6 +65,16 @@ def test_the_page_is_one_file_with_everything_inlined(tmp_path):
     assert '<link rel="stylesheet"' not in text
 
 
+def test_the_text_is_set_in_inter_and_code_in_roboto_mono(tmp_path):
+    # Inter reads better than Roboto at the page's sizes; Roboto Mono stays for code, ids and
+    # commands. Both bundled, so the page fetches no font.
+    text = source(page.render(folder_of(tmp_path, "healthy")))
+    faces = re.findall(r'@font-face\{font-family:"([^"]+)"', text)
+    assert faces == ["Inter", "Roboto Mono"]
+    assert '--sans:"Inter"' in text and '--mono:"Roboto Mono"' in text
+    assert '"Roboto"' not in text
+
+
 def test_writing_leaves_no_half_file_and_a_stamp_beside_the_page(tmp_path):
     folder = folder_of(tmp_path, "healthy")
     written = page.render(folder)

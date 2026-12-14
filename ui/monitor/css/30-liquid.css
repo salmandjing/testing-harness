@@ -135,4 +135,15 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
   }
+  /* type: the headings and the status word stay as they are; the panel's and the details'
+     labels lose their tracked capitals for sentence case, at one caption size; rows take one size
+     and captions another. On screen only, so print keeps the ruled page. The Conversations list
+     and an opened call keep their own type. */
+  .mon-why{font-size:16px}
+  .mon-cap,.mon-lamp .mon-l,.mon-kt dt,.mon-sub,.mon-table th,.mon-refresh{
+    font-size:13px;font-weight:500;letter-spacing:.005em;text-transform:none}
+  .mon-kt dt,.mon-sub,.mon-table th{color:var(--muted)}
+  .mon-knone,.mon-formula,.mon-behind,.mon-recount-alarm,.mon-table{font-size:14px}
+  .mon-auto,.mon-said,.mon-age,.mon-watcher,.mon-watcher-warn,.mon-next,.mon-delta,.mon-ctx,.mon-kspan,
+  .mon-kof,.mon-lede,.mon-legend,.mon-why li,.mon-note,.mon-cut,.mon-r,.mon-foot,.segctl button{font-size:13px}
 }

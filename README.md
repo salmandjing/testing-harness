@@ -364,5 +364,5 @@ and, for voice testing, the calls and their audio to OpenAI.
 
 The voice calling and judging code under `vendor/voice-uat/` was written by Daniel Ondiviela
 Abadia; see [vendor/voice-uat/README.md](vendor/voice-uat/README.md) and the `NOTICE.md` files
-beside it. The pages use the Roboto and Roboto Mono typefaces (Google), bundled under their open
-font licences.
+beside it. The Monitor's page uses the Inter and Roboto Mono typefaces and the voice report the
+Roboto and Roboto Mono typefaces, each bundled under its open font licence (`ui/NOTICE.md`).

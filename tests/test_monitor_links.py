@@ -2,9 +2,12 @@
 org's own region, where its transcript is; a region not in the table, or no conversation id, gets
 no link rather than a guess."""
 
+import asyncio
+
 import pytest
 
 from testing_harness.monitor_links import APPS_DOMAINS, AWS_REGIONS, aws_region, interaction_link
+from testing_harness.org.tools.calls import REGION_COMPONENTS, run_get_genesys_status
 from testing_harness.session import region_name
 
 CONVERSATION = "0b52cd72-273b-5445-99ef-74a9029a4975"
@@ -54,6 +57,19 @@ def test_every_linked_region_is_one_a_project_can_name_with_the_same_domain():
     for region, domain in APPS_DOMAINS.items():
         assert region in AWS_REGIONS.values(), region
         assert region_name(domain) == region_name(region), region
+
+
+def test_a_linked_region_with_no_status_component_reads_its_lamp_as_not_read_never_a_guess():
+    # ap-southeast-1 and mx-central-1 have their link but no component of Genesys's status page
+    # is mapped for them: the status lamp says it was not read, and nothing is fetched to find out
+    alone = [region for region in APPS_DOMAINS if region not in REGION_COMPONENTS]
+    assert alone == ["ap-southeast-1", "mx-central-1"]
+    for region in alone:
+        said = asyncio.run(run_get_genesys_status(None, region=region))
+        assert said == {
+            "region": region,
+            "unread": f"no status component is mapped for region {region!r}",
+        }
 
 
 @pytest.mark.parametrize("region", ["", None, "mars-1", "US-EAST-1", "us-east-2", {"r": 1}])

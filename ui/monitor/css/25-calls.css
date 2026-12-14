@@ -58,6 +58,8 @@
 .mon-end-transferred::before,.mon-end-cue.mon-end-transferred{width:7px;height:7px;border-radius:1px;background:var(--azure);transform:rotate(45deg)}
 .mon-end-error::before,.mon-end-cue.mon-end-error{border-radius:1px;background:var(--fail)}
 .mon-end-guardrail::before,.mon-end-cue.mon-end-guardrail{border-radius:1px;background:var(--warn)}
+/* dropped: the bot flow gave up on the caller, in the colour the Over time chart gives it */
+.mon-end-dropped::before,.mon-end-cue.mon-end-dropped{background:var(--mv-botdrop)}
 .mon-end-unread::before,.mon-end-cue.mon-end-unread{background:transparent;border:1.5px dashed var(--muted);box-sizing:border-box}
 .mon-cl-chip[aria-pressed=true] .mon-end-cue{background:currentColor;box-shadow:none;border-color:currentColor}
 .mon-cl-chip[aria-pressed=true] .mon-end-cue.mon-end-hungup,.mon-cl-chip[aria-pressed=true] .mon-end-cue.mon-end-unread{background:transparent}

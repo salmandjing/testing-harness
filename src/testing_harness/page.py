@@ -37,8 +37,8 @@ DATA_MARK = "__MONITOR_DATA__"
 FONTS_MARK = "/*__FONTS__*/"
 STYLES_MARK = "/*__STYLES__*/"
 SCRIPT_MARK = "/*__SCRIPT__*/"
-FONTS = (  # (family, file, weight range)
-    ("Roboto", "Roboto.woff2", "100 900"),
+FONTS = (  # (family, file, weight range): Inter for text, Roboto Mono for code
+    ("Inter", "Inter.woff2", "100 900"),
     ("Roboto Mono", "RobotoMono.woff2", "100 700"),
 )
 REPORTS = ("voice", "reports")  # where a voice test writes its report files
