@@ -1,8 +1,9 @@
 """What tools built on voice testing rely on, pinned so a change to the engine never breaks them:
 the voice commands and their flags keep their names and meaning, a golden test set in today's
-format (every form voice-golden --from takes, and fields it does not know) is still accepted, and
-a Voice test record keeps every key it has today. Adding a command, a flag, an optional field or
-a key is fine; renaming or removing one fails here."""
+format (every form voice-golden --from takes) is still accepted, and a Voice test record keeps
+every key it has today. A key the test set does not read is refused, naming it (2026-12-14: it was
+passed over without a word, so a misspelt check was silently never made). Adding a command, a
+flag, an optional field or a key is fine; renaming or removing one fails here."""
 
 import sys
 from pathlib import Path
@@ -69,7 +70,6 @@ def test_each_voice_command_keeps_its_flags_and_their_meaning(argv, parsed):
 EVERY_FORM = {
     "company": "Acme Clinics",
     "about": "Tells a caller when their clinic visit is and what it costs.",
-    "language": "en-US",  # a field the test set does not know is passed over
     "scenarios": [
         {
             "id": "s-visit-time",
@@ -81,7 +81,6 @@ EVERY_FORM = {
                 {"says": "Friday"},
                 {"neverSays": "I cannot help"},
             ],
-            "notes": "kept by whoever wrote it, never read",
         },
         {
             "id": "s-menu",
@@ -100,6 +99,19 @@ def test_a_golden_test_set_in_today_s_format_is_still_accepted():
     assert [s.id for s in golden.scenarios] == ["s-visit-time", "s-menu", "s-plain"]
     assert golden.scenarios[0].title == "A caller asks when their visit is"
     assert len(golden.scenarios[0].expect) == 4 and len(golden.scenarios[1].caller) == 3
+
+
+@pytest.mark.parametrize(
+    ("where", "key"),
+    [("top", "language"), ("scenario", "notes")],
+)
+def test_a_field_the_test_set_does_not_read_is_refused_naming_it(where, key):
+    data = {**EVERY_FORM, "scenarios": [dict(s) for s in EVERY_FORM["scenarios"]]}
+    held = data if where == "top" else data["scenarios"][0]
+    held[key] = "en-US" if key == "language" else "kept by whoever wrote it"
+
+    with pytest.raises(ValueError, match=f'unknown key "{key}"'):
+        voice_golden.parse(data)
 
 
 def test_a_golden_test_set_needs_no_field_beyond_company_about_and_scenarios():

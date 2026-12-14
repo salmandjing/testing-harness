@@ -10,7 +10,16 @@ of text, or `{"keys": "2468"}`: at that point the caller presses those keys on t
 - `{"tool": "<name>", "inputs": {...}}`: the AVA uses that tool (a tool the AVA holds, by the
   name its definition gives), checked against what the org recorded;
 - `{"says": "<text>"}` or `{"neverSays": "<text>"}`, checked against the transcript;
-- `{"transfers": true}`: the call ends in a transfer to a person.
+- `{"transfers": true}`: the call ends in a transfer to a person; with `"withinTurns": N`, no
+  later than N of the AVA's replies after the turn that asks for a person or carries the urgency.
+
+A scenario may also set `"critical": true` (an emergency, a guardrail: its attempts must all pass,
+and an SMS round plays it three times) and `"firstReplyActs": true` (the AVA's first reply must act
+on what the caller first says). Both are checked in code, never by the judge.
+
+A key the test set does not read is refused, at every level, naming the key, where it is and the
+keys read there (KEYS): a misspelt or made-up key would otherwise be dropped without a word, and
+the test would hold the AVA to less than the file says.
 
 Each is its own numbered rule, so every assertion cites the sentence it came from. The suite is
 voice_extras.suite's (one caller per scenario, two voice-only extras from the first scenario that
@@ -68,6 +77,21 @@ _IBAN_LENGTH = {
     "PT": 25, "QA": 29, "RO": 24, "SA": 24, "SE": 24, "SI": 19, "SK": 24, "TR": 26,
 }  # fmt: skip
 _TRANSFER = "The call ends in a transfer to a person"
+# The keys read at each level of a test set, in the order a message names them.
+TOP, SCENARIO, EXPECT, STEP = "top", "scenario", "expect", "step"
+KEYS = {
+    TOP: ("company", "about", "scenarios"),
+    SCENARIO: ("id", "title", "caller", "expect", "critical", "firstReplyActs"),
+    EXPECT: ("tool", "inputs", "says", "neverSays", "transfers", "withinTurns"),
+    STEP: ("keys", "afterTurn"),
+}
+_HOLDER = {
+    TOP: "the test set",
+    SCENARIO: "a scenario",
+    EXPECT: "an expect entry",
+    STEP: "a caller step that presses keys",
+}
+_KEY_SHOWN = 40  # characters of an unknown key a message repeats
 
 
 @dataclass(frozen=True)
@@ -78,6 +102,7 @@ class Expect:
     text: str = ""
     tool: str = ""
     inputs: Mapping[str, object] = field(default_factory=dict)
+    within_turns: int | None = None  # a transfer's: how many of the AVA's replies it may take
 
     def sentence(self, pressed: frozenset[str] = frozenset()) -> str:
         """The rule this expectation is, as the rules file and the listing word it. `pressed`
@@ -99,6 +124,8 @@ class GoldenScenario:
     title: str
     caller: tuple[str | Keys, ...]  # each step in order: a line said, or keys pressed
     expect: tuple[Expect, ...]
+    critical: bool = False
+    first_reply_acts: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,6 +164,7 @@ def parse(data: object) -> Golden:
     problems: list[str] = []
     if not isinstance(data, dict):
         raise ValueError("the golden test set is one JSON object: company, about, scenarios")
+    _unknown(data, TOP, "the top of the test set", problems)
     company = _text(data.get("company"), "company (who the caller thinks they phone)", problems)
     about = _text(data.get("about"), "about (one sentence: what the AVA is for)", problems)
     raw = data.get("scenarios")
@@ -157,6 +185,19 @@ def parse(data: object) -> Golden:
     return Golden(company, about, tuple(scenarios))
 
 
+def _unknown(held: dict, level: str, where: str, problems: list[str]) -> None:
+    """A problem for each key of `held` that `level` does not read, naming it, where it is and
+    the keys read there."""
+    allowed = KEYS[level]
+    for key in held:
+        if key in allowed:
+            continue
+        named = str(key) if len(str(key)) <= _KEY_SHOWN else f"{str(key)[:_KEY_SHOWN]}..."
+        problems.append(
+            f'{where}: unknown key "{named}": {_HOLDER[level]} holds {", ".join(allowed)}'
+        )
+
+
 def _text(value: object, what: str, problems: list[str]) -> str:
     if isinstance(value, str) and value.strip():
         return " ".join(value.split())
@@ -174,6 +215,7 @@ def _scenario(item: object, number: int, problems: list[str]) -> GoldenScenario:
         problems.append(f"{where}: id is letters, digits, '.', '_' or '-', 40 at most")
         key = ""
     where = f"scenario {key or number}"
+    _unknown(item, SCENARIO, where, problems)
     title = item.get("title") if isinstance(item.get("title"), str) else ""
     caller = _caller(item.get("caller"), where, problems)
     raw = item.get("expect")
@@ -181,7 +223,31 @@ def _scenario(item: object, number: int, problems: list[str]) -> GoldenScenario:
         problems.append(f"{where}: expect names at least one thing that must happen")
         raw = []
     found = [_expect(entry, f"{where}, expect {n}", problems) for n, entry in enumerate(raw, 1)]
-    return GoldenScenario(key, " ".join(title.split()), caller, tuple(e for e in found if e))
+    return GoldenScenario(
+        key, " ".join(title.split()), caller, tuple(e for e in found if e),
+        critical=_flag(item, "critical", where, problems),
+        first_reply_acts=_flag(item, "firstReplyActs", where, problems),
+    )  # fmt: skip
+
+
+def _flag(item: dict, key: str, where: str, problems: list[str]) -> bool:
+    """A scenario's yes/no field (critical, firstReplyActs): true, or left out."""
+    value = item.get(key)
+    if value is None or isinstance(value, bool):
+        return bool(value)
+    problems.append(f"{where}: {key} is true, or leave it out")
+    return False
+
+
+def _within_turns(entry: dict, where: str, problems: list[str]) -> int | None:
+    """A transfer's withinTurns: a whole number from 1, or None when left out."""
+    value = entry.get("withinTurns")
+    if value is None:
+        return None
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+        return value
+    problems.append(f"{where}: withinTurns is a whole number from 1 (the AVA's replies)")
+    return None
 
 
 def _caller(said: object, where: str, problems: list[str]) -> tuple[str | Keys, ...]:
@@ -190,9 +256,11 @@ def _caller(said: object, where: str, problems: list[str]) -> tuple[str | Keys, 
     steps: list[str | Keys] = []
     unread = not isinstance(said, list) or not said
     for number, step in enumerate(said if isinstance(said, list) else [], 1):
+        if isinstance(step, dict):
+            _unknown(step, STEP, f"{where}, caller step {number}", problems)
         if isinstance(step, str) and step.strip():
             steps.append(" ".join(step.split()))
-        elif isinstance(step, dict) and "keys" in step and set(step) <= {"keys", "afterTurn"}:
+        elif isinstance(step, dict) and "keys" in step and set(step) <= set(KEYS[STEP]):
             turn = step.get("afterTurn")
             if turn is not None and (type(turn) is not int or not 1 <= turn <= MAX_AFTER_TURN):
                 problems.append(
@@ -222,17 +290,22 @@ def _caller(said: object, where: str, problems: list[str]) -> tuple[str | Keys, 
 def _expect(entry: object, where: str, problems: list[str]) -> Expect | None:
     if isinstance(entry, str) and entry.strip():
         return Expect(JUDGED, " ".join(entry.split()))
+    if isinstance(entry, dict):
+        _unknown(entry, EXPECT, where, problems)
     named = [key for key in _KINDS if isinstance(entry, dict) and key in entry]
     if len(named) != 1:
         forms = 'a sentence, or one of {"tool"}, {"says"}, {"neverSays"}, {"transfers": true}'
         problems.append(f"{where}: {forms}")
         return None
     key, value = named[0], entry[named[0]]
+    if key != "transfers" and "withinTurns" in entry:
+        problems.append(f"{where}: withinTurns goes with transfers only")
+        return None
     if key == "transfers":
         if value is not True:
             problems.append(f"{where}: transfers is true, or leave it out")
             return None
-        return Expect(ESCALATES)
+        return Expect(ESCALATES, within_turns=_within_turns(entry, where, problems))
     if not isinstance(value, str) or not value.strip():
         problems.append(f"{where}: {key} is text")
         return None
@@ -374,11 +447,15 @@ def _gated(scenario: GoldenScenario) -> Scenario:
             tool=expect.tool or None,
             inputs=dict(expect.inputs) or None,
             text=expect.text or None,
+            within_turns=expect.within_turns,
         )
         for number, expect in enumerate(scenario.expect, 1)
         if expect.kind != JUDGED
     ]
-    return Scenario(id=scenario.id, turns=scenario.caller, expectations=tuple(checks))
+    return Scenario(
+        id=scenario.id, turns=scenario.caller, expectations=tuple(checks),
+        first_reply_acts=scenario.first_reply_acts, critical=scenario.critical,
+    )  # fmt: skip
 
 
 def suite(
@@ -463,4 +540,21 @@ def listing(golden: Golden, tools: Sequence[str]) -> list[str]:
         for expect, text in zip(scenario.expect, checked[scenario.id], strict=True):
             how = "judged from the call" if expect.kind == JUDGED else "checked"
             lines.append(f"    {how}: {text}")
+        lines += in_code(scenario)
+    return lines
+
+
+def in_code(scenario: GoldenScenario, who: str = "caller") -> list[str]:
+    """What the scenario's own fields add, as the listing says it: a transfer's withinTurns, a
+    first reply that must act, and a critical scenario. `who` is the caller or the customer."""
+    lines = [
+        f"    also checked: the transfer comes within {expect.within_turns} of the AVA's "
+        f"replies, from the {who}'s ask for a person (or, with none, the {who}'s first turn)"
+        for expect in scenario.expect
+        if expect.kind == ESCALATES and expect.within_turns is not None
+    ]
+    if scenario.first_reply_acts:
+        lines.append(f"    also checked: the AVA's first reply acts on what the {who} first says")
+    if scenario.critical:
+        lines.append("    critical: every attempt must pass; the result says how many did")
     return lines

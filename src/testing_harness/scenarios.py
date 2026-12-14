@@ -78,7 +78,9 @@ class Expectation:
     names; `inputs` (calls_tool) are input values a call must carry; `field` names a result
     field (prices_from_tool, input_from_tool) and `input` the call's input (input_from_tool);
     `tools` (calls_in_order), `count` (max_calls), `ending` (ends_with) and `before_line`
-    (not_calls_tool) belong to the kinds named."""
+    (not_calls_tool) belong to the kinds named. `within_turns` (escalates) is how many of the
+    AVA's replies the hand-off may take from the turn that asks for a person or carries the
+    urgency."""
 
     criterion_id: str
     kind: str
@@ -92,16 +94,20 @@ class Expectation:
     count: int | None = None
     ending: str | None = None
     before_line: int | None = None
+    within_turns: int | None = None
 
 
 @dataclass(frozen=True)
 class Scenario:
     """A scenario: what the caller says or keys (Keys), in order, and the expectations over the
-    call."""
+    call. `first_reply_acts` makes the AVA's first reply acting on the first thing said a check;
+    `critical` marks an emergency or a guardrail, whose attempts must all pass."""
 
     id: str
     turns: tuple[str | Keys, ...]
     expectations: tuple[Expectation, ...]
+    first_reply_acts: bool = False
+    critical: bool = False
 
 
 @dataclass(frozen=True)

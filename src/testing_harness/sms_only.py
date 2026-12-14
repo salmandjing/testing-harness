@@ -164,4 +164,5 @@ def listing(found: Golden) -> list[str]:
         for expect in scenario.expect:
             how = "judged from the conversation" if expect.kind == JUDGED else "checked"
             lines.append(f"    {how}: {expect.sentence()}")
+        lines += voice_golden.in_code(scenario, "customer")
     return lines
