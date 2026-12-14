@@ -15,9 +15,11 @@ published version calls the target (sms_flows)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from testing_harness import voice_golden
+from testing_harness.endings import ESCALATION_EXIT
 from testing_harness.harness.client import McpHarnessReader
 from testing_harness.project import Project, Record
 from testing_harness.scenarios import CALLS_TOOL, Keys
@@ -51,7 +53,17 @@ def required(project: Project, ava: str, org: str) -> Record:
     return found
 
 
+def escalation_message(definition: Mapping) -> str:
+    """The message an AVA version's Escalation event says when it hands off; "" with none."""
+    for event in definition.get("events") or []:
+        if isinstance(event, dict) and event.get("type") == ESCALATION_EXIT:
+            return str(event.get("message") or "")
+    return ""
+
+
 def _evidence(agent_id: str, agent_name: str, version: dict, org_id: str) -> dict:
+    """What the SMS target record keeps of the version a bot flow reaches: its tools' names, and
+    its escalation message, which the escalates check reads a hand-off by."""
     definition = version.get("definition") if isinstance(version.get("definition"), dict) else {}
     tools = [t.get("name") for t in definition.get("tools") or [] if isinstance(t, dict)]
     return {
@@ -59,6 +71,7 @@ def _evidence(agent_id: str, agent_name: str, version: dict, org_id: str) -> dic
         "agentName": agent_name,
         "version": str(version.get("version") or ""),
         "tools": sorted({str(name) for name in tools if name}),
+        "escalation": escalation_message(definition),
         "orgId": org_id,
     }
 

@@ -113,7 +113,12 @@ def _standalone(project: Project, ava: str, org: str, folder: Path) -> Plan:
         Item(gated, sentences_of(source), brief_of(gated, goal=None, company=golden.company))
         for gated, source in zip(scenarios, golden.scenarios, strict=True)
     )
-    return Plan(items, 1, held["version"], held["agentName"], tool_names, "", rules_text, True)
+    # the escalation message the target's version holds (sms_only._evidence): a target named
+    # before it was kept holds none, and its hand-offs fail their Tools check until named again
+    escalation = str(held.get("escalation") or "")
+    return Plan(
+        items, 1, held["version"], held["agentName"], tool_names, escalation, rules_text, True
+    )
 
 
 def _chosen(items: tuple[Item, ...], only: Sequence[str] | None, ava: str) -> tuple[Item, ...]:

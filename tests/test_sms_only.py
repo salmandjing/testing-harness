@@ -132,3 +132,41 @@ def test_a_named_bot_flow_that_stops_calling_the_target_refuses_the_round(tmp_pa
             scripted=False,
         )  # fmt: skip
     assert len(org.writes()) == sent
+
+
+def test_the_targets_escalation_message_is_what_its_hand_off_check_reads(tmp_path):
+    """A standalone AVA's escalation message comes from the version a bot flow reaches: sms-target
+    keeps it and the plan's escalates checks read the hand-off by it (without it, every hand-off
+    failed its Tools check on a live round of the FDE-Harness POC line, 2026-12-14)."""
+    # Arrange: the version a bot flow reaches, with its Escalation event's message
+    org = FakeSmsOrg()
+    handed = "Let me connect you with someone who can help."
+    org.published = {
+        "version": "3.0",
+        "definition": {
+            "tools": [{"name": "lookup"}],
+            "events": [{"type": "Escalation", "message": handed}],
+        },
+    }
+
+    # Act
+    named, _ = _named(org, tmp_path)
+    _golden(tmp_path)
+    plan = sms_plan.planned(named, "concierge", "test", folder=tmp_path)
+
+    # Assert
+    assert named.records[-1].evidence["escalation"] == handed
+    assert plan.escalation == handed
+
+
+def test_a_target_named_before_the_message_was_kept_plans_with_none(tmp_path):
+    # Arrange: its version holds no Escalation event
+    org = FakeSmsOrg()
+    named, _ = _named(org, tmp_path)
+    _golden(tmp_path)
+
+    # Act
+    plan = sms_plan.planned(named, "concierge", "test", folder=tmp_path)
+
+    # Assert
+    assert plan.escalation == ""
