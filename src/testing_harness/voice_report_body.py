@@ -62,6 +62,9 @@ HELD_WHY = (
     "when the words the judge quotes are what was said at that point in the call."
 )
 HELD_TREND = "A failure the judge reported was not counted: its quote was not found in the call"
+# A code check the round's files could not make (voice_experience.NOT_CHECKED), as it reads.
+_UNCHECKED = "not checked, "
+UNCHECKED_WHY = "It could not be checked: {why}. The call does not pass until it can be."
 WHY_MAX = 180  # characters of the judge's reason shown: one line
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ«\"“])")
 
@@ -150,10 +153,18 @@ def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = 
 
 def _unconfirmed(item: str) -> str:
     """A fail the judge's quote did not confirm (voice_results' `unverified`, its tail cut): what
-    it was, and why it was not counted, in a reader's words."""
+    it was, and why it was not counted, in a reader's words; or a code check the round's files
+    could not make, and why."""
     what, _, why = item.rpartition(": ")
     if not what:
         return f'<li class="failure held"><p class="req">{e(item)}</p></li>'
+    if why.startswith(_UNCHECKED):
+        said = UNCHECKED_WHY.format(why=why.removeprefix(_UNCHECKED))
+        return (
+            '<li class="failure held"><p class="req"><span class="label held">Not checked</span>'
+            f'{e(what[:1].upper() + what[1:])}</p><p class="why"><span class="tag">Why</span>'
+            f"{e(said)}</p></li>"
+        )
     said = _ASSERTION.fullmatch(what)
     shown = said[4] if said else what
     plain = _UNCONFIRMED.get(why) or (

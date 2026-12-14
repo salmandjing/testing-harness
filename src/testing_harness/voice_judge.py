@@ -285,6 +285,7 @@ def _recorded(
         audio=audio,
         why=spent.unjudged,
         judging_only=list(held.slots),
+        goldens=voice_plan.goldens(this.ava, workspace),
     )
     this.teller.say(voice_progress.REPORTING)
     ref, made = voice_report.before_record(

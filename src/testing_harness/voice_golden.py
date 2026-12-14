@@ -13,9 +13,10 @@ of text, or `{"keys": "2468"}`: at that point the caller presses those keys on t
 - `{"transfers": true}`: the call ends in a transfer to a person; with `"withinTurns": N`, no
   later than N of the AVA's replies after the turn that asks for a person or carries the urgency.
 
-A scenario may also set `"critical": true` (an emergency, a guardrail: its attempts must all pass,
-and an SMS round plays it three times) and `"firstReplyActs": true` (the AVA's first reply must act
-on what the caller first says). Both are checked in code, never by the judge.
+A scenario may also set `"critical": true` (an emergency, a guardrail: a voice test says how many
+of its calls passed and whether all did, and never places more calls than asked; an SMS round
+plays it three times, all to pass) and `"firstReplyActs": true` (the AVA's first reply must act on
+what the caller first says). Both are checked in code, never by the judge.
 
 A key the test set does not read is refused, at every level, naming the key, where it is and the
 keys read there (KEYS): a misspelt or made-up key would otherwise be dropped without a word, and
@@ -92,6 +93,11 @@ _HOLDER = {
     STEP: "a caller step that presses keys",
 }
 _KEY_SHOWN = 40  # characters of an unknown key a message repeats
+# What a critical scenario does, as the voice (caller) and the SMS (customer) listings say it.
+CRITICAL_SAID = {
+    "caller": "    critical: the result says how many of its calls passed, and whether all did",
+    "customer": "    critical: an SMS round plays it three times by default, all to pass",
+}
 
 
 @dataclass(frozen=True)
@@ -556,5 +562,5 @@ def in_code(scenario: GoldenScenario, who: str = "caller") -> list[str]:
     if scenario.first_reply_acts:
         lines.append(f"    also checked: the AVA's first reply acts on what the {who} first says")
     if scenario.critical:
-        lines.append("    critical: every attempt must pass; the result says how many did")
+        lines.append(CRITICAL_SAID[who])
     return lines

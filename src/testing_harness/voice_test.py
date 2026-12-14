@@ -59,6 +59,7 @@ from testing_harness import (
     voice_audio,
     voice_cli,
     voice_cost,
+    voice_experience,
     voice_extras,
     voice_plan,
     voice_progress,
@@ -158,6 +159,9 @@ def estimate_lines(
     lines += [*guess.lines, *([stale] if stale else []), BYOC_MINUTES, FIGURES]
     lines.append(voice_spent.project_line(project, today, ava=ava, org=org))
     lines += voice_unrecorded.said(project, ava, workspace)
+    goldens = voice_plan.goldens(ava, workspace)
+    fewer = voice_experience.fewer_attempts_line(plan.scenarios, goldens, attempts)
+    lines += [fewer] if fewer else []
     command = f"voice-test --ava {ava} --org {org} --max-usd <cap>"
     command += f" --only {','.join(only)}" if only else ""
     command += f" --also {','.join(also)}" if also else ""
@@ -379,6 +383,7 @@ def run(
     _validated(cli, ava)
     _healthy(cli, ava, session.org)
     round_id = _round_planned(cli, ava, plan, kept, folder, prices)
+    goldens = voice_plan.goldens(ava, workspace)
     # From here money is spent, and every outcome is recorded.
     this = voice_spend.Round(
         cli, ava, folder, round_id, float(max_usd), prices, tuple(past), teller
@@ -404,6 +409,7 @@ def run(
         recordings=recorded[0],
         audio=audio,
         why=spent.unjudged,
+        goldens=goldens,
     )
     teller.say(voice_progress.REPORTING)
     ref, made = voice_report.before_record(
@@ -417,12 +423,14 @@ def run(
     spent = spent_so_far(after, today, ava, session.org, notes)  # this run included
     result, *rest = voice_results.lines(evidence, "pass" if passed else "fail", recorded[1], spent)
     unsaid = [f"  recordings were not copied{unmade}; the originals are in {recorded[0]}"]
+    fewer = voice_experience.fewer_attempts_line(plan.scenarios, goldens, plan.attempts)
     return after, [
         result,
         *[f"  {note}" for note in notes],
         *rest,
         *(unsaid * bool(unmade)),
         *made,
+        *([fewer] if fewer else []),
     ]
 
 

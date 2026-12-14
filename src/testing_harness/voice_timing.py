@@ -21,8 +21,13 @@ tools (the turn's own duration) and voice start (the turn's end to the AVA's voi
 
 Only finite numbers of zero or more are figures: a figure missing or unreadable is left out, and a
 call with none has no timing; nothing becomes a zero. A median is scoring.js's: the middle value,
-or the mean of the middle two rounded half up. Nothing a call said is read: no gap detail, no
-snippet, no reason."""
+or the mean of the middle two rounded half up. Nothing a call said is read: no snippet, no reason.
+
+Each AVA answer's own gap (reply_gaps, for the customer experience signals, voice_experience):
+the scorecard's gap details as measured on the recording, of which only the numbers are read
+(`agent_turn`, the table turn of the Genesys authoritative timeline, and `ms`); else, for a call
+with no scorecard attempt, worked out from that timeline the way scoring.js applyRecordingGaps
+does, when the bundle did not mark the timeline unreliable."""
 
 from __future__ import annotations
 
@@ -147,6 +152,62 @@ def call_timing(round_dir: Path, slot: str, scored: dict, call: dict) -> dict | 
             split = _split(_turns(round_dir, slot, scored))
             return {**found, **({"gapSplit": split} if split else {})}
     return None
+
+
+# --- each answer's gap --------------------------------------------------------------------------
+
+RECORDING = "genesys_recording"
+_NO_INPUT = "NoInputCollection"
+_PLATFORM = "(platform "
+
+
+def _count(value: object) -> int | None:
+    found = amount(value)
+    return int(round(found)) if found is not None else None
+
+
+def _answer(row: dict) -> bool:
+    """scoring.js isRecordedAvaAnswer: an AVA prompt Genesys reported, not a no-input re-prompt
+    and not the platform's placeholder."""
+    words = text(row.get("text")) or ""
+    return (
+        row.get("who") == "ava"
+        and row.get("ask_result") != _NO_INPUT
+        and not words.startswith(_PLATFORM)
+    )
+
+
+def _from_timeline(timeline: dict) -> dict[int, int] | None:
+    rows = [obj(r) for r in timeline.get("sequence") or []]
+    timed = [
+        r for r in rows
+        if (r.get("who") == "caller" or _answer(r))
+        and amount(r.get("audio_start_ms")) is not None
+        and amount(r.get("audio_end_ms")) is not None
+    ]  # fmt: skip
+    out = {}
+    for before, row in zip(timed, timed[1:], strict=False):
+        turn = row.get("turn")
+        if row.get("who") == "ava" and before.get("who") == "caller" and isinstance(turn, int):
+            out[turn] = max(0, round(row["audio_start_ms"] - before["audio_end_ms"]))
+    return out or None
+
+
+def reply_gaps(scored: dict, timeline: dict | None) -> dict[int, int] | None:
+    """Each AVA answer's response gap in ms, by its table turn: the scorecard attempt's when it
+    measured the gaps on the recording; else, with no scorecard attempt, the timeline's when it
+    is not marked unreliable; None when neither gives one."""
+    metrics = obj(scored.get("metrics_computed"))
+    if metrics.get("timing_source") == RECORDING:
+        out = {}
+        for detail in metrics.get("response_gap_details") or []:
+            turn, ms = obj(detail).get("agent_turn"), _count(obj(detail).get("ms"))
+            if isinstance(turn, int) and not isinstance(turn, bool) and ms is not None:
+                out[turn] = ms
+        return out or None
+    if scored or not timeline or timeline.get("timeline_unreliable") is not False:
+        return None
+    return _from_timeline(timeline)
 
 
 # --- the round ----------------------------------------------------------------------------------

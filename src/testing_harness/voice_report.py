@@ -178,7 +178,14 @@ def _notes(evidence: dict, status: str) -> str:
     """voice_results.lines' own words under its first line (judging only, stopped early, edited
     by hand, dropped for the cap, not judged and why, counted at the limit): its indented lines,
     for the evidence with no scenario, report or recordings."""
-    view = {**evidence, "scenarios": [], "report": None, "recordings": None}
+    view = {
+        **evidence,
+        "scenarios": [],
+        "report": None,
+        "recordings": None,
+        "experience": None,
+        "critical": [],
+    }
     said = [line.strip() for line in voice_results.lines(view, status)[1:] if line[:2] == "  "]
     said = [s for s in said if not s.startswith(("Timing", "Estimate", "Spent"))]
     return f'<ul class="notes">{"".join(f"<li>{e(s)}</li>" for s in said)}</ul>' if said else ""

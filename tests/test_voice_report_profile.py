@@ -156,7 +156,7 @@ def test_the_sheet_reads_in_numbered_sections_and_grades_in_one_table():
         ("3", "Voice scores"),
         ("4", "Read it with care"),
     ]
-    assert said.count('<tr><th scope="row">') == 4 + len(BARS)  # four graded rows, the bars
+    assert said.count('<tr><th scope="row">') == 5 + len(BARS)  # five graded rows, the bars
     assert '<td class="m-never">Never</td>' in said  # timing never fails a call
     assert "as the caller heard it, the line&#x27;s greeting included" in said
     assert said.index('class="m-lead"') < said.index('class="m-facts"') < said.index("m-path")

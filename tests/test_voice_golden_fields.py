@@ -112,7 +112,7 @@ def test_the_listing_says_what_code_also_checks():
     assert any(x.startswith("    checked: The call ends in a transfer to a person") for x in lines)
     assert any("also checked: the transfer comes within 2 of the AVA's replies" in x for x in lines)
     assert any("also checked: the AVA's first reply acts on what the caller" in x for x in lines)
-    assert "    critical: every attempt must pass; the result says how many did" in lines
+    assert voice_golden.CRITICAL_SAID["caller"] in lines
 
 
 def test_a_listing_with_none_of_them_adds_nothing():
@@ -234,7 +234,7 @@ def test_the_sms_test_set_takes_the_fields_and_lists_them_for_a_customer(tmp_pat
     text = "\n".join(sms_only.listing(found))
     assert "the customer's ask for a person" in text
     assert "what the customer first says" in text
-    assert "critical: every attempt must pass" in text
+    assert "critical: an SMS round plays it three times by default, all to pass" in text
 
 
 def test_the_sms_test_set_refuses_an_unknown_key(tmp_path):

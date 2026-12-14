@@ -35,6 +35,11 @@ GRADED = (
         "Yes",
     ),
     ("Eight voice scores, 1 to 5", "A model listening to the recording", "Yes, below its bar"),
+    (
+        "A first reply that acts, and a transfer within so many replies, when the test set asks",
+        "Genesys Cloud's record of the conversation",
+        "Yes",
+    ),
     ("Timing", "Measured on the two-sided recording", "Never"),
 )
 

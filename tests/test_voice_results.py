@@ -46,6 +46,8 @@ EVIDENCE_KEYS = [
     "calls",
     "scenarios",
     "scoreMeans",
+    "experience",
+    "critical",
     "scoreBars",
     "language",
     "direction",
@@ -73,10 +75,12 @@ SCENARIO_KEYS = [
     "judge",
     "unverified",
     "heldBack",
+    "experience",
 ]
-# What each scenario gained on 2026-12-14 (the quote check, voice_quotes): tested in
-# tests/test_voice_results_quotes.py.
-QUOTE_KEYS = ("judge", "unverified", "heldBack")
+# What each scenario gained on 2026-12-14 (the quote check, voice_quotes, and the customer
+# experience signals, voice_experience): tested in tests/test_voice_results_quotes.py and
+# tests/test_voice_results_experience.py.
+QUOTE_KEYS = ("judge", "unverified", "heldBack", "experience")
 COST_KEYS = [
     "estimateUsd",
     "capUsd",

@@ -643,3 +643,26 @@ def test_a_confirmed_score_on_another_call_is_still_shown_below_the_bar():
 def test_how_it_works_says_a_fail_counts_only_on_a_quote_found_in_the_call():
     page = _render(_evidence())
     assert html.escape(voice_report_method.QUOTED) in page
+
+
+def test_a_code_check_that_could_not_be_made_says_so_never_as_the_judges_fail():
+    # Arrange: voice_experience.NOT_CHECKED, as voice_results lists it among `unverified`
+    unchecked = (
+        "a hand-off within 1 replies: not checked, the call has no Genesys timeline "
+        "(conversation conv-uat-01-a1)"
+    )
+    held = _scenario("UAT-01", "not judged", unverified=[unchecked])
+
+    # Act
+    page = _render(_evidence(scenarios=[held]))
+
+    # Assert
+    body = page[page.index('<section class="group"') :]
+    assert '<span class="label held">Not checked</span>A hand-off within 1 replies' in body
+    assert "It could not be checked: the call has no Genesys timeline." in body
+    assert "The judge failed this" not in body
+
+
+def test_how_it_works_names_the_checks_code_makes_when_the_test_set_asks():
+    page = _render(_evidence())
+    assert "A first reply that acts, and a transfer within so many replies" in page

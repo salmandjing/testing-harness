@@ -27,7 +27,15 @@ is `unverified` (never deciding a status alone): it leaves the call's findings f
 `unverified`, worded from the scenario file, and a call whose only fails are unverified is held
 back (`heldBack`, its attempt numbers): its scenario reads "not judged" when such calls could have
 made up the passes it lacks, never "fail". Each scenario names its judge's version (`judge`:
-model, prompt and rules hashes)."""
+model, prompt and rules hashes).
+
+What the customer felt is measured after the judge, in this tool's Python: each scenario's
+`experience` lists each judged or measured call's signals (voice_experience, with no word said on
+the call). A golden scenario's `withinTurns` and `firstReplyActs` are code checks among the
+findings (a check the round files cannot make is among `unverified`, and the call is not passed),
+and its `critical` gives "n of m" and pass^k in the evidence's `critical`, beside the round's
+`experience` roll-up. A critical scenario is never played more times than the run asked: each
+call costs money."""
 
 from __future__ import annotations
 
@@ -36,7 +44,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from testing_harness import voice_limits, voice_quotes, voice_scores, voice_timing
+from testing_harness import (
+    experience,
+    voice_experience,
+    voice_limits,
+    voice_quotes,
+    voice_scores,
+    voice_timing,
+)
 from testing_harness.voice_audio import AUDIO_PATH
 from testing_harness.voice_cost import Estimate
 from testing_harness.voice_limits import METRIC_LABELS, NOT_EXERCISED
@@ -57,6 +72,7 @@ from testing_harness.voice_rounds import (
 )
 
 if TYPE_CHECKING:
+    from testing_harness.scenarios import Scenario
     from testing_harness.voice_plan import Planned
 
 # Round readers its callers take from here too.
@@ -84,8 +100,9 @@ TEST_LINE = (
     "came in on, which may differ from the line the AVA's callers reach."
 )
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
-# The heading of a scenario's fails the call's own words do not confirm (voice_quotes).
-UNVERIFIED_HEADING = "Not confirmed by what the AVA said, so never a fail on its own"
+# The heading of a scenario's fails the call's Genesys timeline does not confirm (voice_quotes),
+# and of the code checks it could not make (voice_experience).
+UNVERIFIED_HEADING = "Not confirmed by the call's Genesys timeline, never a fail on its own"
 
 
 def _conversation(found: dict) -> str | None:
@@ -149,36 +166,54 @@ def _untried(scenario: dict, scored: dict) -> str | None:
     return None
 
 
-def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict) -> dict:
+def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict) -> dict:
     """One placed call: its conversation, its checked and its judged findings (each naming where
     it was heard), whether it passed and whether it failed on judged scores only, its timing and
-    its eight voice scores (None and {} when it has none), the fails whose quote was not found at
-    their turn (voice_quotes) and whether those alone failed it (`heldBack`)."""
+    its eight voice scores (None and {} when it has none), its customer experience signals
+    (voice_experience), the fails whose quote was not found at their turn (voice_quotes) and
+    whether those alone failed it (`heldBack`), the checks it could not make (`unchecked`), and
+    how it counts in the round's roll-up (`outcome`: True passed, False failed, None neither)."""
     call = read(round_dir / CALLS / f"{slot}.json") or {}
     judge = read(round_dir / JUDGE / f"{slot}.json")
     conversation = _conversation(scored) or _conversation(call)
     untried = _untried(scenario, scored)
-    said = voice_quotes.said_on(round_dir, slot)
-    unverified = voice_quotes.unverified(scenario, judge, scored, said)
+    golden = voice_experience.golden_of(scenario, ctx["goldens"])
+    heard = ctx["heard"][slot]
+    unverified = voice_quotes.unverified(scenario, judge, scored, heard.said)
+    failed, unchecked = voice_experience.checks(golden, heard, ctx["greeting"])
+    unreliable = _unreliable(judge)
     checked = [
         *_assertion_findings(scenario, judge, {u.what for u in unverified}),
         *_gate_findings(scored),
         *_outcome_findings(scored),
         *([f"not exercised: the {untried} did not happen on this call"] if untried else []),
-        *(["the judge marked this call's evaluation unreliable"] if _unreliable(judge) else []),
+        *(["the judge marked this call's evaluation unreliable"] if unreliable else []),
+        *failed,
     ]
     judged = voice_scores.findings(scored)
     where = f"conversation {conversation}" if conversation else f"call {slot}"
+    made = judge is not None and scored.get("status") in SCORED
+    resolved = None if not made or untried or unreliable or unchecked else not checked
+    heard = voice_experience.with_checks(heard, resolved, checked)
+    held_back = voice_quotes.held_back(scored, unverified, checked)
+    passed = scored.get("status") == PASS and untried is None and not failed and not unchecked
+    lost = bool(failed) or (scored.get("status") == FAIL and not held_back)
     return {
         "conversation": conversation,
         "checked": [f"{finding} ({where})" for finding in checked],
         "judged": [f"{finding} ({where})" for finding in judged],
-        "passed": scored.get("status") == PASS and untried is None,
+        "passed": passed,
         "judgedOnly": voice_scores.judged_only(scored, checked, judged),
         "timing": voice_timing.call_timing(round_dir, slot, scored, call),
         "scores": voice_scores.call_scores(scored, judge),
+        "signals": voice_experience.signals(heard, ctx["greeting"]),
+        "measured": heard.conversation is not None or judge is not None,
         "unverified": [f"{u.said} ({where})" for u in unverified],
-        "heldBack": voice_quotes.held_back(scored, unverified, checked),
+        "unchecked": [f"{words} ({where})" for words in unchecked],
+        "heldBack": held_back,
+        "checkFailed": bool(failed),
+        "untried": untried is not None,
+        "outcome": True if passed else False if lost else None,
     }
 
 
@@ -201,9 +236,11 @@ def _card(round_dir: Path) -> tuple[dict, dict] | None:
 
 def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dict) -> str:
     """The scenario's status: not run when dropped or never dialled, not judged when one of its
-    calls was not, else the scorecard's (incomplete when there is none, or when an extra's event
-    never happened on enough of its calls to pass); a fail is not judged when its calls held back
-    (failed on unverified quotes alone) could have made up the passes it lacks."""
+    calls was not, else the scorecard's, then the code's: a pass short of its passes fails when a
+    call failed a code check, is incomplete when an extra's event never happened on enough of its
+    calls (or there is no scorecard), and is not judged when a check could not be made; a fail is
+    not judged when its calls held back (failed on unverified quotes alone) could have made up
+    the passes it lacks."""
     if sid in held["dropped"] or not placed_slots:
         return NOT_RUN
     if any(slot in held["unjudged"] for slot in slots):
@@ -216,9 +253,14 @@ def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dic
         return INCOMPLETE
     needed = scored.get("required_round") or scored.get("required")
     needed = needed if isinstance(needed, int) and not isinstance(needed, bool) else 1
+    calls = held["calls"]
     if status == PASS and held["passes"] < needed:
+        if any(c["checkFailed"] for c in calls):
+            return FAIL
+        if any(c["unchecked"] for c in calls) and not any(c["untried"] for c in calls):
+            return NOT_JUDGED
         return INCOMPLETE
-    back = sum(1 for call in held["calls"] if call["heldBack"])
+    back = sum(1 for call in calls if call["heldBack"])
     if status == FAIL and back and held["passes"] + back >= needed:
         return NOT_JUDGED
     return status
@@ -239,12 +281,34 @@ def _called(scenario: dict, round_dir: Path, card, held: dict) -> tuple[list[str
     for n, slot in enumerate(slots, 1):
         sid = slot["slot_id"]
         if sid in held["placed"]:
-            call = _attempt(scenario, sid, round_dir, obj(scored.get(sid)))
+            call = _attempt(scenario, sid, round_dir, obj(scored.get(sid)), held)
             calls.append((_number(slot, n), call))
     return [s["slot_id"] for s in slots], calls
 
 
-def _scenario(scenario: dict, plan: Planned, round_dir: Path, card, held: dict) -> dict:
+def _heard(round_dir: Path, plan: Planned, card, held: dict) -> dict:
+    """Each placed call as the signals read it (voice_experience.heard), by slot: its checks are
+    added once the round's greeting is known (_attempt)."""
+    scored = (card or ({}, {}))[0]
+    out = {}
+    for scenario in plan.scenarios:
+        golden = voice_experience.golden_of(scenario, held["goldens"])
+        critical = golden is not None and golden.critical
+        for slot in round_slots(round_dir):
+            sid = slot["slot_id"]
+            if slot.get("uat_id") != scenario.get("id") or sid not in held["placed"]:
+                continue
+            call = read(round_dir / CALLS / f"{sid}.json") or {}
+            out[sid] = voice_experience.heard(
+                round_dir, sid, scenario, obj(scored.get(sid)), call, None, critical=critical
+            )
+    return out
+
+
+def _scenario(
+    scenario: dict, plan: Planned, round_dir: Path, card, held: dict
+) -> tuple[dict, list[experience.Attempt]]:
+    """A scenario's entry, and its judged or measured calls as the round's roll-up counts them."""
     sid = scenario.get("id")
     source = obj(scenario.get("source"))
     slots, calls = _called(scenario, round_dir, card, held)
@@ -253,7 +317,7 @@ def _scenario(scenario: dict, plan: Planned, round_dir: Path, card, held: dict) 
     mine = [call for _, call in calls]
     status = _status(sid, slots, placed_slots, card, {**held, "passes": passes, "calls": mine})
     failed = [call for _, call in calls if not call["passed"]]
-    return {
+    entry = {
         "id": sid,
         "golden": text(source.get("ref")),
         "title": scenario.get("title"),
@@ -269,9 +333,16 @@ def _scenario(scenario: dict, plan: Planned, round_dir: Path, card, held: dict) 
         "timing": [{"attempt": n, **call["timing"]} for n, call in calls if call["timing"]],
         "scores": [{"attempt": n, **call["scores"]} for n, call in calls if call["scores"]],
         "judge": voice_quotes.judge_stamp(round_dir, placed_slots),
-        "unverified": [said for call in mine for said in call["unverified"]],
+        "unverified": [said for call in mine for said in [*call["unverified"], *call["unchecked"]]],
         "heldBack": [n for n, call in calls if call["heldBack"]],
+        "experience": [
+            {"attempt": n, "conversation": call["conversation"], "signals": call["signals"]}
+            for n, call in calls
+            if call["measured"]
+        ],
     }
+    counted = [experience.Attempt(sid, c["outcome"], c["signals"]) for c in mine if c["measured"]]
+    return entry, counted
 
 
 # --- the record ---------------------------------------------------------------------------------
@@ -358,6 +429,7 @@ def evidence(
     audio: Mapping[str, str] | None = None,
     why: Mapping[str, str] | None = None,
     judging_only: Sequence[str] | None = None,
+    goldens: Mapping[str, Scenario] | None = None,
 ) -> tuple[dict, bool]:
     """The Voice test record's evidence and whether the run passed: only when nothing was dropped
     or left unjudged, nothing stopped it (`reason` is None) and every scenario passed. `round` is
@@ -374,15 +446,29 @@ def evidence(
     each call's listenable copy by slot (voice_audio.publish): each scenario lists its calls'
     copies in attempt order, any path but one in the visible folder left out. Each scenario also
     lists its calls' `timing` and `scores` in attempt order, each with its attempt number, only
-    for the calls that have them."""
+    for the calls that have them. `goldens` are the golden scenarios the voice scenarios were
+    written from, by id (voice_plan.goldens): their `withinTurns`, `firstReplyActs` and
+    `critical` are checked and counted here (voice_experience), and each scenario carries its
+    calls' customer experience signals; the evidence carries the round's roll-up (`experience`)
+    and each critical scenario's n of m and pass^k (`critical`)."""
     card = _card(round_dir)
     held = {
         "placed": set(placed(round_dir)),
         "unjudged": set(unjudged),
         "dropped": set(dropped),
         "audio": {k: v for k, v in (audio or {}).items() if AUDIO_PATH.fullmatch(str(v))},
+        "goldens": dict(goldens or {}),
     }
-    scenarios = [_scenario(s, plan, round_dir, card, held) for s in plan.scenarios]
+    held["heard"] = _heard(round_dir, plan, card, held)
+    uat_of = {slot["slot_id"]: str(slot.get("uat_id")) for slot in round_slots(round_dir)}
+    held["greeting"] = voice_experience.greeting(
+        [(uat_of.get(slot, slot), heard) for slot, heard in held["heard"].items()]
+    )
+    made = [_scenario(s, plan, round_dir, card, held) for s in plan.scenarios]
+    scenarios = [entry for entry, _ in made]
+    attempts = [attempt for _, mine in made for attempt in mine]
+    critical = voice_experience.critical_ids(plan.scenarios, held["goldens"])
+    rolled = voice_experience.round_of(attempts, critical)
     calls = _calls(round_dir, plan, scenarios)
     cost = money_of(
         round_dir,
@@ -405,6 +491,8 @@ def evidence(
         "calls": calls,
         "scenarios": scenarios,
         **_measures(scenarios),
+        "experience": rolled,
+        "critical": rolled["critical"],
         **_bars(card),
         **_spoken(plan),
         "cost": cost,
@@ -448,6 +536,16 @@ def _scenario_lines(scenario: dict) -> list[str]:
         *held,
         *(f"      {f}" for f in unverified),
     ]
+
+
+def _experience_lines(evidence: dict) -> list[str]:
+    """The round's customer experience on one line, then each critical scenario's n of m; none
+    for a record made before them, or a round no call of which was measured or judged."""
+    rolled = evidence.get("experience")
+    if not isinstance(rolled, dict) or not rolled.get("conversations"):
+        return []
+    line = f"Customer experience (measured in code): {voice_experience.said(rolled)}"
+    return [line, *voice_experience.critical_lines(rolled)]
 
 
 def _held_back(evidence: dict) -> list[str]:
@@ -522,11 +620,12 @@ def _formats(evidence: dict) -> str:
 def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = None) -> list[str]:
     """The result, each scenario (under one that did not pass, its checked findings, then its
     judged ones under their heading, then its unverified ones under theirs, each with its
-    conversation), what was held back, what a
-    finding about how a call sounded is about (TEST_LINE, when a scenario ran), the round's
-    timing on one line, estimate, cap and actual on one line, then `spent` (what voice tests have
-    cost the project so far, voice_spent) when given, where the report is, and where the
-    `recorded` calls' recordings are, when the evidence names their folder."""
+    conversation), what was held back, what a finding about how a call sounded is about
+    (TEST_LINE, when a scenario ran), the round's customer experience and each critical
+    scenario's n of m (a record that has them), the round's timing on one line, estimate, cap and
+    actual on one line, then `spent` (what voice tests have cost the project so far, voice_spent)
+    when given, where the report is, and where the `recorded` calls' recordings are, when the
+    evidence names their folder."""
     out = [f"Voice test {status}: {evidence['summary']}", *_judging_only(evidence)]
     if evidence.get("reason"):
         out.append(f"  stopped early: {evidence['reason']}")
@@ -536,6 +635,7 @@ def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = No
         out += _scenario_lines(scenario)
     out += _held_back(evidence)
     out += [TEST_LINE] if any(s["status"] != NOT_RUN for s in evidence["scenarios"]) else []
+    out += _experience_lines(evidence)
     timed = voice_timing.line(evidence.get("timing"))
     out += [timed] if timed else []
     cost = evidence["cost"]

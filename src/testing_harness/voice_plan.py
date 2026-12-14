@@ -21,8 +21,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing_harness import voice_extras, voice_only, voice_scenarios, voice_state
+from testing_harness import voice_extras, voice_golden, voice_only, voice_scenarios, voice_state
 from testing_harness.project import Project
+from testing_harness.scenarios import Scenario
 from testing_harness.voice_cli import VoiceRefused
 from testing_harness.voice_cost import PastCall
 from testing_harness.voice_rounds import call_costs
@@ -55,6 +56,19 @@ class Planned:
 def voice_dir(workspace: Path, ava: str) -> Path:
     """<workspace>/.ava-lifecycle/<ava>/voice-uat"""
     return voice_state.suite_dir(workspace, ava)
+
+
+def goldens(ava: str, workspace: Path) -> dict[str, Scenario]:
+    """The golden scenarios the AVA's voice scenarios are written from, by id (its golden test
+    set, voice_golden). Their `withinTurns`, `firstReplyActs` and `critical` are what the record
+    checks and counts (voice_experience). Empty when none can be read: a record is still made,
+    with no such check."""
+    try:
+        golden = voice_golden.load(voice_golden.path(workspace.parent, ava))
+        held = voice_golden._as_spec(golden)[1]
+    except (OSError, ValueError, KeyError, VoiceRefused):
+        return {}
+    return {scenario.id: scenario for scenario in held}
 
 
 def history(workspace: Path, ava: str) -> list[PastCall]:
