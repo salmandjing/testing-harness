@@ -455,10 +455,10 @@ at a time (`sms-turn`, then `sms-close`), adapting to what the AVA asks. With Cl
 
 A bot flow's Call Agentic Virtual Agent actions name one exact AVA version, so a newly published
 version reaches texts only once the bot flow is published again with it. Before any text goes
-out, `sms-round` reads which version the bot flow names and warns when a digital bot flow's is
-older than the AVA's latest ProductionReady version (texts through one reach exactly that
-version). On a voice bot flow the version named may be a label only, so it is a note. Either
-way the reports name the version the texts reached.
+out, `sms-round` reads which version the bot flow names and warns when it is older than the
+AVA's latest ProductionReady version: texts through a bot flow, digital or voice, reach exactly
+the version it names (calls through a voice bot flow run the latest, texts do not). The reports
+then name the version the texts reached.
 
 ## What stays on your machine
 

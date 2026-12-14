@@ -276,12 +276,11 @@ def version_lines(
     session: Session, setup_evidence: Mapping, tested: tuple[str | None, str], latest: str
 ) -> tuple[list[str], list[str]]:
     """What sms-round says of the AVA version the texts will reach, and the versions the bot
-    flow's published version names. A digital bot flow runs the version it names (proven on a
-    live round: every text reached it, not the newer latest), so naming an older one than
-    `latest` (the AVA's latest ProductionReady version) is a warning. On a voice bot flow the
-    version named may be a label only (calls run the latest), so it is a note; a name that is no
-    version number ("latest") is said as it is. Two reads; nothing written, and a round is never
-    refused for it."""
+    flow's published version names. Texts through a bot flow, digital or voice, reach exactly the
+    version it names (proven on live rounds of each; calls through a voice bot flow run the latest
+    whatever it names, texts do not), so naming an older one than `latest` (the AVA's latest
+    ProductionReady version) is a warning. A name that is no version number ("latest") is said as
+    it is. Two reads; nothing written, and a round is never refused for it."""
     agent_id, agent = tested
     bot = setup_evidence.get("botFlow") or {}
     named = f"the bot flow {bot.get('name')}"
@@ -311,11 +310,6 @@ def version_lines(
     if [sms_versions.same(v) for v in calls] == [sms_versions.same(latest)]:
         return [
             f"  {where} calls {agent} version {said}, its latest ProductionReady version"
-        ], calls
-    if bot.get("kind") != DIGITAL:
-        return [
-            f"  note: {where} names {agent} version {said}, not {latest}; on a voice bot flow "
-            "that may be a label only (calls run the latest version), so " + read_back
         ], calls
     return [
         f"  warning: {where} calls {agent} version {said}, not {latest}, its latest "
