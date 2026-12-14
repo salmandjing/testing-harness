@@ -34,12 +34,15 @@ def enable(
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
     inputs: Mapping[str, str] | None = None,
-    language: str = "en-us",
+    language: str | None = None,
 ) -> tuple[Project, list[str]]:
     """SMS testing on for `ava` in the session's org, and its SMS setup record. `inputs` and
-    `language` shape the message flow it creates for a digital bot flow (sms_flows.message_flow);
-    a flow named with --inbound-flow is used as it is."""
+    `language` (None: en-us) shape the message flow it creates for a digital bot flow
+    (sms_flows.message_flow); a flow named with --inbound-flow is used as it is. Either refused
+    (sms_flows.refused) before anything is written."""
     org = session.org
+    inputs = dict(inputs or {})
+    _refuse_shape(None, inputs, language, inbound_flow)
     if sms_state.enabled(project, ava, org) is None and any(
         sms_state.held(s) for s in sms_state.set_up(project, org).get(ava, [])
     ):
@@ -55,6 +58,7 @@ def enable(
     if not ready:
         missing = "\n".join(f"  {line}" for line in lines if line.startswith("missing:"))
         raise SmsRefused(f"SMS testing needs what the scan names first:\n{missing}")
+    _refuse_shape(facts["botFlow"].get("kind"), inputs, language, inbound_flow)
     evidence = {
         "summary": "",
         "orgId": session.org_id,
@@ -65,8 +69,8 @@ def enable(
         "botFlow": facts["botFlow"],
         "botFlowNamed": bool(facts.get("botFlowNamed")),
         "routed": False,
-        "inputs": dict(inputs or {}),
-        "language": language,
+        "inputs": inputs,
+        "language": language or sms_flows.DEFAULT_LANGUAGE,
         "created": [],
         "reason": None,
     }
@@ -79,6 +83,17 @@ def enable(
         after, said = _recorded(project, ava, session, at, evidence)
         raise voice_stops.Stopped(evidence["reason"], after, said) from exc
     return _recorded(project, ava, session, at, evidence)
+
+
+def _refuse_shape(
+    kind: object, inputs: Mapping[str, str], language: str | None, inbound_flow: str | None
+) -> None:
+    """SmsRefused when --input or --language cannot shape the message flow (sms_flows.refused)."""
+    why = sms_flows.refused(
+        str(kind) if kind else None, inputs, language, inbound_flow=inbound_flow is not None
+    )
+    if why:
+        raise SmsRefused(why)
 
 
 def _apply(session: Session, facts: dict, evidence: dict) -> None:
@@ -98,7 +113,7 @@ def _apply(session: Session, facts: dict, evidence: dict) -> None:
             bot["name"],
             str(bot.get("kind") or "bot"),
             evidence.get("inputs") or {},
-            str(evidence.get("language") or "en-us"),
+            str(evidence.get("language") or sms_flows.DEFAULT_LANGUAGE),
         )
         flow = session.invoke("create_flow", {"yaml": yaml_text})
         if not flow.get("id"):

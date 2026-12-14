@@ -40,3 +40,9 @@ def test_no_note_when_the_texts_reached_the_expected_version_or_nothing_was_read
     assert sms_versions.note("42.0", {"42.0": 20}) is None
     assert sms_versions.note("42.0", {}) is None
     assert sms_versions.note(None, {"41.0": 3}) is None
+
+
+def test_a_version_written_two_ways_is_one_version():
+    assert sms_versions.reached(_files("3", "3.0")) == {"3": 2}
+    assert sms_versions.note("3.0", {"3": 20}) is None
+    assert sms_versions.note("42", {"41.0": 3}) is not None

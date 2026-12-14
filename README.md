@@ -446,7 +446,9 @@ uv run th ACME-01 sms-cleanup --ava appointments --confirm-delete
 `--inbound-flow "<name or id>"` on `sms-enable` texts through your own inbound message flow
 instead of one the tool makes: it is used as it is, never changed or deleted. An AVA behind a
 digital bot flow is reached too; its start values go in with `--input NAME=EXPRESSION` (one per
-value) and its language with `--language` (default `en-us`) on `sms-enable`. Without
+value) and its language with `--language` (default `en-us`) on `sms-enable`. Both are checked
+before anything is written; `--input` is for a digital bot flow only, and neither goes with
+`--inbound-flow`, whose flow is used as it is. Without
 `--scripted`, the round is played: a Claude subagent plays each customer from its brief, one text
 at a time (`sms-turn`, then `sms-close`), adapting to what the AVA asks. With Claude Code,
 `/sms-test` walks you through either mode, customers and judges included.

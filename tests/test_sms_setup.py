@@ -249,3 +249,50 @@ def test_a_bad_input_name_or_language_is_refused_before_any_flow(inputs, languag
 
     with pytest.raises(ValueError):
         sms_flows.message_flow("n", "b", "digitalbot", inputs, language)
+
+
+@pytest.mark.parametrize(
+    ("inputs", "language", "why"),
+    [
+        ({"first name": '"x"'}, None, "--input names a bot flow input"),
+        ({}, "french", "--language takes an Architect language tag"),
+    ],
+)
+def test_a_bad_input_or_language_is_refused_before_anything_is_written(
+    tmp_path, inputs, language, why
+):
+    # Arrange
+    org = _with_digital(FakeSmsOrg())
+
+    # Act
+    with pytest.raises(SmsRefused) as refused:
+        _enable(named(bare()), org, tmp_path, bot_flow=DIGITAL_NAME, inputs=inputs,
+                language=language)  # fmt: skip
+
+    # Assert
+    assert why in str(refused.value) and org.writes() == []
+
+
+def test_start_values_for_a_voice_bot_flow_are_refused_before_anything_is_written(tmp_path):
+    # Arrange
+    org = FakeSmsOrg()
+
+    # Act
+    with pytest.raises(SmsRefused) as refused:
+        _enable(named(bare()), org, tmp_path, inputs={"first_name": '"Camille"'})
+
+    # Assert
+    assert "voice bot flow" in str(refused.value) and org.writes() == []
+
+
+@pytest.mark.parametrize(
+    ("inputs", "language"), [({"first_name": '"Camille"'}, None), ({}, "fr-ca")]
+)
+def test_input_or_language_with_your_own_inbound_flow_is_refused(inputs, language):
+    from testing_harness import sms_flows
+
+    # Act
+    why = sms_flows.refused(None, inputs, language, inbound_flow=True)
+
+    # Assert
+    assert why is not None and "--inbound-flow" in why

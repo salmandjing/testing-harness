@@ -51,6 +51,37 @@ def _q(text: str) -> str:
     return json.dumps(text)
 
 
+DEFAULT_LANGUAGE = "en-us"
+
+
+def refused(
+    kind: str | None, inputs: Mapping[str, str], language: str | None, *, inbound_flow: bool
+) -> str | None:
+    """Why sms-enable's --input and --language cannot shape the message flow, or None. Checked
+    before anything is written: a name or tag the flow could not take, either flag with your own
+    inbound flow (used as it is), and start values for a voice bot flow (`kind` from the scan;
+    None while not known), which this tool calls without them."""
+    if inbound_flow and (inputs or language is not None):
+        return (
+            "--input and --language shape the message flow this tool creates; with --inbound-flow "
+            "your own flow is used as it is: leave them out"
+        )
+    if language is not None and not _LANGUAGE.fullmatch(language):
+        return f"--language takes an Architect language tag like fr-ca or en-us, not {language!r}"
+    bad = [name for name in inputs if not _INPUT.fullmatch(name)]
+    if bad:
+        return (
+            "--input names a bot flow input with letters, digits and _ (first_name, without "
+            f"Flow.), not {bad[0]!r}"
+        )
+    if inputs and kind is not None and kind != DIGITAL:
+        return (
+            "--input gives start values to a digital bot flow; the bot flow found is a voice bot "
+            "flow, which this tool calls without them: leave --input out"
+        )
+    return None
+
+
 def message_flow(
     name: str,
     bot_name: str,

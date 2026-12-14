@@ -284,3 +284,19 @@ def test_a_scripted_round_with_no_verdict_records_a_failed_test_and_exits_1(
     assert _cli(monkeypatch, tmp_path, folder, None, org, "sms-finish", *ROUND) == 1
     record = load(folder / "project.json").records[-1]
     assert record.status == "fail" and record.evidence["notJudged"] == 1
+
+
+def test_the_scan_refuses_start_values_with_your_own_inbound_flow_before_reading_the_org(
+    monkeypatch, tmp_path, folder, capsys
+):
+    # Arrange
+    org = FakeSmsOrg()
+    keep_golden(folder)
+    argv = ["sms-enable", *ON, "--inbound-flow", "My flow", "--input", 'first_name="Camille"']
+
+    # Act
+    code = _cli(monkeypatch, tmp_path, folder, named(bare()), org, *argv)
+
+    # Assert
+    assert code == 2 and "--inbound-flow" in capsys.readouterr().err
+    assert org.calls == []

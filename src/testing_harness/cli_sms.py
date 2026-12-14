@@ -40,6 +40,7 @@ from pathlib import Path
 from testing_harness import (
     sms_converse,
     sms_finish,
+    sms_flows,
     sms_only,
     sms_play,
     sms_read,
@@ -151,7 +152,7 @@ def _register_setup(commands: argparse._SubParsersAction, common: argparse.Argum
     )
     enabled.add_argument(
         "--language",
-        default="en-us",
+        default=None,
         help="the language of the message flow sms-enable creates (fr-ca, en-us; default en-us)",
     )
     enabled.add_argument(
@@ -482,10 +483,14 @@ def _enable(ctx: Context) -> int:
     something is missing); with it, the org objects and the SMS setup record."""
     org = _org(ctx)
     flows = {"inbound_flow": ctx.args.inbound_flow, "bot_flow": ctx.args.bot_flow}
+    inputs = _inputs(ctx.args.input)
+    language = ctx.args.language.lower() if ctx.args.language is not None else None
     if not ctx.args.confirm_apply:
+        _shape(None, inputs, language, ctx.args.inbound_flow)
         session = _session(ctx, org)
-        ready, lines, _ = sms_scan.scan(ctx.held(), ctx.args.ava, session, **flows)
+        ready, lines, facts = sms_scan.scan(ctx.held(), ctx.args.ava, session, **flows)
         print("\n".join(lines))
+        _shape((facts.get("botFlow") or {}).get("kind"), inputs, language, ctx.args.inbound_flow)
         return EXIT_OK if ready else EXIT_FAILED
 
     def work(project: Project) -> Project:
@@ -495,14 +500,24 @@ def _enable(ctx: Context) -> int:
             ctx.args.ava,
             session,
             at=ctx.now(),
-            inputs=_inputs(ctx.args.input),
-            language=ctx.args.language.lower(),
+            inputs=inputs,
+            language=language,
             **flows,
         )
         print("\n".join(lines))
         return after
 
     return _writing(ctx, org, work, "--confirm-apply", org_write=True)
+
+
+def _shape(kind: object, inputs: dict, language: str | None, inbound_flow: str | None) -> None:
+    """Refused, before anything is written, when --input or --language cannot shape the message
+    flow (sms_flows.refused): the scan says so too."""
+    why = sms_flows.refused(
+        str(kind) if kind else None, inputs, language, inbound_flow=inbound_flow is not None
+    )
+    if why:
+        raise Refused(why)
 
 
 def _inputs(given: list[str]) -> dict[str, str]:
