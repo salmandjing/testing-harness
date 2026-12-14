@@ -276,9 +276,12 @@ def version_lines(
     session: Session, setup_evidence: Mapping, tested: tuple[str | None, str], latest: str
 ) -> tuple[list[str], list[str]]:
     """What sms-round says of the AVA version the texts will reach, and the versions the bot
-    flow's published version names: a warning when that is not `latest` (the AVA's latest
-    ProductionReady version), so a round never tests an older version unawares. Two reads;
-    nothing written, and a round is never refused for it."""
+    flow's published version names. A digital bot flow runs the version it names (proven on a
+    live round: every text reached it, not the newer latest), so naming an older one than
+    `latest` (the AVA's latest ProductionReady version) is a warning. On a voice bot flow the
+    version named may be a label only (calls run the latest), so it is a note; a name that is no
+    version number ("latest") is said as it is. Two reads; nothing written, and a round is never
+    refused for it."""
     agent_id, agent = tested
     bot = setup_evidence.get("botFlow") or {}
     named = f"the bot flow {bot.get('name')}"
@@ -302,9 +305,17 @@ def version_lines(
         ], []
     said = sms_versions.label(None, dict.fromkeys(calls, 1)) or ""
     where = f"{named} (published {published})" if published else named
+    read_back = "the read-back says which version the texts reached"
+    if not all(sms_versions.is_number(v) for v in calls):
+        return [f"  {where} names {agent} version {said}; {read_back}"], calls
     if [sms_versions.same(v) for v in calls] == [sms_versions.same(latest)]:
         return [
             f"  {where} calls {agent} version {said}, its latest ProductionReady version"
+        ], calls
+    if bot.get("kind") != DIGITAL:
+        return [
+            f"  note: {where} names {agent} version {said}, not {latest}; on a voice bot flow "
+            "that may be a label only (calls run the latest version), so " + read_back
         ], calls
     return [
         f"  warning: {where} calls {agent} version {said}, not {latest}, its latest "

@@ -423,8 +423,31 @@ def _pinned(env, version):
     env.org.calls_ava[BOT] = [{**a, "version": version} for a in env.org.calls_ava[BOT]]
 
 
-def test_a_bot_flow_that_calls_an_older_version_is_warned_of_before_any_text(tmp_path):
-    # Arrange: the AVA's latest ProductionReady version is 3.0; the bot flow names 2.0
+def _lines(env, kind, latest="3.0"):
+    setup = {"botFlow": {"id": BOT, "name": "Northwind Concierge Bot", "kind": kind}}
+    return sms_flows.version_lines(env.session(), setup, (TARGET, "Northwind Concierge"), latest)
+
+
+def test_a_digital_bot_flow_that_calls_an_older_version_is_warned_of_before_any_text(tmp_path):
+    # Arrange: the AVA's latest ProductionReady version is 3.0; the digital bot flow names 2.0
+    env = Env(tmp_path)
+    _pinned(env, "2.0")
+
+    # Act
+    lines, calls = _lines(env, "digitalbot")
+
+    # Assert
+    assert lines == [
+        "  warning: the bot flow Northwind Concierge Bot (published 2.0) calls Northwind "
+        "Concierge version 2.0, not 3.0, its latest ProductionReady version: these texts test "
+        "2.0. To test 3.0, the bot flow's owner republishes it with its Call Agentic Virtual "
+        "Agent actions on 3.0."
+    ]
+    assert calls == ["2.0"]
+
+
+def test_a_voice_bot_flow_naming_an_older_version_is_noted_never_warned(tmp_path):
+    # Arrange: on a voice bot flow the version named may be a label only (calls run the latest)
     env = Env(tmp_path)
     _pinned(env, "2.0")
 
@@ -432,14 +455,29 @@ def test_a_bot_flow_that_calls_an_older_version_is_warned_of_before_any_text(tmp
     text = "\n".join(env.open())
 
     # Assert
+    assert "warning:" not in text
     assert (
-        "warning: the bot flow Northwind Concierge Bot (published 2.0) calls Northwind Concierge "
-        "version 2.0, not 3.0, its latest ProductionReady version: these texts test 2.0. To test "
-        "3.0, the bot flow's owner republishes it with its Call Agentic Virtual Agent actions on "
-        "3.0."
+        "note: the bot flow Northwind Concierge Bot (published 2.0) names Northwind Concierge "
+        "version 2.0, not 3.0; on a voice bot flow that may be a label only (calls run the latest "
+        "version), so the read-back says which version the texts reached"
     ) in text
     assert env.plan()["botFlowCalls"] == ["2.0"]
     assert env.org.writes() == []
+
+
+def test_a_pin_that_is_no_version_number_is_never_warned_of(tmp_path):
+    # Arrange
+    env = Env(tmp_path)
+    _pinned(env, "latest")
+
+    # Act
+    lines, _ = _lines(env, "digitalbot")
+
+    # Assert
+    assert lines == [
+        "  the bot flow Northwind Concierge Bot (published 2.0) names Northwind Concierge version "
+        "latest; the read-back says which version the texts reached"
+    ]
 
 
 def test_a_bot_flow_that_calls_the_latest_version_says_so(tmp_path):

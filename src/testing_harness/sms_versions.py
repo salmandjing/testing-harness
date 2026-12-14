@@ -11,6 +11,15 @@ from collections.abc import Iterable, Mapping
 from decimal import Decimal, InvalidOperation
 
 
+def is_number(version: str) -> bool:
+    """Whether a version is a number ("41.0"), not a word such as "latest"."""
+    try:
+        Decimal(version)
+    except InvalidOperation:
+        return False
+    return True
+
+
 def same(version: str) -> str:
     """A version as it compares: "3", "3.0" and "3.00" are one version."""
     try:
