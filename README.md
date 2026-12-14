@@ -159,6 +159,35 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
 - **Keypad input (DTMF) does not work with an AVA.** An AVA does not take keyed digits, so
   write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
+- A key the tool does not read is refused, naming the key, where it is and the keys it reads
+  there. A misspelt key would otherwise be dropped without a word, and the test would check less
+  than your file says.
+
+Three more fields are checked in code from Genesys Cloud's record of the call or conversation,
+never by the judge. Leave them out and nothing changes:
+
+```json
+{
+  "id": "emergency",
+  "critical": true,
+  "firstReplyActs": true,
+  "caller": ["My dog was hit by a car and is bleeding."],
+  "expect": [{"transfers": true, "withinTurns": 1}]
+}
+```
+
+- `"withinTurns": N` on a transfer: the call ends with a person no later than N of the AVA's
+  replies, counted from the caller's ask for a person or their yes to a transfer the AVA offered,
+  else from the first thing the caller says.
+- `"firstReplyActs": true` on a scenario: the AVA's first reply acts on what the caller first
+  says (it uses a tool, answers, or asks for what the request needs), not only a greeting.
+- `"critical": true` on a scenario marks an emergency or a guardrail. A voice test never places
+  more calls for it on its own: the result says how many of its calls passed and whether all
+  did, and `voice-estimate` and `voice-test` say when it was played fewer than three times. Ask
+  for three with `--attempts 3` (every scenario played three times), or play it alone with
+  `--only <its id> --attempts 3`: each attempt is one more paid call, and the estimate and the
+  cap count every one before any call is placed. An SMS round plays it three times unless
+  `--attempts` says otherwise, and it passes only when all three do.
 
 ### Language
 
@@ -330,12 +359,22 @@ result: how many calls passed, then Key trends (collapsed): each failure pattern
 warning (a slow answer, a voice score below its bar), with links to the scenarios it was in. Each scenario that did not pass lists every requirement it failed as
 "Fail", the requirement and one line of the judge's reason (read from the round's files on this
 machine), with a button that plays the call from that moment; it names what went wrong, never a
-fix. The judge grades the phone call as the caller heard it, the line's greeting included. What
-passed follows, one line each. Scores show only when below their bar and timing only when out of
+fix. The judge grades the phone call as the caller heard it, the line's greeting included. A
+fail the judge reports counts only when the words it quotes are what was said at the point of
+the call it names: one that is not reads "Not counted", with why, and never fails a call on its
+own. A scenario whose calls failed only that way reads "not judged", here and in the customer
+report, never "fail". A check code could not make (a call with no Genesys record of its turns)
+reads "Not checked", and the call does not pass. What passed follows, one line each. Scores
+show only when below their bar and timing only when out of
 range; the run's org, round, version, calls, timing and cost are in a footer. The How it works
 button, top right, opens a sheet on how calls are placed and graded, the voice scores across the
 run and what to read with care. It opens anywhere with nothing beside it. `voice-report` writes it again, for an earlier
 round with `--round`. This is the tool's only report: the bundled CLI's own is never made. Whether the file leaves your machine is your decision.
+
+Each result also records what the caller felt, measured in code rather than by the judge:
+whether the first reply acted on what they asked, how often they had to say something again or
+were asked to, how long they took to reach a person, the slowest reply, dead air and talk-over.
+`voice-test` prints it in one line; the customer report flags first replies that only greeted.
 
 ### The customer report
 
@@ -380,7 +419,10 @@ the customer texts, in order, and a keypad step is refused. Each conversation ge
 results, each pass or fail with one sentence why: **Tools**, **Answer** and **Tone**. Code
 decides first: a failed tool or hand-off check fails Tools, any other failed check fails Answer,
 and a reply that does not fit a text (worded for a call, markdown, too long) fails Tone. Any
-failed result fails the conversation, and each fail quotes the AVA's words at their turn.
+failed result fails the conversation, and each fail quotes the AVA's words at their turn. A
+scenario's `firstReplyActs` and a transfer's `withinTurns` are code checks too, and a critical
+scenario is played three times unless `--attempts` says otherwise, all to pass. `sms-finish`
+records what the customer felt, measured in code, and prints it in one line.
 
 One scripted test from scratch, after `/setup`:
 
