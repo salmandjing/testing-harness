@@ -103,7 +103,7 @@ def test_an_ava_is_set_up_through_the_bot_flow_named_and_a_round_opened(tmp_path
         sms_setup.enable(named, "concierge", on_org, at=AT)
     on, _ = sms_setup.enable(named, "concierge", on_org, at=AT, bot_flow=BOT_NAME.lower())
     held = on.records[-1].evidence
-    assert held["botFlow"] == {"id": BOT, "name": BOT_NAME}
+    assert held["botFlow"] == {"id": BOT, "name": BOT_NAME, "kind": "bot"}
     assert held["botFlowNamed"] is True
     assert held["integration"]["name"] == f"{SMS_PREFIX}{PROJECT_ID} test concierge - SMS UAT"
     plan = sms_plan.planned(on, "concierge", "test", folder=tmp_path)

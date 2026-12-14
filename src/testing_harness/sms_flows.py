@@ -15,6 +15,7 @@ through the org reads only."""
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator, Mapping
 
 from testing_harness import sms_only, sms_state
@@ -24,6 +25,10 @@ from testing_harness.project import Project
 from testing_harness.session import Session
 
 _BOT, _MESSAGE = "bot", "inboundshortmessage"  # the Architect flow types, as list_flows gives them
+DIGITAL = "digitalbot"  # a digital bot flow: messaging only, called with Call Digital Bot Flow
+_BOTS = (_BOT, DIGITAL)  # the bot flow an SMS test texts can be either
+_INPUT = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")  # a bot flow input's name, without Flow.
+_LANGUAGE = re.compile(r"[a-z]{2}-[a-z]{2}")  # an Architect language tag: fr-ca
 _CALLS_AVA = "CallAgenticVirtualAgentAction"
 _LISTED = 20
 DESCRIPTION = "An SMS test's entry: hands each text to the bot flow."
@@ -46,17 +51,30 @@ def _q(text: str) -> str:
     return json.dumps(text)
 
 
-def message_flow(name: str, bot_name: str) -> str:
+def message_flow(
+    name: str,
+    bot_name: str,
+    kind: str = _BOT,
+    inputs: Mapping[str, str] | None = None,
+    language: str = "en-us",
+) -> str:
     """The inbound message flow sms-enable creates, as create_flow's Archy YAML: each text in is
     the bot flow's input, at its latest published version; then the conversation is
-    disconnected."""
+    disconnected. A digital bot flow (`kind` DIGITAL) is called with Call Digital Bot Flow and
+    given `inputs` (each an Architect expression by input name: '"Camille"', 'false'); the flow
+    speaks `language`."""
+    if not _LANGUAGE.fullmatch(language):
+        raise ValueError(f"not an Architect language tag: {language!r} (fr-ca, en-us)")
+    for key in inputs or {}:
+        if not _INPUT.fullmatch(key):
+            raise ValueError(f"not a bot flow input name: {key!r}")
     return f"""inboundShortMessage:
   name: {_q(name)}
   description: {_q(DESCRIPTION)}
   startUpRef: /inboundShortMessage/states/state[Initial State_10]
-  defaultLanguage: en-us
+  defaultLanguage: {language}
   supportedLanguages:
-    en-us:
+    {language}:
       defaultLanguageSkill:
         noValue: true
   settingsErrorHandling:
@@ -68,7 +86,15 @@ def message_flow(name: str, bot_name: str) -> str:
       name: Initial State
       refId: Initial State_10
       actions:
-      - callBotFlow:
+{_call(bot_name, kind, inputs or {})}      - disconnect:
+          name: Disconnect
+"""
+
+
+def _call(bot_name: str, kind: str, inputs: Mapping[str, str]) -> str:
+    """The flow's call to the bot flow, as Archy YAML lines under its actions."""
+    if kind != DIGITAL:
+        return f"""      - callBotFlow:
           name: Call Bot Flow
           inputText:
             exp: Message.Message.body
@@ -80,9 +106,24 @@ def message_flow(name: str, bot_name: str) -> str:
             {_q(bot_name)}:
               ver_latestPublished:
                 none: true
-      - disconnect:
-          name: Disconnect
 """
+    given = "".join(
+        f"                  Flow.{key}:\n                    exp: {_q(value)}\n"
+        for key, value in inputs.items()
+    )
+    version = f"                inputs:\n{given}" if given else "                none: true\n"
+    return f"""      - callDigitalBotFlow:
+          name: Call Digital Bot Flow
+          inputText:
+            exp: Message.Message.body
+          exitReason:
+            noValue: true
+          intent:
+            noValue: true
+          digitalBotFlow:
+            {_q(bot_name)}:
+              ver_latestPublished:
+{version}"""
 
 
 def aimed(project: Project, ava: str, org: str) -> tuple[str | None, str]:
@@ -104,6 +145,17 @@ def _list(session: Session, flow_type: str) -> tuple[list[dict], str | None]:
     return [dict(f) for f in rows or [] if isinstance(f, Mapping) and f.get("id")], None
 
 
+def _listed(session: Session, kinds: str | tuple[str, ...]) -> tuple[list[dict], str | None]:
+    """The flows of each kind, in turn; the first error stops it."""
+    flows: list[dict] = []
+    for kind in (kinds,) if isinstance(kinds, str) else kinds:
+        found, error = _list(session, kind)
+        if error is not None:
+            return [], error
+        flows += [{**flow, "kind": kind} for flow in found]
+    return flows, None
+
+
 def _matches(flows: list[dict], wanted: str) -> list[dict]:
     by_id = [flow for flow in flows if flow["id"] == wanted]
     if by_id:
@@ -116,9 +168,13 @@ def _named(flows: list[dict]) -> str:
     return ", ".join(f"{f.get('name')} ({f['id']})" for f in flows[:_LISTED]) + more
 
 
-def _found(session: Session, kind: str, wanted: str, label: str, again: str) -> Check:
-    """The one published flow of `kind` with this id or name, as facts {"flow": {...}}."""
-    flows, error = _list(session, kind)
+def _found(
+    session: Session, kind: str | tuple[str, ...], wanted: str, label: str, again: str
+) -> Check:
+    """The one published flow of `kind` (or of any of several kinds) with this id or name, as
+    facts {"flow": {...}}."""
+    flows, error = _listed(session, kind)
+    kind = kind if isinstance(kind, str) else " or ".join(kind)
     if error is not None:
         return _missing(label, f"the {kind} flows of {session.org} could not be read: {error}")
     found = _matches(flows, wanted)
@@ -149,11 +205,15 @@ def bot_check(project: Project, session: Session, ava: str, named: str | None) -
             'name the bot flow that calls the AVA with --bot-flow "<name or id>"',
         )
     again = 'rerun with --bot-flow "<name or id>"'
-    passed, line, facts = _found(session, _BOT, named.strip(), "the bot flow named", again)
+    passed, line, facts = _found(session, _BOTS, named.strip(), "the bot flow named", again)
     if not passed:
         return passed, line, facts
     flow = facts["flow"]
-    held = {"id": str(flow["id"]), "name": str(flow.get("name") or "")}
+    held = {
+        "id": str(flow["id"]),
+        "name": str(flow.get("name") or ""),
+        "kind": str(flow.get("kind") or _BOT),
+    }
     tested = aimed(project, ava, org)
     wrong = calls_problem(session, held["id"], str(flow["publishedVersion"]), tested)
     if wrong is not None:

@@ -142,6 +142,19 @@ def _register_setup(commands: argparse._SubParsersAction, common: argparse.Argum
         "sms-enable creates: used as it is, never changed or deleted",
     )
     enabled.add_argument(
+        "--input",
+        action="append",
+        default=[],
+        metavar="NAME=EXPRESSION",
+        help="a start value the flow sms-enable creates gives a digital bot flow, as an "
+        'Architect expression: first_name="Camille" or language_switched=false; repeat for each',
+    )
+    enabled.add_argument(
+        "--language",
+        default="en-us",
+        help="the language of the message flow sms-enable creates (fr-ca, en-us; default en-us)",
+    )
+    enabled.add_argument(
         "--confirm-apply", action="store_true", help="create the org objects the scan names"
     )
     cleaned = commands.add_parser(
@@ -477,11 +490,30 @@ def _enable(ctx: Context) -> int:
 
     def work(project: Project) -> Project:
         session = _session(ctx, org)
-        after, lines = sms_setup.enable(project, ctx.args.ava, session, at=ctx.now(), **flows)
+        after, lines = sms_setup.enable(
+            project,
+            ctx.args.ava,
+            session,
+            at=ctx.now(),
+            inputs=_inputs(ctx.args.input),
+            language=ctx.args.language.lower(),
+            **flows,
+        )
         print("\n".join(lines))
         return after
 
     return _writing(ctx, org, work, "--confirm-apply", org_write=True)
+
+
+def _inputs(given: list[str]) -> dict[str, str]:
+    """--input NAME=EXPRESSION, each once, by name."""
+    held: dict[str, str] = {}
+    for item in given:
+        name, sep, value = item.partition("=")
+        if not sep or not name.strip() or not value.strip():
+            raise Refused(f"--input takes NAME=EXPRESSION, not {item!r}")
+        held[name.strip()] = value.strip()
+    return held
 
 
 @_refusing

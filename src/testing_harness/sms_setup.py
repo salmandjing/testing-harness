@@ -15,6 +15,8 @@ Returns lines; only the command line prints."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from testing_harness import sms_flows, sms_scan, sms_state, voice_stops
 from testing_harness.harness.client import HarnessError
 from testing_harness.project import Project
@@ -31,8 +33,12 @@ def enable(
     at: str,
     inbound_flow: str | None = None,
     bot_flow: str | None = None,
+    inputs: Mapping[str, str] | None = None,
+    language: str = "en-us",
 ) -> tuple[Project, list[str]]:
-    """SMS testing on for `ava` in the session's org, and its SMS setup record."""
+    """SMS testing on for `ava` in the session's org, and its SMS setup record. `inputs` and
+    `language` shape the message flow it creates for a digital bot flow (sms_flows.message_flow);
+    a flow named with --inbound-flow is used as it is."""
     org = session.org
     if sms_state.enabled(project, ava, org) is None and any(
         sms_state.held(s) for s in sms_state.set_up(project, org).get(ava, [])
@@ -59,6 +65,8 @@ def enable(
         "botFlow": facts["botFlow"],
         "botFlowNamed": bool(facts.get("botFlowNamed")),
         "routed": False,
+        "inputs": dict(inputs or {}),
+        "language": language,
         "created": [],
         "reason": None,
     }
@@ -84,7 +92,14 @@ def _apply(session: Session, facts: dict, evidence: dict) -> None:
     if made.get("note"):
         evidence["note"] = str(made["note"])
     if evidence[FLOW] is None:
-        yaml_text = sms_flows.message_flow(names[FLOW], facts["botFlow"]["name"])
+        bot = facts["botFlow"]
+        yaml_text = sms_flows.message_flow(
+            names[FLOW],
+            bot["name"],
+            str(bot.get("kind") or "bot"),
+            evidence.get("inputs") or {},
+            str(evidence.get("language") or "en-us"),
+        )
         flow = session.invoke("create_flow", {"yaml": yaml_text})
         if not flow.get("id"):
             raise HarnessError("create_flow answered no flow id")

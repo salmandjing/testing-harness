@@ -55,7 +55,7 @@ def test_the_scan_of_a_named_ava_is_ready_and_writes_nothing(tmp_path):
     assert f"ok: the bot flow {BOT_NAME} ({BOT}) is published and calls {TARGET_NAME}" in text
     assert "Enabling would create in test (Example Test Org):" in text
     assert INTEGRATION in text and MESSAGE_FLOW in text
-    assert facts["botFlow"] == {"id": BOT, "name": BOT_NAME}
+    assert facts["botFlow"] == {"id": BOT, "name": BOT_NAME, "kind": "bot"}
     assert org.writes() == []
     assert not any(line.startswith("missing:") for line in lines)
 
@@ -125,7 +125,7 @@ def test_enable_creates_the_chain_and_records_every_id(tmp_path):
     assert held["flow"] == {"id": "msg-1", "name": MESSAGE_FLOW}
     assert held["flowCreated"] is True and held["routed"] is True
     assert held["created"] == ["integration", "flow"]
-    assert held["botFlow"] == {"id": BOT, "name": BOT_NAME}
+    assert held["botFlow"] == {"id": BOT, "name": BOT_NAME, "kind": "bot"}
     assert held["orgId"] == ORG_ID and held["reason"] is None
     assert org.integrations["int-1"]["flow"] == {"id": "msg-1", "name": MESSAGE_FLOW}
     assert sms_state.enabled(after, "orders", "test") is record
@@ -194,3 +194,58 @@ def test_enable_is_refused_while_the_scan_finds_something_missing(tmp_path):
     with pytest.raises(SmsRefused, match="missing: the bot flow"):
         _enable(named(bare()), org, tmp_path, bot_flow=None)
     assert org.writes() == []
+
+
+# --- a digital bot flow --------------------------------------------------------------------
+
+DIGITAL = "dddddddd-0000-4000-8000-0000000000d1"
+DIGITAL_NAME = "Northwind Texting Bot"
+
+
+def _with_digital(org):
+    org.flows[DIGITAL] = {
+        "id": DIGITAL,
+        "name": DIGITAL_NAME,
+        "type": "digitalbot",
+        "publishedVersion": "3.0",
+    }
+    org.calls_ava[DIGITAL] = list(org.calls_ava[BOT])
+    return org
+
+
+def test_a_digital_bot_flow_is_found_and_called_with_its_start_values(tmp_path):
+    org = _with_digital(FakeSmsOrg())
+    inputs = {"first_name": '"Camille"', "language_switched": "false"}
+
+    after, _ = _enable(
+        named(bare()), org, tmp_path, bot_flow=DIGITAL_NAME, inputs=inputs, language="fr-ca"
+    )
+
+    made = org.calls[org.tools().index("create_flow")][1]["yaml"]
+    assert "callDigitalBotFlow:" in made and "callBotFlow:" not in made
+    assert f'digitalBotFlow:\n            "{DIGITAL_NAME}":' in made
+    assert 'Flow.first_name:\n                    exp: "\\"Camille\\""' in made
+    assert 'Flow.language_switched:\n                    exp: "false"' in made
+    assert "defaultLanguage: fr-ca" in made and "    fr-ca:\n" in made
+    held = after.records[-1].evidence
+    assert held["botFlow"] == {"id": DIGITAL, "name": DIGITAL_NAME, "kind": "digitalbot"}
+    assert held["inputs"] == inputs and held["language"] == "fr-ca"
+
+
+def test_a_voice_bot_flow_is_still_called_with_call_bot_flow_in_english(tmp_path):
+    org = FakeSmsOrg()
+    _enable(named(bare()), org, tmp_path)
+    made = org.calls[org.tools().index("create_flow")][1]["yaml"]
+    assert "callBotFlow:" in made and "callDigitalBotFlow" not in made
+    assert "defaultLanguage: en-us" in made
+
+
+@pytest.mark.parametrize(
+    ("inputs", "language"),
+    [({"first name": '"x"'}, "en-us"), ({"Flow.x": '"x"'}, "en-us"), ({}, "french")],
+)
+def test_a_bad_input_name_or_language_is_refused_before_any_flow(inputs, language):
+    from testing_harness import sms_flows
+
+    with pytest.raises(ValueError):
+        sms_flows.message_flow("n", "b", "digitalbot", inputs, language)
