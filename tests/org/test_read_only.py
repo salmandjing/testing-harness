@@ -1,6 +1,8 @@
-"""The org package only reads. Two checks that do not depend on each other: the source (every
-request written in the package is a GET, or the one POST marked as a read), and the tools
-themselves (run against a fake org, each sends only such requests)."""
+"""The org package only reads, but for an SMS test's own writes. Two checks that do not depend on
+each other: the source (every request written in the package is a GET, or the one POST marked as
+a read, outside the two SMS write seams), and the read tools themselves (run against a fake org,
+each sends only such requests). The SMS writes are tested in test_open_messaging.py and
+test_flow_writes.py: each refused unless confirmed and only on an object an SMS test named."""
 
 from __future__ import annotations
 
@@ -23,6 +25,8 @@ SOURCES = sorted(ROOT.rglob("*.py"))
 PLUMBING = ROOT / "genesys" / "client.py"
 TOKEN = ROOT / "genesys" / "auth.py"
 WRITE_VERBS = {"post", "put", "patch", "delete", "stream", "send"}
+# The only sources that write: an SMS test's Open Messaging and the flows it publishes and deletes.
+SMS_WRITERS = {ROOT / "genesys" / "open_messaging.py", ROOT / "genesys" / "flow_writes.py"}
 
 
 def _calls(path: Path) -> list[ast.Call]:
@@ -45,7 +49,7 @@ def test_the_package_has_sources_to_check():
 def test_every_request_written_in_the_package_is_a_get_or_a_post_marked_as_a_read():
     found = 0
     for path in SOURCES:
-        if path == PLUMBING:
+        if path == PLUMBING or path in SMS_WRITERS:
             continue
         for call in _calls(path):
             if call.func.attr != "request":
@@ -67,12 +71,21 @@ def test_every_request_written_in_the_package_is_a_get_or_a_post_marked_as_a_rea
 
 def test_the_only_send_outside_the_api_client_that_is_not_a_get_is_the_token():
     for path in SOURCES:
-        if path in (PLUMBING, TOKEN):
+        if path in (PLUMBING, TOKEN) or path in SMS_WRITERS:
             continue
         for call in _calls(path):
             assert call.func.attr not in WRITE_VERBS, f"{_where(path, call)}: {call.func.attr}"
     token_posts = [c for c in _calls(TOKEN) if c.func.attr in WRITE_VERBS]
     assert [c.func.attr for c in token_posts] == ["post"]
+
+
+def test_the_sms_writers_exist_and_no_read_tool_reaches_them():
+    from testing_harness.org import dispatch, wiring
+
+    assert all(path in SOURCES for path in SMS_WRITERS)
+    assert not set(dispatch.TOOLS) & set(dispatch.SMS_TOOLS)
+    source = Path(wiring.__file__).read_text(encoding="utf-8")
+    assert "open_messaging" not in source and "flow_writes" not in source
 
 
 def test_the_one_post_that_reads_goes_to_the_ava_aggregates():
@@ -86,6 +99,8 @@ def test_no_api_class_holds_a_method_that_writes():
 
     words = ("create", "update", "delete", "publish", "execute", "checkout", "unlock", "start_")
     for path in sorted((ROOT / "genesys").glob("*.py")):
+        if path in SMS_WRITERS:
+            continue
         module = __import__(f"{genesys.__name__}.{path.stem}", fromlist=["x"])
         for _, cls in inspect.getmembers(module, inspect.isclass):
             if not cls.__name__.startswith("Live"):

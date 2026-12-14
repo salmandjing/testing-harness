@@ -167,6 +167,48 @@ uv run th ACME-01 voice-cleanup --ava appointments --confirm-delete
 The test set's format is in the README, along with how to run the test calls through your own
 inbound call flow instead of the template line. Keypad input (DTMF) does not work with an AVA.
 
+## SMS testing (optional)
+
+An SMS test texts your AVA through Genesys Open Messaging (no carrier, no phone number) and a
+Claude session judges each conversation. Read the README's "SMS testing" section first. It needs
+no OpenAI key and no Node.js.
+
+It needs:
+
+- **A test org.** An org recorded with `--purpose production` is refused, with no override: the
+  test conversations run your AVA's tools for real, and turning SMS testing on adds objects to
+  the org.
+- **A published bot flow that calls the AVA,** already in that org: you name it with
+  `--bot-flow`. Its published version must call this AVA and no other. It is read and called,
+  never changed, published or deleted.
+- **An OAuth client with these permissions,** besides the Monitor's:
+  - `messaging:integration:view`, `messaging:integration:add`, `messaging:integration:delete`
+    (the Open Messaging integration)
+  - `routing:message:manage` (read and set the integration's route to a message flow)
+  - `architect:flow:view`, `architect:job:create`, `architect:job:view`,
+    `architect:flow:delete` (read the flows, publish the test's message flow, delete it)
+  - `conversation:message:receive` (send a test customer's text)
+  - `conversation:message:view`, or `conversation:webmessaging:view` (read the texts back)
+  - `conversation:communication:disconnect`, or `conversation:message:park` (end a test
+    conversation)
+
+`sms-enable --confirm-apply` creates, in that org:
+
+- an **Open Messaging integration** named
+  `SMS UAT (standalone) - <project> <org> <ava> - SMS UAT`. Its webhook is
+  `https://example.com/testing-harness-sms-uat`, a reserved domain that never acts on what it
+  gets: the replies are read by polling;
+- an **inbound message flow** named `SMS UAT (standalone) - <project> <org> <ava> - SMS Messages`
+  that hands each text to the bot flow you named, unless `--inbound-flow` names your own
+  published inbound message flow, which is then used as it is and never changed or deleted;
+- the **integration's route** to that message flow.
+
+`sms-cleanup` lists them, and with `--confirm-delete` deletes only what the project's records say
+it created, by id. The test conversations stay in the org under its retention policy.
+
+Then, with Claude Code, type `/sms-test`. By hand, the order is in the README's "SMS testing"
+section.
+
 ## If something goes wrong
 
 - **`could not reach the org`**: check the three lines of the credentials file, that the client's

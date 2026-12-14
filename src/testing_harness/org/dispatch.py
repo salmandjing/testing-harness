@@ -1,5 +1,7 @@
-"""The org reads, called by name: `call(tool, args)` is the `ToolInvoker` every command reaches
-an org through (session.org_invoker), and `TOOLS` is every tool it knows.
+"""The org tools, called by name: `call(tool, args)` is the `ToolInvoker` every command reaches
+an org through (session.org_invoker). `TOOLS` is every org read; `SMS_TOOLS` is what an SMS test
+needs of Open Messaging and Architect, its writes among them (sms_wiring.py), each refused unless
+confirmed and only on an object an SMS test named.
 
 `call` is synchronous, like its callers: it runs the tool on its own event loop, so it cannot
 be called from inside a running one (a thread of its own is fine). Arguments and results are
@@ -20,7 +22,7 @@ import typing
 from collections.abc import Awaitable, Callable
 
 from testing_harness.harness.client import HarnessError
-from testing_harness.org import wiring
+from testing_harness.org import sms_wiring, wiring
 
 Tool = Callable[..., Awaitable[dict]]
 
@@ -49,6 +51,23 @@ TOOLS: dict[str, Tool] = {
         wiring.get_genesys_status,
     )
 }
+# What an SMS test needs of the org, by the name its caller uses: some read, some write.
+SMS_TOOLS: dict[str, Tool] = {
+    tool.__name__: tool
+    for tool in (
+        sms_wiring.list_open_messaging_integrations,
+        sms_wiring.create_open_messaging_integration,
+        sms_wiring.route_message_recipient,
+        sms_wiring.delete_open_messaging_integration,
+        sms_wiring.send_open_message,
+        sms_wiring.get_message_conversation,
+        sms_wiring.end_message_conversation,
+        sms_wiring.get_flow,
+        sms_wiring.get_flow_configuration,
+        sms_wiring.create_flow,
+        sms_wiring.delete_flow,
+    )
+}
 
 
 class HarnessToolError(HarnessError):
@@ -64,9 +83,10 @@ def call(tool: str, args: dict) -> dict:
     """Run the tool named `tool` with `args` and return its result, an object of plain JSON.
     Any failure raises HarnessToolError, naming the tool: an unknown tool, arguments the tool
     does not take, an error inside the tool, a result that is no object."""
-    found = TOOLS.get(tool) if isinstance(tool, str) else None
+    found = (TOOLS.get(tool) or SMS_TOOLS.get(tool)) if isinstance(tool, str) else None
     if found is None:
-        raise HarnessToolError(str(tool), f"unknown tool; the tools are {', '.join(sorted(TOOLS))}")
+        known = ", ".join(sorted({**TOOLS, **SMS_TOOLS}))
+        raise HarnessToolError(str(tool), f"unknown tool; the tools are {known}")
     bound = _arguments(tool, found, args)
     if _loop_is_running():
         raise HarnessToolError(tool, "cannot be called from inside a running event loop")
