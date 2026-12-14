@@ -187,7 +187,7 @@ def _register_round(commands: argparse._SubParsersAction, common: argparse.Argum
         "--attempts",
         type=_attempts,
         default=None,
-        help="each scenario this many times, 1 to 5 (default: 1)",
+        help="each scenario this many times, 1 to 5 (default: 1, and 3 for a critical scenario)",
     )
     opened.add_argument(
         "--scripted",

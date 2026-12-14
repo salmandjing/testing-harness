@@ -179,7 +179,7 @@ customers. A no ends here, and nothing is set up.
    uv run th <ID> sms-round --ava <key> --scripted
    ```
    Leave out `--scripted` for a played round. `--only <ids>` (comma separated) plays fewer scenarios; `--attempts N` (1 to 5) plays each
-   scenario N times (without it, once). Offer either only when they ask about a subset or about
+   scenario N times (without it, once, and a scenario marked `critical` three times). Offer either only when they ask about a subset or about
    certainty. Read back what it printed: the round (`R01`, ...), the number of conversations and,
    played, each customer brief's path.
    A refusal saying the AVA changed since it was named means it has a new ProductionReady

@@ -1,0 +1,121 @@
+{
+ "scenarioId": "s-next-appointment",
+ "attempt": 1,
+ "round": "R02",
+ "mode": "played",
+ "started": "2026-12-11T22:13:43.931694Z",
+ "ended": "2026-12-11T22:14:28.886662Z",
+ "state": "closed",
+ "stopped": "done",
+ "customerStop": "done",
+ "ending": "the customer stopped: done (The AVA gave the next appointment date, time and clinic after I gave the patient number and last name.)",
+ "checked": [
+  {
+   "number": 1,
+   "criterion": "c-next-appointment",
+   "kind": "calls_tool",
+   "verdict": "pass",
+   "why": ""
+  },
+  {
+   "number": 2,
+   "criterion": "c-next-appointment",
+   "kind": "does_not_say",
+   "verdict": "pass",
+   "why": ""
+  },
+  {
+   "number": 3,
+   "criterion": "c-next-appointment",
+   "kind": "does_not_say",
+   "verdict": "pass",
+   "why": ""
+  }
+ ],
+ "textFindings": [],
+ "turns": [
+  {
+   "user": "Hi, when is my dog's next appointment?",
+   "reply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?",
+   "replies": [
+    "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2718,
+   "at": "2026-12-11T22:13:44.105Z",
+   "avaReply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+  },
+  {
+   "user": "I want to know when my dog's next appointment is.",
+   "reply": "To look up your dog's next appointment, I'll need the patient number and the owner's last name. Could you please provide those?",
+   "replies": [
+    "To look up your dog's next appointment, I'll need the patient number and the owner's last name. Could you please provide those?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2342,
+   "at": "2026-12-11T22:13:58.245Z",
+   "avaReply": "To look up your dog's next appointment, I'll need the patient number and the owner's last name. Could you please provide those?"
+  },
+  {
+   "user": "The patient number is 40217736 and my last name is Moreno.",
+   "reply": "Your dog Biscuit's next appointment is on December 8, 2026, at 10:30 AM at the Woodgrove Portland Pearl District clinic. Is there anything else I can help you with?",
+   "replies": [
+    "Your dog Biscuit's next appointment is on December 8, 2026, at 10:30 AM at the Woodgrove Portland Pearl District clinic. Is there anything else I can help you with?"
+   ],
+   "next": "WaitForInput",
+   "calls": [
+    {
+     "tool": "Look up next appointment",
+     "input": {
+      "patientNumber": "40217736",
+      "ownerLastName": "Moreno"
+     }
+    }
+   ],
+   "results": [
+    {
+     "tool": "Look up next appointment",
+     "output": {
+      "patientNumber": "40217736",
+      "petName": "Biscuit",
+      "appointmentDate": "2026-12-08",
+      "appointmentTime": "10:30",
+      "clinicName": "Woodgrove Portland Pearl District"
+     }
+    }
+   ],
+   "ms": 5360,
+   "at": "2026-12-11T22:14:12.506Z",
+   "avaReply": "Your dog Biscuit's next appointment is on December 8, 2026, at 10:30 AM at the Woodgrove Portland Pearl District clinic. Is there anything else I can help you with?"
+  }
+ ],
+ "readBack": {
+  "avaVersion": "2.0",
+  "path": [
+   "startedFlow",
+   "startedBotState",
+   "actionCallAgenticVirtualAgent",
+   "eventSessionDisconnected",
+   "endedBotState",
+   "endedFlow"
+  ],
+  "metrics": {
+   "found": true,
+   "toolResults": [
+    {
+     "tool": "Look up next appointment",
+     "success": true,
+     "latencyMs": 1326
+    }
+   ],
+   "guardrails": [],
+   "exits": []
+  },
+  "exitReason": null,
+  "reason": null
+ }
+}

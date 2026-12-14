@@ -5,15 +5,18 @@ files.
 Refused, with nothing recorded: a conversation still open (named with the command that closes
 it), or one that took a text and was never read back (sms-read first). A conversation with no
 verdict is "not judged", and its code checks still count: a failed check fails it
-(sms_judge.unjudged_status). The record passes when every conversation passed. It prints each
-conversation's three results, Tools, Answer and Tone, each pass or fail with one sentence why.
+(sms_judge.unjudged_status). The record passes when every conversation passed, so a critical
+scenario passes only when all its attempts did (pass^k). Its evidence carries the round's
+`experience` (sms_experience.round_of: what the customer felt, measured in code), with "n of m"
+and pass^k per critical scenario. It prints each conversation's three results, Tools, Answer and
+Tone, each pass or fail with one sentence why.
 Returns lines; only the command line prints."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from testing_harness import sms_files, sms_read, sms_round, sms_state
+from testing_harness import experience, sms_experience, sms_files, sms_read, sms_round, sms_state
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.sms_checks import Check
@@ -119,6 +122,8 @@ def finish(
         "notJudged": statuses.count("not_judged"),
         "reason": None,
     }
+    files = [data for _, _, data in held]
+    evidence["experience"] = sms_experience.round_of(entries, files, evidence["critical"])
     passed = bool(entries) and evidence["passed"] == len(entries)
     evidence["summary"] = (
         f"SMS test round {round_id}: {evidence['passed']} passed, {evidence['failed']} failed, "
@@ -134,6 +139,8 @@ def finish(
         f"passed, {evidence['failed']} failed, {evidence['notJudged']} not judged)",
         f"  {plan['mode']}: the customer was {evidence['customer']}; judged by "
         f"{', '.join(judges) or 'none'}",
+        f"  customer experience: {experience.said(evidence['experience'])}",
+        *sms_experience.critical_lines(evidence["experience"]),
     ]
     for entry, (_, _, data) in zip(entries, held, strict=True):
         lines += conversation_lines(entry, data)

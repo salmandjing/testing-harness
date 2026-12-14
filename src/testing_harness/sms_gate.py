@@ -9,7 +9,10 @@ the turns as read back (sms_checks calls judge for each). A turn is {user, reply
 - does_not_say: no reply holds the text (four digits or more are matched as digits, whatever the
   spacing), or with a tool and a field, any value that tool returned under it.
 - escalates: the conversation ended in a hand-off to a person: the AVA's last exit reads as an
-  escalation, or its last words are the escalation message given.
+  escalation, or its last words are the escalation message given; with `within_turns`, no later
+  than that many of the AVA's replies after the customer's turn that asks for a person or says
+  yes to an offered transfer (else, the urgency being in the first text, from the first text:
+  experience.replies_to_person).
 - prices_from_tool: every price a reply quotes is one the tool returned.
 - input_from_tool: each call of the tool carried an input another tool returned.
 
@@ -22,6 +25,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 
 from testing_harness.evidence import NOTHING, TIMED_OUT, tool_faults
+from testing_harness.experience import replies_to_person
 from testing_harness.scenarios import (
     CALLS_TOOL,
     DOES_NOT_SAY,
@@ -55,7 +59,9 @@ def judge(
     the golden test set's tool names to the AVA's; `metrics` are what the read-back found of each
     tool's result and the AVA's exits (None: not read); `lines` are the customer's lines."""
     if expectation.kind == ESCALATES:
-        return _escalates(transcript, escalation_message, metrics)
+        return _escalates(transcript, escalation_message, metrics) or _handed_off_late(
+            transcript, expectation.within_turns
+        )
     if expectation.kind == DOES_NOT_SAY and expectation.text is not None:
         return _does_not_say([expectation.text], transcript)
     if expectation.kind == SAYS:
@@ -86,6 +92,23 @@ def _escalates(transcript: Sequence[Mapping], message: str, metrics: Mapping | N
         return ""
     how = f"its exit {exits[-1]!r}" if exits else "no exit read back"
     return f"the conversation did not end in a hand-off (last reply {said!r}, {how})"
+
+
+def _handed_off_late(transcript: Sequence[Mapping], within: int | None) -> str:
+    """Why the hand-off came later than `within` of the AVA's replies after the customer turn
+    that asked for a person or carried the urgency, or "" when it did not (or `within` is unset,
+    or the transcript has no customer turn to count from)."""
+    if within is None or not transcript or not transcript[-1].get("user"):
+        return ""
+    asked = [t for t in transcript if t.get("user")]
+    said = [str(t["user"]) for t in asked]
+    answers = [str(t.get("reply") or "") for t in asked]
+    # A scenario that sets withinTurns says the hand-off is urgent: count from the opening unless
+    # the customer asked for a person, or said yes to an offered transfer, first.
+    _, replies = replies_to_person(said, len(said), answers, urgent=True)
+    if replies <= within:
+        return ""
+    return f"handed off after {replies} replies, the scenario allows {within}"
 
 
 def _does_not_say(forbidden: Sequence[str], transcript: Sequence[Mapping]) -> str:

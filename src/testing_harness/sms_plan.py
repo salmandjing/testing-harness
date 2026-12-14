@@ -5,9 +5,11 @@ The AVA named for the key (sms_only): its golden test set, judged against the ru
 (voice_scenarios.rules), each sentence it holds judged by the judge (sms_judge.sentences_of).
 
 A round plays every scenario unless --only names its own. Each scenario is played --attempts
-times, 1 to 5; without --attempts, once. A scripted round sends each scenario's caller lines word
-for word, so a scenario with none is refused for it (refuse_scripted). PERSONAS are what a played
-customer's brief can carry; a round gives none unless a later version assigns them (personas)."""
+times, 1 to 5; without --attempts, once, and a critical scenario CRITICAL_ATTEMPTS times
+(attempts_of: it passes only when all pass). A scripted round sends each scenario's caller lines
+word for word, so a scenario with none is refused for it (refuse_scripted). PERSONAS are what a
+played customer's brief can carry; a round gives none unless a later version assigns them
+(personas)."""
 
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from testing_harness.sms_judge import sentences_of
 from testing_harness.sms_state import SmsRefused
 
 MAX_ATTEMPTS = voice_scenarios.MAX_ATTEMPTS
+CRITICAL_ATTEMPTS = 3
 PERSONAS: tuple[str, ...] = sms_caller.PERSONAS
 
 
@@ -55,8 +58,11 @@ class Plan:
 
 
 def attempts_of(item: Item, attempts: int | None) -> int:
-    """How many times a round plays the scenario: --attempts when given, else once."""
-    return attempts if attempts is not None else 1
+    """How many times a round plays the scenario: --attempts when given, else CRITICAL_ATTEMPTS
+    for a critical scenario and once for any other."""
+    if attempts is not None:
+        return attempts
+    return CRITICAL_ATTEMPTS if item.scenario.critical else 1
 
 
 def personas(count: int, *, played: bool) -> list[str | None]:

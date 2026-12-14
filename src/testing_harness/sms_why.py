@@ -49,6 +49,7 @@ CHECK_KINDS = {
     "escalates": "hands off",
     "prices_from_tool": "prices from a tool",
     "input_from_tool": "input from a tool",
+    "first_reply_acts": "the first reply",
 }
 _FIRST = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
 

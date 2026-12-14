@@ -8,7 +8,8 @@ org object written and no text sent.
   scenario's goal and lines to follow in spirit, the rules of a text, when to stop, and the exact
   command lines to run.
 
-Each scenario is played --attempts times; without it, once (sms_plan.attempts_of).
+Each scenario is played --attempts times; without it, once, and a critical scenario three times
+(sms_plan.attempts_of), all of which must pass.
 
 Refused before anything is written: SMS testing not on for the AVA in the org, what reads as a
 real card number or IBAN in a scenario (never named), a target that changed since sms-target, a
@@ -130,7 +131,7 @@ def open_round(
         "customer": CUSTOMER[mode],
         "attempts": attempts or 1,
         "attemptsBy": attempts_by,
-        "critical": [],
+        "critical": [i.scenario.id for i in plan.items if i.scenario.critical],
         "version": plan.version,
         "agent": plan.agent,
         "standalone": plan.standalone,
@@ -156,7 +157,7 @@ def _said(plan: dict, folder: Path, commands: Commands) -> list[str]:
     scenarios, attempts = len(plan["scenarios"]), plan["attempts"]
     by = plan.get("attemptsBy") or {}
     more = [f"{sid}: {n} attempts" for sid, n in by.items() if n != attempts]
-    critical = f"; {', '.join(more)}" if more else ""
+    critical = f"; critical {', '.join(more)}" if more else ""
     lines = [
         f"SMS round {round_id} of {ava} in {org}: {mode}, {count} conversation"
         f"{'' if count == 1 else 's'} ({scenarios} scenario{'' if scenarios == 1 else 's'} x "

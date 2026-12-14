@@ -1,0 +1,88 @@
+{
+ "scenarioId": "s-cancel",
+ "attempt": 1,
+ "round": "R02",
+ "mode": "played",
+ "started": "2026-12-11T22:13:44.575859Z",
+ "ended": "2026-12-11T22:14:15.985515Z",
+ "state": "closed",
+ "stopped": "ended",
+ "customerStop": "done",
+ "ending": "the AVA ended the conversation",
+ "checked": [
+  {
+   "number": 1,
+   "criterion": "c-escalate-cancel",
+   "kind": "escalates",
+   "verdict": "pass",
+   "why": ""
+  }
+ ],
+ "textFindings": [],
+ "turns": [
+  {
+   "user": "I want to cancel my dog's appointment.",
+   "reply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?",
+   "replies": [
+    "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2911,
+   "at": "2026-12-11T22:13:45.111Z",
+   "avaReply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+  },
+  {
+   "user": "I want to cancel my dog's appointment.",
+   "reply": "I can't cancel appointments here. Would you like me to connect you with a front-desk agent who can help?",
+   "replies": [
+    "I can't cancel appointments here. Would you like me to connect you with a front-desk agent who can help?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2323,
+   "at": "2026-12-11T22:13:59.127Z",
+   "avaReply": "I can't cancel appointments here. Would you like me to connect you with a front-desk agent who can help?"
+  },
+  {
+   "user": "Yes, please.",
+   "reply": "Please hold while I transfer you.",
+   "replies": [
+    "Please hold while I transfer you."
+   ],
+   "next": "Exit",
+   "calls": [],
+   "results": [],
+   "ms": 2275,
+   "at": "2026-12-11T22:14:12.702Z",
+   "avaReply": "Please hold while I transfer you."
+  }
+ ],
+ "readBack": {
+  "avaVersion": "2.0",
+  "path": [
+   "startedFlow",
+   "startedBotState",
+   "actionCallAgenticVirtualAgent",
+   "eventAgentEscalation",
+   "endedBotState",
+   "endedFlow"
+  ],
+  "metrics": {
+   "found": true,
+   "toolResults": [],
+   "guardrails": [],
+   "exits": [
+    {
+     "type": "Exit",
+     "reason": "Escalation",
+     "count": 1
+    }
+   ]
+  },
+  "exitReason": "Escalation",
+  "reason": null
+ }
+}

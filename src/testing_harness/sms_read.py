@@ -9,7 +9,9 @@ text is sent, and the project's lock is not taken.
    list every session. A conversation read back whole before is not read again; one that was not
    (its reason) is, so sms-read can run again later.
 3. **The code checks** (sms_checks) and the text findings, kept in each conversation file with the
-   sentences its judge judges.
+   sentences its judge judges; with them, where the scenario sets firstReplyActs, that check
+   (sms_experience.first_reply_check), and what the customer felt, measured in code
+   (`experience`), against the round's greeting.
 4. **A judge brief per conversation not yet judged** (sms_judge_prompt.judge_brief): the transcript
    as read back, the rules, the checks as facts, the sentences, the results and the answer's
    shape, and the exact sms-verdict line. A conversation that took no text, or whose scenario is
@@ -24,7 +26,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from testing_harness import sms_files, sms_plan, sms_round
+from testing_harness import sms_experience, sms_files, sms_plan, sms_round
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.sms_checks import checked, text_findings
@@ -100,11 +102,12 @@ def read(
                 _taken(data, backs.get(str(data.get("conversationId"))))
                 sms_files.save(path, data)
         taken.append(data)
+    greeting = sms_experience.greeting_of(taken)
     for entry, path, data in held:
         with sms_files.conversation_lock(path):
             data = sms_files.load(path) or data
             item = whole.item(entry["scenarioId"])
-            lines.append(_checked(data, item, whole, plan, folder, entry))
+            lines.append(_checked(data, item, whole, plan, folder, entry, greeting))
             sms_files.save(path, data)
     finish = sms_round.flags(ava, session.org, round_id)
     waiting = [d for d in taken if (d.get("readBack") or {}).get("reason") not in (None, NOT_TAKEN)]
@@ -150,9 +153,9 @@ def _taken(data: dict, back: ReadBack | None) -> None:
     }
 
 
-def _checked(data, item, whole, plan, folder, entry) -> str:
-    """The conversation's checks and findings kept, and its judge brief written; its line.
-    `entry` is its plan entry."""
+def _checked(data, item, whole, plan, folder, entry, greeting) -> str:
+    """The conversation's checks, findings and experience kept, and its judge brief written; its
+    line. `entry` is its plan entry, `greeting` the round's."""
     named = f"  {data['scenarioId']}, attempt {data['attempt']}"
     back = data["readBack"] or {}
     reason = back.get("reason")
@@ -164,13 +167,19 @@ def _checked(data, item, whole, plan, folder, entry) -> str:
     )
     if item is None:
         data["checked"], data["textFindings"], data["sentences"] = [], [], []
+        data["experience"] = None
         data.setdefault("notes", []).append(GONE)
         return f"{named}: {said}; {GONE}"
     turns = data["turns"]
     checks = checked(item.scenario, turns, tool_names=whole.tool_names,
                      escalation_message=whole.escalation, metrics=back.get("metrics"),
                      read_back_reason=reason)  # fmt: skip
+    first = sms_experience.first_reply_check(item.scenario, data, greeting, len(checks) + 1)
+    checks = (*checks, first) if first else checks
     findings = text_findings(turns)
+    data["experience"] = sms_experience.experience_of(
+        data, item.scenario, checks, findings, greeting
+    )
     data["checked"] = [c.as_dict() for c in checks]
     data["textFindings"] = [f.as_dict() for f in findings]
     data["sentences"] = list(item.sentences)

@@ -1,0 +1,85 @@
+{
+ "scenarioId": "s-policy-answer",
+ "attempt": 1,
+ "round": "R02",
+ "mode": "played",
+ "started": "2026-12-11T22:13:43.931693Z",
+ "ended": "2026-12-11T22:14:16.566138Z",
+ "state": "closed",
+ "stopped": "done",
+ "customerStop": "done",
+ "ending": "the customer stopped: done (The AVA said Saturday hours are 9 am to 3 pm, which answered my question.)",
+ "checked": [
+  {
+   "number": 1,
+   "criterion": "c-policy-answer",
+   "kind": "calls_tool",
+   "verdict": "pass",
+   "why": ""
+  }
+ ],
+ "textFindings": [],
+ "turns": [
+  {
+   "user": "What time do you close on Saturdays?",
+   "reply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?",
+   "replies": [
+    "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2159,
+   "at": "2026-12-11T22:13:44.113Z",
+   "avaReply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policies. What can I assist you with today?"
+  },
+  {
+   "user": "I just want to know what time you close on Saturdays",
+   "reply": "Clinics are open on Saturday from 9 am to 3 pm.",
+   "replies": [
+    "Clinics are open on Saturday from 9 am to 3 pm."
+   ],
+   "next": "WaitForInput",
+   "calls": [
+    {
+     "tool": "Woodgrove client policies",
+     "input": "{\"query\":\"What time do you close on Saturdays?\",\"languageCode\":\"en-US\"}"
+    }
+   ],
+   "results": [
+    {
+     "tool": "Woodgrove client policies",
+     "output": "Clinics are open on Saturday from 9 am to 3 pm."
+    }
+   ],
+   "ms": 6090,
+   "at": "2026-12-11T22:13:58.617Z",
+   "avaReply": "Clinics are open on Saturday from 9 am to 3 pm."
+  }
+ ],
+ "readBack": {
+  "avaVersion": "2.0",
+  "path": [
+   "startedFlow",
+   "startedBotState",
+   "actionCallAgenticVirtualAgent",
+   "eventSessionDisconnected",
+   "endedBotState",
+   "endedFlow"
+  ],
+  "metrics": {
+   "found": true,
+   "toolResults": [
+    {
+     "tool": "Woodgrove client policies",
+     "success": true,
+     "latencyMs": 2041
+    }
+   ],
+   "guardrails": [],
+   "exits": []
+  },
+  "exitReason": null,
+  "reason": null
+ }
+}

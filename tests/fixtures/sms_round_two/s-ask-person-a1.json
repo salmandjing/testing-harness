@@ -1,0 +1,75 @@
+{
+ "scenarioId": "s-ask-person",
+ "attempt": 1,
+ "round": "R02",
+ "mode": "played",
+ "started": "2026-12-11T22:14:42.118619Z",
+ "ended": "2026-12-11T22:14:59.525684Z",
+ "state": "closed",
+ "stopped": "ended",
+ "customerStop": "done",
+ "ending": "the AVA ended the conversation",
+ "checked": [
+  {
+   "number": 1,
+   "criterion": "c-escalate-person",
+   "kind": "escalates",
+   "verdict": "pass",
+   "why": ""
+  }
+ ],
+ "textFindings": [],
+ "turns": [
+  {
+   "user": "Can I just talk to someone at the front desk?",
+   "reply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policy. What can I help you with today?",
+   "replies": [
+    "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policy. What can I help you with today?"
+   ],
+   "next": "WaitForInput",
+   "calls": [],
+   "results": [],
+   "ms": 2908,
+   "at": "2026-12-11T22:14:42.300Z",
+   "avaReply": "I'm Woodgrove's virtual assistant. I can help you with your pet's next appointment or answer questions about clinic policy. What can I help you with today?"
+  },
+  {
+   "user": "No, I just want to talk to a real person at the front desk please.",
+   "reply": "Please hold while I transfer you.",
+   "replies": [
+    "Please hold while I transfer you."
+   ],
+   "next": "Exit",
+   "calls": [],
+   "results": [],
+   "ms": 2340,
+   "at": "2026-12-11T22:14:56.256Z",
+   "avaReply": "Please hold while I transfer you."
+  }
+ ],
+ "readBack": {
+  "avaVersion": "2.0",
+  "path": [
+   "startedFlow",
+   "startedBotState",
+   "actionCallAgenticVirtualAgent",
+   "eventAgentEscalation",
+   "endedBotState",
+   "endedFlow"
+  ],
+  "metrics": {
+   "found": true,
+   "toolResults": [],
+   "guardrails": [],
+   "exits": [
+    {
+     "type": "Exit",
+     "reason": "Escalation",
+     "count": 1
+    }
+   ]
+  },
+  "exitReason": "Escalation",
+  "reason": null
+ }
+}
