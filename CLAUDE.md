@@ -12,8 +12,9 @@ It is not an official Genesys product. Its numbers and results are advisory.
 
 ## How to work here
 
-- The user drives the tool through three skills: `/setup` (connect an org, name an AVA),
-  `/monitor` (the dashboard) and `/voice-test` (a voice test). Follow each skill's steps as
+- The user drives the tool through its skills: `/setup` (connect an org, name an AVA),
+  `/monitor` (the dashboard), `/voice-test` (a voice test), `/sms-test` (an SMS test) and
+  `/share-report` (one zip to hand someone: the reports with their recordings). Follow each skill's steps as
   written. Every command is `uv run th <ID> <command>`; `uv run th <ID> status` says where a
   project stands.
 - A project is a folder, `projects/<ID>/`, with `project.json`: the record of its orgs, the AVAs

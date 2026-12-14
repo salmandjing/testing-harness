@@ -428,6 +428,7 @@ only, and its judge briefs to the Claude session you run it in.
 | `monitor`, `view`, `alerts`, `facts` | the snapshot, the dashboard, alert rules, cost facts | no |
 | `voice-target`, `voice-golden`, `voice-estimate`, `voice-report` | name the AVA, check the test set, the free estimate, the results file | no |
 | `customer-report` | the latest voice and SMS test of each AVA as an HTML page and a PDF to send a customer | no |
+| `share` | one zip to hand someone: one page on the latest test, earlier ones in tabs, recordings inside | no |
 | `voice-reuse` | what voice-enable would reuse in the org and what it would make | no |
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |
@@ -444,3 +445,18 @@ The voice calling and judging code under `vendor/voice-uat/` was written by Dani
 Abadia; see [vendor/voice-uat/README.md](vendor/voice-uat/README.md) and the `NOTICE.md` files
 beside it. The Monitor's page uses the Inter and Roboto Mono typefaces and the voice report the
 Roboto and Roboto Mono typefaces, each bundled under its open font licence (`ui/NOTICE.md`).
+
+### Sharing a report: the capsule
+
+A voice report is one file per round, 20 to 40 MB with every recording inside, so it is awkward to
+hand over. `uv run th <ID> share --ava <KEY>` packs the AVA's voice reports into one zip in
+`projects/<ID>/share/`, built for a business user: one folder, and in it one file to open,
+`Open this - <title>.html`. It opens on the latest round, each earlier round a tab away, every
+recording playing inside it, and it works on its own, even double-clicked from inside the zip.
+`--round R07,R08` carries only those rounds; `--extra` adds your own files under `Extras/` (csv,
+xlsx, pdf, md, txt, html, json, mp3, wav); `Details/MANIFEST.txt` lists each file's size and
+SHA-256. The voice reports are internal; for a customer, `--for customer` carries the customer
+reports instead (newest first) and the latest one's PDF, and the rounds' recordings as mp3 files
+only with `--with-recordings`. Every text going in is scanned for what looks like a secret, and a
+match refuses the zip without printing it. Nothing is uploaded: past 20 MB it suggests your
+company file share and a link. The `/share-report` skill walks through it.
