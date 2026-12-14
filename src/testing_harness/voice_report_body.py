@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from testing_harness import voice_language, voice_timing
+from testing_harness import voice_audio, voice_language, voice_timing
 from testing_harness import voice_report_radar as radar
 from testing_harness.voice_report_bits import (
     MARK,
@@ -199,15 +199,19 @@ def _below(judged: list[str]) -> str:
     )
 
 
+GENESYS_S = "Genesys’s recording"  # a copy made from Genesys's recording (voice_audio)
+
+
 def player(slot: str, path: Path | None, named: str = "the call") -> str:
-    """The call's recording, `named` as the page names the call ("the call", "call 2")."""
+    """The call's recording, `named` as the page names the call ("the call", "call 2"), captioned
+    as Genesys's when its copy was made from Genesys's recording."""
     uri = data_uri(path) if path is not None else None
     if path is None or uri is None:
         return f'<p class="no-recording">{NO_RECORDING}</p>'
+    said = f"{GENESYS_S if voice_audio.from_genesys(path) else 'Recording'} of {named}"
     return (
         f'<figure class="recording" data-slot="{e(slot)}"><audio controls preload="metadata" '
-        f'src="{e(uri)}" aria-label="Recording of {e(named)}"></audio><figcaption>'
-        f"Recording of {e(named)}</figcaption></figure>"
+        f'src="{e(uri)}" aria-label="{e(said)}"></audio><figcaption>{e(said)}</figcaption></figure>'
     )
 
 
@@ -432,8 +436,13 @@ def _calls(n: int) -> str:
 
 
 def groups(evidence: dict, scenarios: list[dict], audio, found) -> str:
-    """What did not pass, open, then what passed, one line each."""
-    open_ = [(i, s) for i, s in enumerate(scenarios, 1) if s.get("status") != "pass"]
+    """What did not pass, open, failures first and a scenario never played last (the order of the
+    result bar, voice_report_bits.split), then what passed, one line each."""
+    rank = {"fail": 0, NOT_RUN: 2}
+    open_ = sorted(
+        ((i, s) for i, s in enumerate(scenarios, 1) if s.get("status") != "pass"),
+        key=lambda held: rank.get(held[1].get("status"), 1),
+    )
     passed = [(i, s) for i, s in enumerate(scenarios, 1) if s.get("status") == "pass"]
     parts = []
     if open_:

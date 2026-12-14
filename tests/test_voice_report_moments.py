@@ -30,8 +30,8 @@ PACK = """# Evidence UAT-01-A1
 - [SILENCE GAP: 00:10.7–00:18.3 (7.6s between table turns 2 and 3)]
 """
 FAILED = (
-    "The AVA does not state it is Exemple's virtual agent; it begins with «Puis-je parler à Camille?» "
-    "at table turn 1 (Genesys 00:06.9), while the notice is the flow's."
+    "The AVA does not state it is Exemple's virtual agent; it begins with "
+    "«Puis-je parler à Camille?» at table turn 1 (Genesys 00:06.9), while the notice is the flow's."
 )
 
 
@@ -68,6 +68,39 @@ def test_a_failure_holds_the_judges_reason_and_when_the_cited_turn_can_be_heard(
         "A2": {"judged": FAILED, "at": 7.3},
         "A3": {"judged": "No turn is cited."},
     }
+
+
+def test_a_failure_that_quotes_a_turn_and_cites_none_is_timed_by_the_turn_it_quotes(tmp_path):
+    # WOODGROVE R02 (2026-12-13): the judge quoted the AVA, cut short, and named no turn
+    quoted = "the AVA’s answer goes on («Puis-je PARLER à   Camille…»)."
+    curly = "the caller said “c’est moi” and the AVA went on"
+    never = "the AVA said «something nobody said on this call»"
+    short = "the AVA said «Merci»"  # a word or two could be anyone's: not looked up
+    round_dir = _round(
+        tmp_path,
+        [
+            {"id": f"A{n}", "verdict": "fail", "evidence": said}
+            for n, said in enumerate([quoted, curly, never, short], 1)
+        ],
+    )
+
+    failed = moments.of_call(round_dir, "UAT-01-A1")["failed"]
+
+    assert failed["A1"]["at"] == 7.3
+    assert failed["A2"]["at"] == 10.0
+    assert "at" not in failed["A3"] and "at" not in failed["A4"]
+
+
+def test_a_copy_made_from_genesys_s_recording_is_captioned_as_genesys_s(tmp_path):
+    copy = tmp_path / "UAT-01-A1.mp3"
+    copy.write_bytes(b"ID3\x04\x00 audio")
+    plain = body.player("UAT-01-A1", copy)
+    (tmp_path / ".UAT-01-A1.genesys").touch()
+
+    marked = body.player("UAT-01-A1", copy)
+
+    assert "<figcaption>Recording of the call</figcaption>" in plain
+    assert "<figcaption>Genesys’s recording of the call</figcaption>" in marked
 
 
 def test_the_slowest_answer_is_the_avas_after_a_caller_never_the_greeting(tmp_path):

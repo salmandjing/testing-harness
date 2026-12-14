@@ -40,13 +40,13 @@ from testing_harness.voice_report_bits import (  # NO_RECORDING: its words, for 
     MB,
     NO_RECORDING,
     badge,
-    bead,
     calls_of,
     count,
     e,
     number,
     objects,
     plain,
+    split,
     texts,
     unfit,
     when,
@@ -149,21 +149,28 @@ def verdict(evidence: dict) -> str:
 
 
 def _dock(evidence: dict, status: str, scenarios: Sequence[dict]) -> str:
-    """The result, floating over the header's edge: the verdict and one bead for each scenario,
-    in its status's colour, that leads to it."""
-    beads = []
-    for index, scenario in enumerate(scenarios, 1):
-        state = plain(scenario.get("status")) or "no result recorded"
-        named = f"{plain(scenario.get('title')) or plain(scenario.get('id')) or index}: {state}"
-        beads.append(
-            f'<li><a class="bead {bead(state)}" href="#scenario-{index}" title="{e(named)}">'
-            f'<span class="sr">{e(named)}</span></a></li>'
-        )
+    """The result, floating over the header's edge: the verdict, then one bar for the run, its
+    parts sized by how many scenarios had each status, in the page's order, with a key whose
+    words lead to the group that lists them. One bar, so 100 scenarios take the room of 6."""
+    parts = split(scenarios)
+    total = sum(n for _, _, n, _ in parts)
+    said = f"{count(total, 'scenario')}: " + ", ".join(words for _, words, _, _ in parts)
+    bar = "".join(
+        f'<span class="seg {colour}" style="flex-grow:{n}"></span>' for colour, _, n, _ in parts
+    )
+    key = "".join(
+        f'<li><a class="key {colour}" href="#{group}">{e(words)}</a></li>'
+        for colour, words, _, group in parts
+    )
+    shown = (
+        f'<div class="split"><div class="split-bar" role="img" aria-label="{e(said)}">{bar}</div>'
+        f'<ul class="split-key">{key}</ul></div>'
+        if parts
+        else ""
+    )
     return (
         '<nav class="dock wrap" aria-label="Result and scenarios"><div class="glass">'
-        f'{badge(status)}<p class="said">{e(verdict(evidence))}</p>'
-        f'<div class="beads-wrap"><span class="beads-label">Scenarios</span>'
-        f'<ul class="beads">{"".join(beads)}</ul></div></div></nav>'
+        f'{badge(status)}<p class="said">{e(verdict(evidence))}</p>{shown}</div></nav>'
     )
 
 

@@ -1,6 +1,6 @@
 """The voice report's small shared parts (voice_report): reading the record's scenarios and calls,
-escaping and showing values, a scenario's status as a mark, a badge and a bead, and a call's
-recording as a data: URI. Pure apart from reading a recording file."""
+escaping and showing values, a scenario's status as a mark and a badge, the run's split by
+status, and a call's recording as a data: URI. Pure apart from reading a recording file."""
 
 from __future__ import annotations
 
@@ -157,10 +157,26 @@ def tone(status: object) -> str:
     return status if status in ("pass", "fail") else "other"
 
 
-def bead(status: object) -> str:
-    """A bead's colour: its status's, but a scenario never played is hollow (nothing was judged),
-    apart from one that was played and is incomplete."""
-    return "notrun" if status == NOT_RUN else tone(status)
+def split(scenarios: Sequence[dict]) -> list[tuple[str, str, int, str]]:
+    """The scenarios counted by status, in the order the page lists them: what didn't pass first
+    (failures leading, then each other status as it first comes, a scenario never played last),
+    then what passed. Each part is (its colour, its words, its count, the group it is listed in)."""
+    held: dict[str, int] = {}
+    for scenario in scenarios:
+        state = plain(scenario.get("status")) or "no result recorded"
+        held[state] = held.get(state, 0) + 1
+    rank = {"fail": 0, NOT_RUN: 2, "pass": 3}
+    order = sorted(held, key=lambda state: rank.get(state, 1))  # sorted keeps first-come order
+    words = {"fail": "failed", "pass": "passed"}
+    return [
+        (
+            "notrun" if state == NOT_RUN else tone(state),
+            f"{held[state]} {words.get(state, state)}",
+            held[state],
+            "g-pass" if state == "pass" else "g-open",
+        )
+        for state in order
+    ]
 
 
 def badge(status: object) -> str:

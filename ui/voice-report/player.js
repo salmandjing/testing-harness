@@ -75,7 +75,7 @@
     if (audio.readyState >= 1) go(); else audio.addEventListener("loadedmetadata", go, { once: true });
     figure.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
-  /* a bead leads to a scenario: one that passed is a closed line, so open it */
+  /* a link leads to a scenario: one that passed is a closed line, so open it */
   const open = () => { const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (target && target.tagName === "DETAILS") target.open = true; };
   window.addEventListener("hashchange", open); open();
 })();

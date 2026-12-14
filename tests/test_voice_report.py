@@ -21,6 +21,7 @@ from voice_kit import ACTOR, AT, TOOLS, _project
 from testing_harness import (
     voice_report,
     voice_report_bits,
+    voice_report_body,
     voice_report_look,
     voice_results,
 )
@@ -294,7 +295,7 @@ def test_what_did_not_pass_comes_first_each_finding_under_the_call_it_was_heard_
         "What passed",
         "Golden scenario s-uat-02",
     ]
-    # past the result bar's beads and Key trends, which name the failures first
+    # past the result bar and Key trends, which name the failures first
     main = page.index('<section class="group"')
     at = [page.index(text, main) for text in order]
     assert at == sorted(at)
@@ -488,11 +489,12 @@ def test_the_report_wears_the_project_pages_look_and_keeps_the_browsers_player_w
     # Act
     page = _render(_evidence(), {"UAT-01-A1": folder / "UAT-01-A1.mp3"})
 
-    # Assert: the page's fonts, inlined; the result dock with a bead for each scenario
+    # Assert: the page's fonts, inlined; the result dock with one bar for the run, not a mark
+    # per scenario
     assert 'font-family:"Roboto"' in page and "data:font/woff2;base64," in page
     assert 'class="logo"' not in page  # no logo: this is not an official Genesys product
-    assert page.count('class="bead ') == len(_evidence()["scenarios"])
-    assert 'href="#scenario-1"' in page and 'id="scenario-1"' in page
+    assert 'class="split-bar"' in page and 'class="bead' not in page
+    assert 'id="scenario-1"' in page
     # without the script each recording is still the browser's own player
     assert "<audio controls" in page
 
@@ -512,17 +514,34 @@ def test_a_copy_without_the_fonts_falls_back_to_system_fonts(monkeypatch, tmp_pa
     assert found == ""
 
 
-def test_each_bead_names_its_scenario_and_a_scenario_never_played_is_hollow():
-    # Arrange: five scenarios passed, one incomplete, four dropped for the cap
-    scenarios = [{"status": "incomplete"}] + [{"status": "pass"}] * 5 + [{"status": "not run"}] * 4
+def test_the_split_counts_scenarios_in_the_pages_order_whatever_the_run_order():
+    # Arrange: the run's order puts a pass first and the failure third
+    scenarios = [{"status": s} for s in ("pass", "incomplete", "fail", "pass", "not run", "pass")]
 
     # Act
-    tones = [voice_report_bits.bead(s["status"]) for s in scenarios]
-    page = _render(_evidence())
+    split = voice_report_bits.split(scenarios)
 
-    # Assert
-    assert tones == ["other"] + ["pass"] * 5 + ["notrun"] * 4
-    assert 'title="Golden scenario s-uat-01: fail"' in page
+    # Assert: what didn't pass first, failures leading, then what passed, as the page lists them
+    assert split == [
+        ("fail", "1 failed", 1, "g-open"),
+        ("other", "1 incomplete", 1, "g-open"),
+        ("notrun", "1 not run", 1, "g-open"),
+        ("pass", "3 passed", 3, "g-pass"),
+    ]
+
+
+def test_the_result_bar_is_one_bar_whose_parts_link_to_the_groups_for_any_number_of_scenarios():
+    # Arrange: a hundred scenarios, two failed
+    many = [{"id": f"s{i}", "status": "fail" if i in (40, 77) else "pass"} for i in range(100)]
+
+    # Act
+    page = voice_report._dock({"calls": {"passed": 98, "placed": 100}}, "fail", many)
+
+    # Assert: one bar and a short key, the same size for 100 scenarios as for 6
+    assert page.count('class="seg ') == 2
+    assert '<a class="key fail" href="#g-open">2 failed</a>' in page
+    assert '<a class="key pass" href="#g-pass">98 passed</a>' in page
+    assert 'aria-label="100 scenarios: 2 failed, 98 passed"' in page
 
 
 def test_a_cut_run_says_its_calls_placed_and_planned_in_the_footer_and_passes_of_placed_up_top():
@@ -532,3 +551,17 @@ def test_a_cut_run_says_its_calls_placed_and_planned_in_the_footer_and_passes_of
 
     assert '<p class="said">5 of 6 calls passed.' in page
     assert "<dd>6 of 10 placed, 6 judged</dd>" in page
+
+
+def test_what_didnt_pass_lists_failures_first_as_the_result_bar_does():
+    # Arrange: the run's order puts an incomplete scenario before the failure
+    scenarios = [
+        {"id": "a", "title": "First, incomplete", "status": "incomplete"},
+        {"id": "b", "title": "Second, failed", "status": "fail"},
+    ]
+
+    # Act
+    page = voice_report_body.groups({}, scenarios, {}, {})
+
+    # Assert
+    assert page.index("Second, failed") < page.index("First, incomplete")

@@ -1,10 +1,15 @@
 """A voice test's recordings made listenable.
-After a run's calls are judged, each call's two-sided WAV the runner saved in the round's
-dot-folder (rounds/<round>/recordings/<slot>.live-stereo.wav) gets a copy the results file can
-play: <project>/voice/recordings/<ava>/<round>/<slot>.mp3, made by ffmpeg when it is installed
-(both channels kept, so the caller and the AVA stay left and right), else the WAV copied as
-<slot>.wav. The originals are never touched, and nothing deletes the copies, voice-cleanup
-included.
+After a run's calls are judged, each recorded call gets a copy the results file can play:
+<project>/voice/recordings/<ava>/<round>/<slot>.mp3, made by ffmpeg when it is installed (both
+channels kept, the AVA left and the caller right), else the WAV copied as <slot>.wav. It is made
+from Genesys's own recording of the call when the round holds it as two 16-bit channels
+(rounds/<round>/audio/genesys/<slot>.stereo.wav, the caller on channel 0, which the runner
+downloads for its timings and the judge), since that is the call as the line carried it: the
+caller's own recording (recordings/<slot>.live-stereo.wav, OpenAI's) keeps one side at a time and
+can put a cut-in after the AVA's answer that Genesys heard over it (WOODGROVE R02, 2026-12-13).
+Else from the caller's own. A copy made from Genesys's has a mark beside it (.<slot>.genesys), so
+the report names the recording it plays (from_genesys). The originals are never touched, and
+nothing deletes the copies, voice-cleanup included.
 
 Nothing here fails a run: a call whose copy cannot be made has no audio entry, and the run goes
 on. The whole step takes STEP_S at most: no conversion starts after it, and a WAV is then copied
@@ -16,6 +21,7 @@ of the project folder. Nothing is printed here; voice_test and voice_results say
 
 from __future__ import annotations
 
+import array
 import contextlib
 import os
 import re
@@ -23,6 +29,7 @@ import shutil
 import stat
 import subprocess
 import time
+import wave
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -37,6 +44,10 @@ AUDIO_PATH = re.compile(
 FOLDER = ("voice", "recordings")
 RECORDINGS = "recordings"  # the round's own folder of WAVs, as the runner names it
 ORIGINAL = ".live-stereo.wav"  # live-call-session.js: recordings/<slot>.live-stereo.wav
+GENESYS = ("audio", "genesys")  # gc-latency-enrich.js: audio/genesys/<slot>.stereo.wav
+GENESYS_STEREO = ".stereo.wav"  # recording-dual-legs.js: channel 0 the caller, 1 the AVA
+GENESYS_BYTES = 256 * 1024 * 1024  # a larger one is passed over for the caller's
+MARK = ".genesys"  # beside a copy made from Genesys's recording: .<slot>.genesys
 MP3, WAV = ".mp3", ".wav"
 TIMEOUT_S = 60  # per file: a three-minute call converts in a second or two
 STEP_S = 45  # the whole step: no conversion starts after it, so the record is never kept waiting
@@ -121,11 +132,68 @@ def publish(
         return {}
     made = {}
     for slot in _safe(slots):
-        wav = round_dir / RECORDINGS / f"{slot}{ORIGINAL}"
-        name = _copy(wav, target, slot, convert, deadline - clock())
+        name = _from_genesys(round_dir, target, slot, convert, deadline - clock())
+        _mark(target, slot, name is not None)
+        if name is None:
+            wav = round_dir / RECORDINGS / f"{slot}{ORIGINAL}"
+            name = _copy(wav, target, slot, convert, deadline - clock())
         if name is not None:
             made[slot] = f"{folder}/{name}"
     return made
+
+
+def from_genesys(copy: Path) -> bool:
+    """Whether a call's copy was made from Genesys's recording: its mark is beside it, a regular
+    file, never a link."""
+    slot = copy.name.rsplit(".", 1)[0]
+    return bool(SAFE_ID.fullmatch(slot)) and _regular(copy.parent / f".{slot}{MARK}")
+
+
+def _from_genesys(
+    round_dir: Path, target: Path, slot: str, convert: Converter | None, left: float
+) -> str | None:
+    """The copy made from Genesys's recording of the call, the AVA turned to the left; None when
+    the round holds none in two 16-bit channels or no copy could be made from it."""
+    source = round_dir.joinpath(*GENESYS, f"{slot}{GENESYS_STEREO}")
+    turned = target / f".{slot}.ava-left.wav"
+    try:
+        if not _regular(source) or source.lstat().st_size > GENESYS_BYTES:
+            return None
+        if not _turned(source, turned):
+            return None
+        return _copy(turned, target, slot, convert, left)
+    except OSError:
+        return None
+    finally:
+        with contextlib.suppress(OSError):
+            turned.unlink(missing_ok=True)
+
+
+def _turned(source: Path, out: Path) -> bool:
+    """Write `source`, a two-channel 16-bit WAV, to `out` with its channels swapped."""
+    try:
+        with wave.open(str(source), "rb") as read:
+            if read.getnchannels() != 2 or read.getsampwidth() != 2 or not read.getnframes():
+                return False
+            rate, frames = read.getframerate(), array.array("h", read.readframes(read.getnframes()))
+        frames[0::2], frames[1::2] = frames[1::2], frames[0::2]
+        with wave.open(str(out), "wb") as write:
+            write.setnchannels(2)
+            write.setsampwidth(2)
+            write.setframerate(rate)
+            write.writeframes(frames.tobytes())
+    except (OSError, EOFError, wave.Error):
+        return False
+    return True
+
+
+def _mark(target: Path, slot: str, on: bool) -> None:
+    mark = target / f".{slot}{MARK}"
+    with contextlib.suppress(OSError):
+        if on:
+            mark.touch()
+        else:
+            mark.unlink(missing_ok=True)
 
 
 def _safe(slots: Iterable[str]) -> list[str]:

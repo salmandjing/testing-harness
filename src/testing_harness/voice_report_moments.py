@@ -4,8 +4,10 @@ answer, with where it was and what the caller had just said.
 
 Read at report time from the round's own files on this machine, never from the record: the record
 holds nothing said on a call (voice_results). The judge's verdict (judge/<slot>.json) names the
-turn it rests on, "table turn N (Genesys 00:06.9)"; the call's evidence pack (evidence/<slot>.md),
-the table the judge read, holds that turn and when it can be heard. The slowest answer is the
+turn it rests on, "table turn N (Genesys 00:06.9)", or quotes it («...» or “...”) and names none;
+the call's evidence pack (evidence/<slot>.md), the table the judge read, holds that turn and when
+it can be heard. A quote is looked up by its words alone (case, punctuation and a closing "…" set
+aside), in turn order, and only when it has QUOTE_WORDS words or more. The slowest answer is the
 longest silence the pack marks between a caller's turn and the AVA's next one: a silence after the
 AVA's own turn is the caller's, and one after the line's greeting is the greeting playing. A file
 that is missing, a link, not a regular file or larger than MAX_BYTES is not read, and a verdict
@@ -22,7 +24,10 @@ from pathlib import Path
 MAX_BYTES = 2 * 1024 * 1024
 JUDGED_MAX = 600  # characters of the judge's reason kept
 SLOT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}")
+QUOTE_WORDS = 3  # fewer could be anyone's ("Merci")
 _CITED = re.compile(r"table turn (\d+)")
+_QUOTED = re.compile(r"«([^»]+)»|“([^”]+)”|\"([^\"]+)\"")
+_WORD = re.compile(r"\w+")
 _ROW = re.compile(
     r"^\|\s*(\d+)\s*\|\s*(ava|caller|flow)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*(.*?)\s*\|\s*$",
     re.MULTILINE,
@@ -64,6 +69,22 @@ def _turns(pack: str | None) -> dict[int, dict]:
     return rows
 
 
+def _words(text: str) -> str:
+    return " ".join(_WORD.findall(text.replace("’", "'").lower()))
+
+
+def _quoted(reason: str, turns: dict[int, dict]) -> dict | None:
+    """The first turn that holds a passage the reason quotes, or None."""
+    for found in _QUOTED.finditer(reason):
+        words = _words(next(part for part in found.groups() if part))
+        if len(words.split()) < QUOTE_WORDS:
+            continue
+        for number in sorted(turns):
+            if " " + words in " " + _words(turns[number]["said"]):  # from a word's start
+                return turns[number]
+    return None
+
+
 def _wait(pack: str | None, turns: dict[int, dict]) -> dict | None:
     """The AVA's slowest answer: `seconds`, `at` (when the silence began), `from` (when the caller
     began the turn it answers), `after` (what the caller said) and `closing` when the answer was
@@ -92,9 +113,9 @@ def _wait(pack: str | None, turns: dict[int, dict]) -> dict | None:
 
 def of_call(round_dir: Path, slot: str) -> dict:
     """What the round's files say of one call, empty when they are not there: `failed`, by
-    assertion id, each assertion the judge failed, with `judged` (its reason) and, when it cites a
-    turn the pack holds, `at` (that turn's time, in seconds into the call); `wait`, the AVA's
-    slowest answer (_wait)."""
+    assertion id, each assertion the judge failed, with `judged` (its reason) and, when it cites or
+    quotes a turn the pack holds, `at` (that turn's time, in seconds into the call); `wait`, the
+    AVA's slowest answer (_wait)."""
     if not SLOT.fullmatch(slot):
         return {}
     raw = _text(round_dir / "judge" / f"{slot}.json")
@@ -112,7 +133,7 @@ def of_call(round_dir: Path, slot: str) -> dict:
             continue
         reason = " ".join(str(verdict.get("evidence") or verdict.get("reason") or "").split())
         cited = _CITED.search(reason)
-        turn = turns.get(int(cited.group(1))) if cited else None
+        turn = turns.get(int(cited.group(1))) if cited else _quoted(reason, turns)
         failed[str(verdict.get("id") or "")] = {
             **({"judged": reason[:JUDGED_MAX]} if reason else {}),
             **({"at": turn["at"]} if turn and "at" in turn else {}),
