@@ -51,6 +51,7 @@ from voice_kit import (
     IDS,
     INBOUND_FLOW,
     NAMES,
+    NO_PERMISSION,
     NUMBER,
     ORG_NAME,
     SCHEMA,
@@ -76,7 +77,7 @@ from voice_kit import (
     node_ready,
 )
 
-from testing_harness import voice_config, voice_setup, voice_state
+from testing_harness import voice_config, voice_only, voice_setup, voice_state, voice_teardown
 from testing_harness.harness.client import HarnessError
 from testing_harness.voice_cli import MAIN, VoiceRefused
 
@@ -463,6 +464,147 @@ def test_a_dry_run_that_names_another_flow_id_applies_nothing(tmp_path, folder, 
     assert project.records[-1].status == "fail" and fake.confirmed() == []
 
 
+# --- a dry run refused through flows already in the org sets nothing up ---------------------------
+
+
+def _refused_dry_run(folder, root, tmp_path):
+    """An enable through the existing flow whose dry run is refused before any write: its record
+    holds the two named flows' ids (config.json names them) and nothing else."""
+    dry = _dry(ids=EXISTING_IDS, names=EXISTING_NAMES, bot_flow="ok", inbound_flow="create")
+    fake = _fake(folder, {**ENABLE_EXISTING, (MAIN, "dialin-setup"): [dry]})
+    project, _ = _enable(_project(), fake, root, folder, tmp_path, org=_org(), **LINE)
+    record = project.records[-1]
+    assert record.status == "fail" and record.evidence["created"] == []
+    held = {key: value for key, value in record.evidence["objects"].items() if value}
+    assert held == {INBOUND_FLOW: MAIN_LINE["id"], BOT_FLOW: OWN_BOT["id"]}
+    return project
+
+
+def test_a_dry_run_refused_on_an_existing_flow_leaves_the_key_free_for_any_line(
+    tmp_path, folder, root
+):
+    project = _refused_dry_run(folder, root, tmp_path)
+    other = {**EXISTING_LINE, "inboundFlowId": OTHER_LINE["id"]}
+
+    assert voice_state.line(project, "orders", "test") is None
+    assert not voice_state.remains(project, "test")
+    # neither a template line nor another flow is refused: nothing was set up
+    voice_only.refuse_switch(project, "orders", "test", existing=False)
+    voice_only.refuse_switch(project, "orders", "test", existing=True, line=other)
+
+
+# --- the call route: only the one this folder's setup made ----------------------------------------
+
+CREATE_ROUTE = ("gc-call-routing", "create-route")
+# Another folder's call route into the same inbound flow, for the same number: the bundled setup
+# takes it for this one's (dialin-setup.js planNumberAndPool and planRoute: its open hours go to
+# the inbound flow config.json names).
+THEIRS = "ffffffff-0000-4000-8000-0000000000c9"
+THEIR_NAME = "Voice UAT (existing flow) - Acme Returns dial-in cccccccc"
+MINE = "aaaaaaaa-0000-4000-8000-0000000000c8"
+SHARED_KEPT = {"trunk": "ok", "did_pool": "ok", "evaluation_schema": "ok", **EXISTING_FLOWS_KEPT}
+
+
+def _stopped_at_the_route(folder, route_answer):
+    """An enable whose bundled route create stops on the division permission, then this tool's
+    own create answers `route_answer`."""
+    stop = _applied(
+        "call_route", NO_PERMISSION, ids=EXISTING_IDS, names=EXISTING_NAMES, **EXISTING_FLOWS_KEPT
+    )
+    runs = [_dry(ids=EXISTING_IDS, names=EXISTING_NAMES, **EXISTING_FLOWS_KEPT), stop]
+    return _fake(
+        folder, {**ENABLE_EXISTING, (MAIN, "dialin-setup"): runs, CREATE_ROUTE: route_answer}
+    )
+
+
+def _first_run(folder, root, tmp_path, route_answer):
+    fake = _stopped_at_the_route(folder, route_answer)
+    project, _ = _enable(_project(), fake, root, folder, tmp_path, org=_org(), **LINE)
+    return project, fake
+
+
+def _resumed_on(project, folder, root, tmp_path, live, route_id: str, route_name: str):
+    """voice-enable again, the bundled setup now planning the route `route_id` as this one's
+    (reuse), as it does for any route into the same inbound flow for the number."""
+    ids = {**EXISTING_IDS, CALL_ROUTE: route_id}
+    names = {**EXISTING_NAMES, CALL_ROUTE: route_name}
+    runs = [
+        _dry(ids=ids, names=names, **SHARED_KEPT, call_route="reuse"),
+        _applied(ids=ids, names=names, **SHARED_KEPT, call_route="reuse"),
+    ]
+    fake = _fake(folder, {**ENABLE_EXISTING, (MAIN, "dialin-setup"): runs}, live)
+    resumed, _ = _enable(project, fake, root, folder, tmp_path, org=_org(), **LINE)
+    return resumed, fake
+
+
+def test_another_folders_route_into_the_same_inbound_flow_is_never_taken_for_made_here(
+    tmp_path, folder, root
+):
+    # Arrange: this tool's route create answers a failure
+    refused = {"ok": False, "error": {"message": "missing routing:callRoute:add there too"}}
+    project, first = _first_run(folder, root, tmp_path, refused)
+    live = {**first.live.objects, THEIRS: {"name": THEIR_NAME}}  # another folder's route since
+
+    # Act: resumed, the bundled setup takes the other folder's route for this one's
+    resumed, fake = _resumed_on(project, folder, root, tmp_path, live, THEIRS, THEIR_NAME)
+    after, _ = _cleanup(resumed, fake, folder, tmp_path)
+
+    # Assert: a create that answered a failure made nothing, and the route found is not ours
+    assert CALL_ROUTE not in project.records[-1].evidence["created"]
+    record = resumed.records[-1]
+    assert record.evidence["objects"][CALL_ROUTE] == THEIRS
+    assert CALL_ROUTE not in record.evidence["created"]
+    assert THEIRS not in voice_state.owned(resumed, "test")
+    assert THEIRS not in _deleted_ids(fake) and THEIRS in fake.live.objects
+    assert after.records[-1].status == "pass"
+
+
+def test_a_route_an_older_record_says_was_made_unfound_is_not_credited_to_another(
+    tmp_path, folder, root
+):
+    # Arrange: a failed setup written before this fix: the route counted as made, with no id and
+    # nothing of what its create answered
+    project, first = _first_run(folder, root, tmp_path, {"ok": False, "error": {"message": "x"}})
+    evidence = {**project.records[-1].evidence, "created": [TRUNK, DID_POOL, SCHEMA, CALL_ROUTE]}
+    older = _record(_project(), voice_setup.VOICE_SETUP_STAGE, status="fail", **evidence)
+    live = {**first.live.objects, THEIRS: {"name": THEIR_NAME}}
+
+    # Act
+    resumed, _ = _resumed_on(older, folder, root, tmp_path, live, THEIRS, THEIR_NAME)
+
+    # Assert
+    assert CALL_ROUTE not in resumed.records[-1].evidence["created"]
+    assert THEIRS not in voice_state.owned(resumed, "test")
+
+
+def test_the_route_this_tool_made_is_credited_when_a_later_run_finds_it(tmp_path, folder, root):
+    # Arrange: this tool's create made the route, and the org never listed it in that run
+    made = {"ok": True, "dryRun": False, "response": {"id": MINE, "name": EXISTING_ROUTE}}
+    project, first = _first_run(folder, root, tmp_path, made)
+    live = {**first.live.objects, MINE: {"name": EXISTING_ROUTE}}
+
+    # Act: resumed, the bundled setup finds it
+    resumed, _ = _resumed_on(project, folder, root, tmp_path, live, MINE, EXISTING_ROUTE)
+
+    # Assert
+    assert project.records[-1].evidence["routeMade"] == {"id": MINE, "name": EXISTING_ROUTE}
+    assert CALL_ROUTE in resumed.records[-1].evidence["created"]
+    assert MINE in voice_state.owned(resumed, "test")
+
+
+def test_the_route_this_tool_made_does_not_lend_its_credit_to_another_found_later(
+    tmp_path, folder, root
+):
+    made = {"ok": True, "dryRun": False, "response": {"id": MINE, "name": EXISTING_ROUTE}}
+    project, first = _first_run(folder, root, tmp_path, made)
+    live = {**first.live.objects, MINE: {"name": EXISTING_ROUTE}, THEIRS: {"name": THEIR_NAME}}
+
+    resumed, _ = _resumed_on(project, folder, root, tmp_path, live, THEIRS, THEIR_NAME)
+
+    assert CALL_ROUTE not in resumed.records[-1].evidence["created"]
+    assert THEIRS not in voice_state.owned(resumed, "test")
+
+
 def test_a_flow_the_apply_made_under_your_flows_name_is_recorded_as_made_and_the_setup_fails(
     tmp_path, folder, root
 ):
@@ -710,6 +852,38 @@ def test_a_cleanup_that_refuses_leaves_config_json_naming_the_flows_again(tmp_pa
         _cleanup(project, fake, folder, tmp_path)
 
     # Assert: nothing deleted, and voice testing can go on (gc-check reads both ids)
+    genesys = _config(folder)["genesys"]
+    assert genesys["inbound_flow"]["id"] == MAIN_LINE["id"]
+    assert genesys["bot_flow"]["id"] == OWN_BOT["id"]
+    assert _deleted_ids(fake) == set()
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, OSError])
+def test_a_cleanup_stopped_part_way_through_its_configs_puts_the_flow_ids_back(
+    tmp_path, folder, root, monkeypatch, stop
+):
+    # Arrange: two keys through the same flow; orders' config.json is hidden first, then the one
+    # rebuilt for returns (whose file is gone) stops the cleanup: an interrupt, or a fault
+    project, fake = _enabled(folder, root, tmp_path)
+    both = _set_up(
+        project.with_ava("returns", "Acme Returns"),
+        ava="returns",
+        created=EXISTING_CREATED,
+        objects=EXISTING_IDS,
+        names=EXISTING_NAMES,
+        line=EXISTING_LINE,
+    )
+
+    def stopped(*args, **kwargs):
+        raise stop("stopped while rebuilding returns' config.json")
+
+    monkeypatch.setattr(voice_teardown, "_rebuild", stopped)
+
+    # Act
+    with pytest.raises(stop):
+        _cleanup(both, fake, folder, tmp_path)
+
+    # Assert: nothing deleted, and orders' config.json names both flows again
     genesys = _config(folder)["genesys"]
     assert genesys["inbound_flow"]["id"] == MAIN_LINE["id"]
     assert genesys["bot_flow"]["id"] == OWN_BOT["id"]

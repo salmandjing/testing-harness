@@ -88,6 +88,8 @@ class _Outcome:
     # what stopped the apply or its check (an interrupt, a terminate or a hang-up, a fault): it is
     # recorded with what was created, then raised as Stopped
     stopped: BaseException | None = None
+    # the call route a create of this run made: {"id": the id it answered or None, "name"}
+    route: dict | None = None
 
 
 @dataclass
@@ -95,7 +97,7 @@ class _Applied:
     """What the apply has done so far, kept as it goes, so a stop keeps it too."""
 
     answers: list[dict] = field(default_factory=list)
-    route_made: bool = False  # this run sent its own create of the call route
+    route: dict | None = None  # the call route this tool's own create made (voice_retry)
 
 
 def enable(
@@ -225,8 +227,8 @@ def _provision(
     saved = {k for k, action in actions.items() if action == "create" and after[k] != before[k]}
     saved = {key for key in saved if after[key]}
     existed = {key for key, action in actions.items() if action != "create"}
-    created = (saved | _created(done.answers, done.route_made)) - existed
-    return _Outcome(reason, frozenset(created), stop)
+    created = (saved | _created(done.answers, done.route is not None)) - existed
+    return _Outcome(reason, frozenset(created), stop, done.route or _bundled_route(done.answers))
 
 
 def refusal(planned: dict, line: dict | None, inputs: Mapping | None) -> str | None:
@@ -346,10 +348,10 @@ def _apply(cli, slug: str, folder: Path, division_id: str, sleep, done: _Applied
                 continue
             inbound = _inbound(answer, folder)
             where = division_id or _flow_division(cli, inbound)
-            sent, why = voice_retry.create_route(
+            made, why = voice_retry.create_route(
                 cli, stop, answer, inbound, where, _planned_route(folder)
             )
-            done.route_made = done.route_made or sent
+            done.route = done.route or made
             why = why or voice_retry.wait_listed(cli, slug, sleep)
             if why is not None:
                 return why
@@ -432,11 +434,50 @@ def _created(answers: list[dict], route_made: bool) -> set[str]:
         for step in answer.get("steps") or []:
             if not isinstance(step, dict) or step.get("action") != "create":
                 continue
-            key, result = STEPS.get(step.get("step")), step.get("result")
-            unlisted = result == "failed" and str(step.get("reason") or "").startswith("applied")
-            if key and (result == "created" or unlisted):
+            key = STEPS.get(step.get("step"))
+            if key and _applied_create(step):
                 made.add(key)
     return made
+
+
+def _applied_create(step: dict) -> bool:
+    """Whether a create step of an apply answer wrote to the org: made, or made and not listed
+    yet."""
+    result = step.get("result")
+    unlisted = result == "failed" and str(step.get("reason") or "").startswith("applied")
+    return result == "created" or unlisted
+
+
+def _bundled_route(answers: list[dict]) -> dict | None:
+    """The call route the bundled apply's own create made, as its step names it (with its id once
+    the bundle found it), or None when no create of it applied."""
+    steps = [step for answer in answers for step in answer.get("steps") or []]
+    made = [
+        step
+        for step in steps
+        if isinstance(step, dict) and step.get("step") == "call_route"
+        if step.get("action") == "create" and _applied_create(step)
+    ]
+    if not made:
+        return None
+    return {"id": made[-1].get("id") or None, "name": made[-1].get("name")}
+
+
+def _route_made(route_id: str, route_name: str | None, made: list[dict]) -> bool:
+    """Whether the call route config.json names is one a create of this AVA's setups made: by the
+    id that create answered, or, for one that answered none, by the name it was made under."""
+    return any(
+        route.get("id") == route_id if route.get("id") else route.get("name") == route_name
+        for route in made
+        if route.get("id") or route.get("name")
+    )
+
+
+def _routes_recorded(project: Project, ava: str, org: str) -> list[dict]:
+    """The call routes the AVA's earlier setups since its last voice cleanup recorded a create of
+    (`routeMade`): a record with none credits no route found later."""
+    setups = voice_state.set_up(project, org).get(ava, [])
+    return [dict(made) for s in setups if isinstance(made := s.evidence.get("routeMade"), dict)]
 
 
 def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outcome):
@@ -450,6 +491,12 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
     mine = {key for key in outcome.created | earlier if ids[key] != yours.get(key, "")}
     # A flow config.json now names in place of yours is one the apply made (_strayed).
     mine |= {key for key, flow_id in yours.items() if ids[key] and ids[key] != flow_id}
+    # The bundled setup takes any route into the same inbound flow for the number as its own
+    # (dialin-setup.js planRoute): the route is this setup's only when a create of it made it.
+    routes = [*_routes_recorded(project, ava, session.org), outcome.route]
+    route_name = voice_config.object_names(config)[CALL_ROUTE]
+    if ids[CALL_ROUTE] and not _route_made(ids[CALL_ROUTE], route_name, [r for r in routes if r]):
+        mine -= {CALL_ROUTE}
     ours = voice_state.owned(project, session.org) | {ids[k] for k in mine if ids[k]}
     ours -= set(yours.values())
     reused = {key for key in OBJECTS if ids[key] and ids[key] not in ours}
@@ -474,6 +521,7 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         "objects": ids,
         "names": names,
         "created": [key for key in OBJECTS if key in mine],
+        **({"routeMade": dict(outcome.route)} if outcome.route else {}),
         **({"line": dict(line)} if yours else {}),
         **({"startValues": _start_values(facts)} if facts.get("inputs") else {}),
         **({"speech": dict(facts["speech"])} if facts.get("speech") else {}),

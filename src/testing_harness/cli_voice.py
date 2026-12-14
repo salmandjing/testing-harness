@@ -503,7 +503,7 @@ def _enable(ctx: Context) -> int:
             site=ctx.args.site,
             **line,
         )
-        print("\n".join(lines))
+        print("\n".join([*lines, voice_test.BYOC_MINUTES]))
         return EXIT_OK if ready else EXIT_FAILED
 
     def work(project: Project) -> Project:

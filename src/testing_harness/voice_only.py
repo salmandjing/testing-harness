@@ -134,10 +134,12 @@ def name(
     (voice_language: the one named before when None, else en-US), placing or answering calls as
     `direction` says (DIRECTIONS: the one named before when None, else inbound). Reads the org
     and writes nothing there. Refused for an AVA with no ProductionReady version (a call reaches
-    that version, and this tool never publishes an AVA), and for another language while its test
-    line is up from the template (its flows were made in the one named before)."""
+    that version, and this tool never publishes an AVA), for another language while its test
+    line is up from the template (its flows were made in the one named before), and for another
+    AVA than the one the key's test line was made for while that line may be in the org: a
+    setup since its last cleanup, passed or failed, recorded something of it."""
     earlier = target(project, ava, session.org) if ava in project.avas else None
-    on = voice_state.enabled(project, ava, session.org) if ava in project.avas else None
+    up = ava in project.avas and voice_state.line(project, ava, session.org) is not None
     spoken = _language(language, earlier)
     was = voice_language.held(earlier.evidence) if earlier is not None else spoken
     if spoken != was and _template_line_up(project, ava, session.org):
@@ -147,11 +149,11 @@ def name(
             f"the line down first (voice-cleanup --ava {ava} --line-only keeps the shared "
             "objects), then name the language again and enable. Nothing was changed."
         )
-    if earlier is not None and on is not None and earlier.evidence.get("agentId") != agent_id:
+    if earlier is not None and up and earlier.evidence.get("agentId") != agent_id:
         # the test line was made for the AVA named first: its bot flow calls that one
         raise VoiceRefused(
             f"{ava} names {earlier.evidence.get('agentName')} ({earlier.evidence.get('agentId')}) "
-            f"and voice testing is on for it in {session.org}: its test line calls that AVA, so "
+            f"and its test line in {session.org} was made for that AVA: the line calls it, so "
             f"pointing {ava} at another would test the wrong one. Use another key for the other "
             f"AVA, or turn voice testing off first (voice-cleanup --ava {ava}). Nothing was "
             "changed."

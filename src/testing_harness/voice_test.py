@@ -104,6 +104,11 @@ CAP_FORM = (
 FIGURES = (
     "Figures are call seconds and token counts at list prices: the OpenAI dashboard has the bill."
 )
+# The org's side of a test call, in no figure here: said by the scan (cli_voice) and the estimate.
+BYOC_MINUTES = (
+    "Each test call's minutes run over this org's BYOC Cloud and may be billed by Genesys: no "
+    "figure of a voice test's cost counts them. Check your agreement."
+)
 COPY_STEP = "copying the recordings"  # the step after the paid part, as an interrupt names it
 CAP_MEANS = (
     "--max-usd is the most you agree to spend on this run: the run is cut and its judging stopped "
@@ -150,7 +155,7 @@ def estimate_lines(
     scenarios, calls = _count(len(plan.scenarios), "scenario"), _count(len(plan.calls), "call")
     lines.append(f"{scenarios} x {_count(attempts, 'attempt')} = {calls}")
     lines += _offered_lines(plan)
-    lines += [*guess.lines, *([stale] if stale else []), FIGURES]
+    lines += [*guess.lines, *([stale] if stale else []), BYOC_MINUTES, FIGURES]
     lines.append(voice_spent.project_line(project, today, ava=ava, org=org))
     lines += voice_unrecorded.said(project, ava, workspace)
     command = f"voice-test --ava {ava} --org {org} --max-usd <cap>"

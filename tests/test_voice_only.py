@@ -218,6 +218,46 @@ def test_a_key_cannot_be_pointed_at_another_ava_while_its_test_line_is_on(tmp_pa
     voice_only.name(on, "appointments", session, AGENT, at=AT)  # the same AVA again is fine
 
 
+def _after_setup(named, session, *, passed: bool, evidence: dict):
+    after, _ = voice_state.append(
+        named,
+        "appointments",
+        session,
+        at=AT,
+        stage=voice_state.VOICE_SETUP_STAGE,
+        passed=passed,
+        evidence=evidence,
+    )
+    return after
+
+
+def test_a_failed_setup_that_made_part_of_the_line_holds_the_key_to_its_ava(tmp_path):
+    # Arrange: a setup that failed after it made the bot flow, which calls the AVA named first
+    named = _named(tmp_path)
+    session = _session(_org(), tmp_path)
+    failed = _after_setup(
+        named, session, passed=False, evidence={"objects": {"botFlow": "f-1"}, "created": []}
+    )
+    other = "cccccccc-0000-4000-8000-0000000000c1"
+
+    # Act, Assert
+    with pytest.raises(VoiceRefused, match="was made for that AVA"):
+        voice_only.name(failed, "appointments", session, other, at=AT)
+
+
+def test_a_setup_that_made_nothing_leaves_the_key_free_to_name_another_ava(tmp_path):
+    named = _named(tmp_path)
+    session = _session(_org(), tmp_path)
+    refused = _after_setup(
+        named, session, passed=False, evidence={"objects": {"botFlow": None}, "created": []}
+    )
+    other = "cccccccc-0000-4000-8000-0000000000c1"
+
+    after, _ = voice_only.name(refused, "appointments", session, other, at=AT)
+
+    assert voice_only.target(after, "appointments", "test").evidence["agentId"] == other
+
+
 # --- the golden test set ------------------------------------------------------------------------
 
 

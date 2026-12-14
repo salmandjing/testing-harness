@@ -71,7 +71,16 @@ from voice_kit import (
     node_ready,
 )
 
-from testing_harness import cli_voice, voice_cli, voice_setup, voice_state, voice_stops
+from testing_harness import (
+    cli_voice,
+    voice_cli,
+    voice_config,
+    voice_retry,
+    voice_setup,
+    voice_state,
+    voice_stops,
+    voice_test,
+)
 from testing_harness.project import Org
 from testing_harness.voice_cli import MAIN, VoiceCliError, VoiceRefused
 
@@ -154,6 +163,7 @@ READY_SCAN = [
     "voice-reuse names which of these the org already has: enabling reuses those.",
     "The AVA and its own line are not changed.",
     "Both sides of every test call are recorded in this org.",
+    voice_test.BYOC_MINUTES,
 ]
 
 
@@ -195,6 +205,7 @@ def test_the_scan_names_each_missing_thing_in_one_pass(tmp_path, folder, root, m
     )
     assert len(missing) == 4
     assert not any(line.startswith("Enabling would create") for line in lines)  # no AVA yet
+    assert lines[-1] == voice_test.BYOC_MINUTES  # the BYOC Cloud's minutes, even when not ready
     assert (MAIN, "doctor") not in fake.commands()  # no key: nothing to ask OpenAI
 
 
@@ -501,6 +512,53 @@ def test_the_call_route_permission_stop_creates_the_route_in_the_flows_division(
     assert len(fake.args_of(MAIN, "dialin-setup")) == 4 and waits == [10]
     record = after.records[-1]
     assert record.status == "pass" and CALL_ROUTE in record.evidence["created"]
+    # what the create answered is kept: a later run credits the route by it, never another
+    assert record.evidence["routeMade"] == {"id": IDS[CALL_ROUTE], "name": NAMES[CALL_ROUTE]}
+
+
+def _route_stop_named(name: str) -> dict:
+    """An apply stopped at the call route for the division permission, its step naming the route
+    the bundled setup planned: the name config.json plans, or, when the org already holds a route
+    of that name, the bundle's own (dialin-setup.js planRoute)."""
+    stop = _applied("call_route", NO_PERMISSION)
+    for step in stop["steps"]:
+        if step["step"] == "call_route":
+            step["name"] = name
+    return stop
+
+
+def _route_named(folder, tmp_path, root, stop_name: str) -> str:
+    """The name this tool's own create of the call route sends, after a stop naming `stop_name`."""
+    listed = _dry(**dict.fromkeys(BEFORE_ROUTE, "ok"), call_route="reuse")
+    runs = [_dry(), _route_stop_named(stop_name), listed, _applied(**EVERY_STEP_KEPT)]
+    fake = _fake(folder, {**ENABLE, (MAIN, "dialin-setup"): runs, CREATE_ROUTE: ROUTE_MADE})
+    after, _ = _enable(_project(), fake, root, folder, tmp_path, [])
+    assert after.records[-1].status == "pass"
+    [route] = fake.args_of(*CREATE_ROUTE)
+    return route[route.index("--name") + 1]
+
+
+def test_the_route_is_created_under_the_name_config_json_plans(tmp_path, folder, root):
+    assert _route_named(folder, tmp_path, root, NAMES[CALL_ROUTE]) == NAMES[CALL_ROUTE]
+
+
+def test_a_route_whose_planned_name_the_org_holds_takes_the_numbers_last_four_digits(
+    tmp_path, folder, root
+):
+    # Arrange: the org already holds the planned name, so the bundled setup fell back to its
+    # default name for the AVA
+    default = voice_config.planned_names(AVA_NAME)[CALL_ROUTE]
+
+    # Act
+    named = _route_named(folder, tmp_path, root, default)
+
+    # Assert: the planned name with the number's last four digits, as the bundle names its own
+    assert named == f"{NAMES[CALL_ROUTE]} {NUMBER[-4:]}"
+
+
+def test_with_no_planned_name_readable_the_route_takes_the_stopped_steps_name():
+    assert voice_retry.route_name(None, "Voice UAT - X dial-in", NUMBER) == "Voice UAT - X dial-in"
+    assert voice_retry.route_name("Planned", "Other", None) == "Planned"
 
 
 def test_a_route_that_cannot_be_created_in_the_division_either_is_a_recorded_fail(
@@ -513,8 +571,10 @@ def test_a_route_that_cannot_be_created_in_the_division_either_is_a_recorded_fai
     reason = after.records[-1].evidence["reason"]
     assert reason.startswith(f"Call route (dial-in number to the inbound flow): {NO_PERMISSION}")
     assert "missing routing:callRoute:add there too" in reason
-    # The create was sent and did not say it was a dry run: the route may exist, so it counts.
-    assert CALL_ROUTE in after.records[-1].evidence["created"]
+    # The create answered that it failed: it made nothing, so nothing is counted, and a route a
+    # later run finds is never taken for this one's.
+    assert CALL_ROUTE not in after.records[-1].evidence["created"]
+    assert "routeMade" not in after.records[-1].evidence
 
 
 def test_a_route_create_that_answers_as_a_dry_run_is_not_counted(tmp_path, folder, root):

@@ -76,24 +76,39 @@ def create_route(
     inbound: str | None,
     division_id: str,
     planned: str | None = None,
-) -> tuple[bool, str | None]:
-    """The call route in the flows' division: (whether the create was sent,
-    so the route counts as this run's unless it answered as a dry run; None once made, else the
-    reason the setup stops, naming that this create failed too)."""
-    # the name config.json plans for the route (the one the scan printed and the bundled setup
-    # looks for), before the stopped step's own: that one is the bundle's default for the AVA,
-    # which a second line for the same AVA already holds
-    number, name = answer.get("dial_in_number"), planned or stop.get("name")
+) -> tuple[dict | None, str | None]:
+    """The call route in the flows' division: (the route this create made, {"id": the id its
+    answer holds, else None, "name": the name it was created under}, or None when it made none: a
+    create that answered a failure, or as a dry run, made nothing; None once made, else the reason
+    the setup stops, naming that this create failed too). Named as route_name says. Only the id or
+    the name kept here makes a route found later this one's."""
+    number = answer.get("dial_in_number")
+    name = route_name(planned, stop.get("name"), number)
     if not (inbound and number and name and division_id):
-        return False, _failed_too(stop, "the route's name, number or inbound flow is not known")
+        return None, _failed_too(stop, "the route's name, number or inbound flow is not known")
     made = cli.run(
         "gc-call-routing", "create-route", "--name", name, "--flow-id", inbound,
         "--set-dnis", number, "--division-id", division_id, "--confirm-apply",
     )  # fmt: skip
-    sent = made.get("dryRun") is not True
     if made.get("ok") and made.get("dryRun") is False:
-        return sent, None
-    return sent, _failed_too(stop, said(made))
+        response = made.get("response") if isinstance(made.get("response"), dict) else {}
+        return {"id": str(response["id"]) if response.get("id") else None, "name": name}, None
+    return None, _failed_too(stop, said(made))
+
+
+def route_name(planned: str | None, stopped_as: str | None, number: str | None) -> str | None:
+    """The name this tool creates the call route under: the one config.json plans (the scan
+    printed it; the stopped step's own is the bundle's default for the AVA, which a second line
+    for the same AVA already holds). The bundled setup names its step otherwise only when the org
+    already holds a route of the planned name: it then falls back to its default for the AVA, or,
+    when the plan was that default, adds the number's last four digits (dialin-setup.js
+    planRoute). So a planned name the org holds gets those four digits too, as the bundle's own
+    rule. With no plan readable, the stopped step's name."""
+    if not planned:
+        return stopped_as
+    if stopped_as in (None, planned) or not number:
+        return planned
+    return f"{planned} {str(number)[-4:]}"
 
 
 def _failed_too(stop: dict, why: str) -> str:

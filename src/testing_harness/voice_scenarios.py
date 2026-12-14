@@ -338,19 +338,31 @@ def _script(scenario: Scenario) -> tuple[str, str, list[str], list[dict]]:
             if place != opening:
                 beats.append(f"Say: {turn}")
             continue
+        answers = turn.after_turn or place + 1  # the agent turn the event is sent after
         if place < opening:
-            when = KEYS_FIRST_WHEN.format(turn=place + 1)
+            when = KEYS_FIRST_WHEN.format(turn=answers)
         else:
             number = len(events) - opening + 1
             beats.append(KEYS_BEAT.format(number=number))
             when = KEYS_WHEN.format(number=number)
         event = {"type": "dtmf", "when": when, "digits": turn.digits}
-        events.append({**event, "on_agent_turn": turn.after_turn or place + 1})
+        events.append({**event, "on_agent_turn": answers})
     situation = SCENARIO_BRIEF
     if opening:
-        turns = "first turn" if opening == 1 else f"first {opening} turns"
-        situation = f"{SCENARIO_BRIEF} {KEYS_FIRST.format(turns=turns)}"
+        first = [event["on_agent_turn"] for event in events[:opening]]
+        situation = f"{SCENARIO_BRIEF} {KEYS_FIRST.format(turns=_turns_named(first))}"
     return scenario.turns[opening], situation, beats, events
+
+
+def _turns_named(turns: list[int]) -> str:
+    """The agent turns keys before the opening line answer, as the caller is told them: "first
+    turn" or "first 2 turns" when they are the first ones in order, else "turn 3" or "turns 2 and
+    4"."""
+    if turns == list(range(1, len(turns) + 1)):
+        return "first turn" if len(turns) == 1 else f"first {len(turns)} turns"
+    if len(turns) == 1:
+        return f"turn {turns[0]}"
+    return f"turns {', '.join(map(str, turns[:-1]))} and {turns[-1]}"
 
 
 def convert(

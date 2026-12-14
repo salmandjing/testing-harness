@@ -279,6 +279,38 @@ def test_two_keys_steps_first_both_come_before_the_opening_line():
     assert "answers the agent's first 2 turns for you" in uat["scenario"]
 
 
+def test_keys_before_the_opening_line_say_the_turn_their_after_turn_names():
+    # Arrange: a flow greets, then plays a menu before the AVA: the menu is the second turn heard
+    data = _with_caller({"keys": "2", "afterTurn": 2}, "Hi, I need my next appointment.")
+
+    # Act
+    uat = _first(data)
+
+    # Assert: what the caller is told is when the keys are sent
+    [event] = uat["voice_events"]
+    assert event["on_agent_turn"] == 2
+    assert event["when"] == "in answer to the agent's turn 2, before your opening line"
+    assert (
+        "Your phone keypad answers the agent's turn 2 for you, before you speak"
+        in (uat["scenario"])
+    )
+
+
+def test_several_keys_before_the_opening_line_name_each_turn_they_answer():
+    uat = _first(
+        _with_caller(
+            {"keys": "2", "afterTurn": 2}, {"keys": "1", "afterTurn": 4}, "Hello.", "Moreno"
+        )
+    )
+
+    events = uat["voice_events"]
+    assert [(e["on_agent_turn"], e["when"]) for e in events] == [
+        (2, "in answer to the agent's turn 2, before your opening line"),
+        (4, "in answer to the agent's turn 4, before your opening line"),
+    ]
+    assert "answers the agent's turns 2 and 4 for you, before you speak" in uat["scenario"]
+
+
 def test_keys_as_the_last_step_end_the_script_on_a_silent_beat():
     uat = _first(_with_caller("Hello.", {"keys": MEMBER}))
 
