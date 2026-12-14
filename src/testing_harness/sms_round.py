@@ -81,6 +81,8 @@ def open_round(
         sms_plan.refuse_scripted(plan)
     sms_only.check_current(project, ava, session)
     sms_flows.check_current(project, ava, session, setup)
+    tested = sms_flows.aimed(project, ava, session.org)
+    version_said, calls = sms_flows.version_lines(session, setup, tested, plan.version)
     mode = SCRIPTED if scripted else PLAYED
     org = session.org
     round_id = sms_files.next_round(folder, ava)
@@ -138,12 +140,13 @@ def open_round(
         "integrationId": setup["integration"]["id"],
         "flowId": (setup.get("flow") or {}).get("id"),
         "botFlowId": setup["botFlow"]["id"],
+        "botFlowCalls": calls,
         "turnLimit": TURN_LIMIT,
         "scenarios": [i.scenario.id for i in plan.items],
         "conversations": conversations,
     }
     sms_files.save(sms_files.round_dir(folder, ava, round_id) / sms_files.PLAN, held)
-    return _said(held, folder, commands)
+    return _said(held, folder, commands, version_said)
 
 
 def _customer_brief(brief, *, persona_kind: str | None, **kw) -> str:
@@ -151,7 +154,7 @@ def _customer_brief(brief, *, persona_kind: str | None, **kw) -> str:
     return customer_brief(brief, persona_kind=persona_kind, **kw)
 
 
-def _said(plan: dict, folder: Path, commands: Commands) -> list[str]:
+def _said(plan: dict, folder: Path, commands: Commands, version_said: list[str]) -> list[str]:
     ava, org, round_id, mode = plan["ava"], plan["org"], plan["round"], plan["mode"]
     count = len(plan["conversations"])
     scenarios, attempts = len(plan["scenarios"]), plan["attempts"]
@@ -163,6 +166,7 @@ def _said(plan: dict, folder: Path, commands: Commands) -> list[str]:
         f"{'' if count == 1 else 's'} ({scenarios} scenario{'' if scenarios == 1 else 's'} x "
         f"{attempts} attempt{'' if attempts == 1 else 's'}{critical}), {plan['agent']} version "
         f"{plan['version']}",
+        *version_said,
         f"  plan: {folder / sms_files.FOLDER / ava / round_id / sms_files.PLAN}",
     ]
     for held in plan["conversations"]:

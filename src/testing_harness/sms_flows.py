@@ -18,7 +18,7 @@ import json
 import re
 from collections.abc import Iterator, Mapping
 
-from testing_harness import sms_only, sms_state
+from testing_harness import sms_only, sms_state, sms_versions
 from testing_harness.harness.client import HarnessError
 from testing_harness.org.sms_names import SMS_PREFIX
 from testing_harness.project import Project
@@ -254,6 +254,63 @@ def bot_check(project: Project, session: Session, ava: str, named: str | None) -
         "used as it is"
     )
     return True, said, {"botFlow": held, "botFlowNamed": True}
+
+
+def pinned(configuration: Mapping, agent_id: str) -> list[str]:
+    """The AVA versions a bot flow version's Call Agentic Virtual Agent actions name for
+    `agent_id`, each once, in order: a bot flow calls the exact version it names, never the AVA's
+    latest, until it is published again with another."""
+    seen: list[str] = []
+    for action in _actions(configuration):
+        if action.get("__type") != _CALLS_AVA:
+            continue
+        if str(action.get("agenticVirtualAgentId") or "") != agent_id:
+            continue
+        version = str(action.get("agenticVirtualAgentVersion") or "").strip()
+        if version and version not in seen:
+            seen.append(version)
+    return seen
+
+
+def version_lines(
+    session: Session, setup_evidence: Mapping, tested: tuple[str | None, str], latest: str
+) -> tuple[list[str], list[str]]:
+    """What sms-round says of the AVA version the texts will reach, and the versions the bot
+    flow's published version names: a warning when that is not `latest` (the AVA's latest
+    ProductionReady version), so a round never tests an older version unawares. Two reads;
+    nothing written, and a round is never refused for it."""
+    agent_id, agent = tested
+    bot = setup_evidence.get("botFlow") or {}
+    named = f"the bot flow {bot.get('name')}"
+    try:
+        flow = session.invoke("get_flow", {"flowId": bot.get("id")})
+        published = str(flow.get("publishedVersion") or "") if isinstance(flow, Mapping) else ""
+        got = session.invoke(
+            "get_flow_configuration", {"flowId": bot.get("id"), "version": published or None}
+        )
+    except HarnessError as exc:
+        return [
+            f"  which version of {agent} {named} calls could not be read ({exc}); the read-back "
+            "says which version the texts reached"
+        ], []
+    held = got.get("configuration") if isinstance(got, Mapping) else None
+    calls = pinned(held, agent_id) if isinstance(held, Mapping) and agent_id else []
+    if not calls:
+        return [
+            f"  {named} names no version of {agent}; the read-back says which version the texts "
+            "reached"
+        ], []
+    said = sms_versions.label(None, dict.fromkeys(calls, 1)) or ""
+    where = f"{named} (published {published})" if published else named
+    if [sms_versions.same(v) for v in calls] == [sms_versions.same(latest)]:
+        return [
+            f"  {where} calls {agent} version {said}, its latest ProductionReady version"
+        ], calls
+    return [
+        f"  warning: {where} calls {agent} version {said}, not {latest}, its latest "
+        f"ProductionReady version: these texts test {said}. To test {latest}, the bot flow's "
+        f"owner republishes it with its Call Agentic Virtual Agent actions on {latest}."
+    ], calls
 
 
 def calls_problem(

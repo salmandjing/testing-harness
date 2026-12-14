@@ -100,6 +100,7 @@ class FakeSmsOrg:
             },
         }
         self.calls_ava = {BOT: [{"id": TARGET, "name": TARGET_NAME}]}
+        self.configuration_error: str | None = None  # get_flow_configuration fails with it
         self.integrations: dict[str, dict] = {}
         self.conversations: dict[str, dict] = {}
         self.by_customer: dict[str, str] = {}
@@ -153,9 +154,12 @@ class FakeSmsOrg:
                 "__type": "CallAgenticVirtualAgentAction",
                 "agenticVirtualAgentId": a["id"],
                 "agenticVirtualAgentName": a["name"],
+                **({"agenticVirtualAgentVersion": a["version"]} if "version" in a else {}),
             }
             for a in self.calls_ava.get(args["flowId"], [])
         ]
+        if self.configuration_error:
+            raise _gone(self.configuration_error)
         return {"configuration": {"states": [{"actions": actions}]}}
 
     def list_open_messaging_integrations(self, args):

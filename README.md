@@ -453,6 +453,11 @@ before anything is written; `--input` is for a digital bot flow only, and neithe
 at a time (`sms-turn`, then `sms-close`), adapting to what the AVA asks. With Claude Code,
 `/sms-test` walks you through either mode, customers and judges included.
 
+A bot flow's Call Agentic Virtual Agent actions name one exact AVA version, so a newly published
+version reaches texts only once the bot flow is published again with it. Before any text goes
+out, `sms-round` reads which version the bot flow calls and warns when it is older than the
+AVA's latest ProductionReady version; the reports then name the version the texts reached.
+
 ## What stays on your machine
 
 Everything under `projects/`: the project record, credentials files, the calls the Monitor kept

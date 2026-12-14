@@ -17,6 +17,7 @@ from sms_fakes import (
     END_ON,
     HAND_OFF_ON,
     REPLY,
+    TARGET,
     FakeSmsOrg,
     bare,
     keep_golden,
@@ -25,7 +26,7 @@ from sms_fakes import (
     session,
     set_up,
 )
-from testing_harness import sms_caller, sms_files, sms_play, sms_round
+from testing_harness import sms_caller, sms_files, sms_flows, sms_play, sms_round
 from testing_harness.sms_state import SmsRefused
 
 SAYS = {"says": "Friday"}
@@ -413,3 +414,62 @@ def test_a_card_number_in_the_golden_test_set_is_refused_without_naming_it(tmp_p
         env.open()
     assert "1111" not in str(refused.value)
     assert sms_files.rounds(env.folder, "orders") == []
+
+
+# --- which AVA version the bot flow calls -------------------------------------------------------
+
+
+def _pinned(env, version):
+    env.org.calls_ava[BOT] = [{**a, "version": version} for a in env.org.calls_ava[BOT]]
+
+
+def test_a_bot_flow_that_calls_an_older_version_is_warned_of_before_any_text(tmp_path):
+    # Arrange: the AVA's latest ProductionReady version is 3.0; the bot flow names 2.0
+    env = Env(tmp_path)
+    _pinned(env, "2.0")
+
+    # Act
+    text = "\n".join(env.open())
+
+    # Assert
+    assert (
+        "warning: the bot flow Northwind Concierge Bot (published 2.0) calls Northwind Concierge "
+        "version 2.0, not 3.0, its latest ProductionReady version: these texts test 2.0. To test "
+        "3.0, the bot flow's owner republishes it with its Call Agentic Virtual Agent actions on "
+        "3.0."
+    ) in text
+    assert env.plan()["botFlowCalls"] == ["2.0"]
+    assert env.org.writes() == []
+
+
+def test_a_bot_flow_that_calls_the_latest_version_says_so(tmp_path):
+    # Arrange
+    env = Env(tmp_path)
+    _pinned(env, "3")  # written another way, the same version
+
+    # Act
+    text = "\n".join(env.open())
+
+    # Assert
+    assert "calls Northwind Concierge version 3, its latest ProductionReady version" in text
+    assert "warning:" not in text
+
+
+def test_a_bot_flow_whose_version_cannot_be_read_is_said_and_never_assumed(tmp_path):
+    # Arrange
+    env = Env(tmp_path)
+    env.org.configuration_error = "configuration unavailable"
+    setup = {"botFlow": {"id": BOT, "name": "Northwind Concierge Bot"}}
+
+    # Act
+    lines, calls = sms_flows.version_lines(
+        env.session(), setup, (TARGET, "Northwind Concierge"), "3.0"
+    )
+
+    # Assert
+    assert calls == []
+    assert (
+        "which version of Northwind Concierge the bot flow Northwind Concierge Bot calls "
+        "could not be read" in lines[0]
+    )
+    assert "the read-back says which version the texts reached" in lines[0]

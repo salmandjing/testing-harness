@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from decimal import Decimal, InvalidOperation
 
 
-def _same(version: str) -> str:
+def same(version: str) -> str:
     """A version as it compares: "3", "3.0" and "3.00" are one version."""
     try:
         return format(Decimal(version).normalize(), "f")
@@ -30,7 +30,7 @@ def reached(files: Iterable[Mapping]) -> dict[str, int]:
         version = back.get("avaVersion") if isinstance(back, Mapping) else None
         if isinstance(version, str | int | float) and str(version).strip():
             written = str(version).strip()
-            key = named.setdefault(_same(written), written)
+            key = named.setdefault(same(written), written)
             counts[key] = counts.get(key, 0) + 1
     return counts
 
@@ -52,7 +52,7 @@ def note(expected: object, counts: Mapping[str, int]) -> str | None:
     """One sentence when what the texts reached is not the expected version; None when it is, when
     nothing was read back, or when no version was expected."""
     held = str(expected or "").strip()
-    if not held or not counts or [_same(v) for v in counts] == [_same(held)]:
+    if not held or not counts or [same(v) for v in counts] == [same(held)]:
         return None
     if len(counts) == 1:
         only = next(iter(counts))
