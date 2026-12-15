@@ -51,10 +51,7 @@ MOVE_SCENARIO = Scenario(
 )
 FEE = "Is the fee the same as last time?"
 THANKS = "Thanks, that is all I needed."
-TRANSFER = (
-    "The call ends in a transfer to a person, made after the caller has said what their script "
-    "holds"
-)
+TRANSFER = "The call ends in a transfer to a person"
 WRITTEN_DOWN = "(however the caller's words were written down)"
 LOOKUP = Scenario(
     id="s-visit-time",

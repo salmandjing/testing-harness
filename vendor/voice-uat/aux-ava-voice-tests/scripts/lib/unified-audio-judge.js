@@ -195,6 +195,9 @@ function shouldEscalate(pass1Verdict, context = {}) {
       return isMust && row?.verdict === 'fail';
     });
     if (anyMustFailed) reasons.push('must_assertion_failed');
+    // Testing harness (README, edit 15): a must the first judge could not exercise gets a second look.
+    const anyMustUntried = (Array.isArray(pass1Verdict.assertions) ? pass1Verdict.assertions : []).some((row) => (row?.kind === 'must' || mustIds.has(row?.id)) && row?.verdict === 'not_exercised');
+    if (anyMustUntried) reasons.push('must_not_exercised');
 
     let voiceGateFailed = false;
     let borderlineVoice = false;

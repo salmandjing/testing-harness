@@ -145,3 +145,20 @@ def test_a_call_that_failed_a_check_is_never_counted_as_open(tmp_path):
 
     # Assert
     assert _scenario(evidence, "UAT-01")["status"] == "fail"
+
+
+def test_the_lines_say_which_model_judged_how_many_calls():
+    evidence = {
+        "scenarios": [
+            {"judgedBy": [{"attempt": 1, "model": "small", "secondLook": False}]},
+            {
+                "judgedBy": [
+                    {"attempt": 1, "model": "small", "secondLook": False},
+                    {"attempt": 2, "model": "large", "secondLook": True},
+                ]
+            },
+        ]
+    }
+    assert voice_results._judges_line(evidence) == [
+        "Judged by: small on 2 calls; large on 1 call (a second look)"
+    ]

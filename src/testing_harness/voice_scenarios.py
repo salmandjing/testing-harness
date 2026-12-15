@@ -226,8 +226,10 @@ def _claim(
     scenario's caller steps: an input one of them keys is worded as keyed."""
     kind, text, field = expectation.kind, expectation.text, expectation.field
     if kind == ESCALATES:
-        made = "made after the caller has said what their script holds"
-        return f"The call ends in a transfer to a person, {made}", _GENESYS
+        # Decided in code from the call's record (voice_checks). A longer wording ("made after the
+        # caller has said what their script holds") was read by the judge as a condition the
+        # call had not met, twice on 2026-12-14, on calls that transferred at once.
+        return "The call ends in a transfer to a person", _GENESYS
     if kind == SAYS:
         return _says(text or ""), _TRANSCRIPT
     if kind == DOES_NOT_SAY and text is not None:

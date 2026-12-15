@@ -278,6 +278,7 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
         "unverified": [f"{u.said} ({where})" for u in unverified],
         "unchecked": [f"{words} ({where})" for words in unchecked],
         "decided": {aid: one.why for aid, one in decided.items() if one.why},
+        "judgedBy": voice_quotes.judged_by(judge),
         "heldBack": held_back,
         "checkFailed": bool(lost_on),
         "untried": untried is not None,
@@ -423,6 +424,7 @@ def _scenario(
         "timing": [{"attempt": n, **call["timing"]} for n, call in calls if call["timing"]],
         "scores": [{"attempt": n, **call["scores"]} for n, call in calls if call["scores"]],
         "judge": voice_quotes.judge_stamp(round_dir, placed_slots),
+        "judgedBy": [{"attempt": n, **call["judgedBy"]} for n, call in calls if call["judgedBy"]],
         "unverified": [said for call in mine for said in [*call["unverified"], *call["unchecked"]]],
         "heldBack": [n for n, call in calls if call["heldBack"]],
         **_decided(calls),
@@ -737,6 +739,23 @@ def _unread(plan: Planned, round_dir: Path, held: dict) -> dict:
     return {"recordUnread": unread} if unread else {}
 
 
+def _judges_line(evidence: dict) -> list[str]:
+    """Which model judged how many calls, a second look counted apart: one line, or none."""
+    counts: dict[tuple[str, bool], int] = {}
+    for scenario in evidence.get("scenarios") or []:
+        for by in scenario.get("judgedBy") or []:
+            if isinstance(by, dict) and by.get("model"):
+                key = (str(by["model"]), by.get("secondLook") is True)
+                counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return []
+    said = [
+        f"{model} on {_count(n, 'call')}" + (" (a second look)" if second else "")
+        for (model, second), n in sorted(counts.items(), key=lambda kv: (kv[0][1], kv[0][0]))
+    ]
+    return [f"Judged by: {'; '.join(said)}"]
+
+
 def _unread_lines(evidence: dict) -> list[str]:
     unread = [str(s) for s in evidence.get("recordUnread") or []]
     if not unread:
@@ -765,6 +784,7 @@ def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = No
         out += _scenario_lines(scenario)
     out += _held_back(evidence)
     out += _unread_lines(evidence)
+    out += _judges_line(evidence)
     out += [TEST_LINE] if any(s["status"] != NOT_RUN for s in evidence["scenarios"]) else []
     out += _experience_lines(evidence)
     timed = voice_timing.line(evidence.get("timing"))

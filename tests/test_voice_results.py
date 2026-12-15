@@ -76,6 +76,7 @@ SCENARIO_KEYS = [
     "timing",
     "scores",
     "judge",
+    "judgedBy",
     "unverified",
     "heldBack",
     "experience",
@@ -225,6 +226,8 @@ def test_each_scenario_names_its_golden_scenario_status_and_conversations(tmp_pa
         "audio": [],
         "timing": [],  # this round measured none
         "scores": [{"attempt": 1, **GOOD_SCORES}],
+        # which model judged the call, and whether the second judge did (no second look here)
+        "judgedBy": [{"attempt": 1, "model": "gpt-realtime-2.1", "secondLook": False, "why": []}],
     }
     extra = _scenario(evidence, "UAT-902")
     assert (extra["golden"], extra["extra"], extra["title"]) == (

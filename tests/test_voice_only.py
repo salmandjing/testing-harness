@@ -377,7 +377,7 @@ def test_the_listing_says_how_each_thing_is_checked():
         line.split(": ", 1)[1] for line in lines if line.startswith(("    checked", "    judged"))
     ]
     assert read_back == applied
-    assert any("made after the caller has said what their script holds" in line for line in lines)
+    assert "    checked: The call ends in a transfer to a person" in lines
 
 
 # --- the scan, the setup and the plan read the target -------------------------------------------

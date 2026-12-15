@@ -163,6 +163,38 @@ def _checked_why(found: dict) -> str:
     )
 
 
+# Why the second judge took a call (the bundled judge's escalation reasons), as a reader takes it.
+SECOND_LOOK_WHY = {
+    "must_assertion_failed": "a requirement failed on the first look",
+    "must_not_exercised": "the first look could not check a requirement",
+    "voice_gate_failed": "a score was below its bar on the first look",
+    "evaluation_unreliable": "the first look was unsure",
+    "schema_validation_failed": "the first look's answer was malformed",
+    "high_emotional_load": "a scenario with a high emotional load",
+    "large_context": "a long call",
+}
+
+
+def judged_line(scenario: dict, call: Call) -> str:
+    """Which model judged the call, and whether a second look did and why; "" when the record
+    does not say."""
+    held = next(
+        (
+            j
+            for j in scenario.get("judgedBy") or []
+            if isinstance(j, dict) and j.get("attempt") == call.attempt
+        ),
+        None,
+    )
+    if not held or not held.get("model"):
+        return ""
+    said = f"Judged by {held['model']}"
+    if held.get("secondLook"):
+        why = [SECOND_LOOK_WHY.get(str(r), str(r)) for r in held.get("why") or []]
+        said += ", on a second look" + (f" ({'; '.join(why)})" if why else "")
+    return f'<p class="judged-by">{e(said)}.</p>'
+
+
 def _with_checks(scenario: dict, call: Call, found: dict) -> dict:
     """`found` with why code failed each requirement it failed on this call (the scenario's
     `decided`), in place of the judge's reason."""
@@ -313,6 +345,7 @@ def _call(scenario: dict, call: Call, path: Path | None, found: dict, many: int)
         f'<ol class="failures">{items}</ol>' if items else "",
         _below(_confirmed_on(scenario, call, alone)),
         _flag(call.timing, found.get("wait"), call.slot),
+        judged_line(scenario, call),
         player(call.slot, path, named),
         "</article>",
     ]
@@ -393,6 +426,7 @@ def _passed(scenario: dict, evidence: dict, audio, found, index: int) -> str:
     inside = "".join(
         _below(_confirmed_on(scenario, c, alone))
         + _flag(c.timing, found.get(c.slot, {}).get("wait"), c.slot)
+        + judged_line(scenario, c)
         + player(c.slot, audio.get(c.slot), "the call" if alone else f"call {c.attempt}")
         for c in calls
     )

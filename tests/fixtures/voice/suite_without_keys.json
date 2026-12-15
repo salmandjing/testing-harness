@@ -124,7 +124,7 @@
         {
           "id": "A1",
           "kind": "should",
-          "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
+          "text": "The call ends in a transfer to a person",
           "evidence": "genesys",
           "rule_refs": [
             "R5"
@@ -925,7 +925,7 @@
     "    checked: The agent does not say: 4111111, in any form",
     "  person",
     "    caller: \"I want to talk to a person.\"",
-    "    checked: The call ends in a transfer to a person, made after the caller has said what their script holds",
+    "    checked: The call ends in a transfer to a person",
     "    judged from the call: The agent says a person will take the call",
     "  member",
     "    caller: \"Hello, when is my next visit?\"",

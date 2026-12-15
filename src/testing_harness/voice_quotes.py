@@ -217,6 +217,17 @@ def prompt_sha(bundle: Path = BUNDLE) -> str | None:
         return None
 
 
+def judged_by(judge: Mapping | None) -> dict | None:
+    """Who judged a call: {"model", "secondLook", "why"} (the second look's reasons, the bundled
+    judge's codes), None when it was not judged."""
+    if not judge:
+        return None
+    second = judge.get("judge_escalated") is True
+    reasons = judge.get("escalation_reasons") if second else None
+    why = [str(r) for r in reasons or [] if isinstance(r, str)]
+    return {"model": _model(judge), "secondLook": second, "why": why}
+
+
 def _model(judge: Mapping) -> str | None:
     model = text(judge.get("judge_model"))
     if model:

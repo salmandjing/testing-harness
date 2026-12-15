@@ -688,3 +688,36 @@ def test_a_requirement_code_failed_shows_codes_reason_never_an_unsure_judge():
     assert voice_report_body.CHECKED_TAG in body
     assert "Visit lookup was never called" in body
     assert "Fail, the judge was unsure" not in body
+
+
+def test_each_call_names_the_model_that_judged_it_and_why_a_second_look_did():
+    # Arrange: a failed call judged on a second look, and a passed one judged once
+    failed = _scenario(
+        "UAT-01",
+        "fail",
+        findings=["A2 must: The agent is polite (conversation conv-uat-01-a1)"],
+        judgedBy=[
+            {
+                "attempt": 1,
+                "model": "gpt-realtime-2.1",
+                "secondLook": True,
+                "why": ["must_not_exercised"],
+            }
+        ],
+    )
+    passed = _scenario(
+        "UAT-02",
+        "pass",
+        passed=1,
+        judgedBy=[{"attempt": 1, "model": "gpt-realtime-2.1-mini", "secondLook": False, "why": []}],
+    )
+
+    # Act
+    page = _render(_evidence(scenarios=[failed, passed]))
+
+    # Assert
+    assert (
+        "Judged by gpt-realtime-2.1, on a second look (the first look could not check a "
+        "requirement)." in page
+    )
+    assert "Judged by gpt-realtime-2.1-mini." in page

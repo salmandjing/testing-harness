@@ -480,6 +480,16 @@ AVA_END_WORDS_EDITS = (
 )
 
 
+# Edit 15: a must the first judge could not exercise sends the call to the second judge, as a failed
+# must does (seen 2026-12-14: 6 calls left "not exercised" by the first judge alone).
+UNTRIED_MUST_EDITS = (
+    (
+        "    if (anyMustFailed) reasons.push('must_assertion_failed');\n",
+        "    if (anyMustFailed) reasons.push('must_assertion_failed');\n    // Testing harness (README, edit 15): a must the first judge could not exercise gets a second look.\n    const anyMustUntried = (Array.isArray(pass1Verdict.assertions) ? pass1Verdict.assertions : []).some((row) => (row?.kind === 'must' || mustIds.has(row?.id)) && row?.verdict === 'not_exercised');\n    if (anyMustUntried) reasons.push('must_not_exercised');\n",  # noqa: E501
+    ),
+)
+
+
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
@@ -670,6 +680,10 @@ def judge_the_avas_end_words_as_its_own(root: Path) -> None:
     for name, old, new in AVA_END_WORDS_EDITS:
         _apply(root, name, ((old, new),), f"edit 14 (AVA end words, {PurePosixPath(name).name})")
 
+def look_again_at_an_untried_must(root: Path) -> None:
+    """Edit 15: a must the first judge could not exercise gets a second look."""
+    _apply(root, JUDGE_JS, UNTRIED_MUST_EDITS, "edit 15 (unified-audio-judge.js untried must)")
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -705,6 +719,7 @@ def main(argv: list[str]) -> None:
         say_sorry_in_the_lines_language(work)
         hear_the_line_before_the_ava(work)
         judge_the_avas_end_words_as_its_own(work)
+        look_again_at_an_untried_must(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

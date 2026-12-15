@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_fourteen_edits_to_his_code_are_in_place():
+def test_the_fifteen_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -87,6 +87,7 @@ def test_the_fourteen_edits_to_his_code_are_in_place():
     assert (lib / "suite.js").read_text().count("judgePlatformPhrases: config?.genesys") == 1
     for name in ("briefs.js", "evidence-pack.js", "unified-audio-judge.js", "judge-prompts.js"):
         assert (lib / name).read_text().count("// edit 14") == 1, name
+    assert judge.count("reasons.push('must_not_exercised')") == 1
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -642,3 +643,43 @@ def test_the_avas_own_end_words_are_its_words_to_the_judge_and_still_end_the_cal
     goodbye = ["Thanks for calling. Goodbye."]
     assert found["flagged"] == {"hangUp": goodbye, "judge": []}
     assert found["plain"] == {"hangUp": goodbye, "judge": goodbye}
+
+
+UNTRIED = """
+const { shouldEscalate } = require(process.argv[1]);
+const [kind, verdict] = JSON.parse(process.argv[2]);
+const scores = Object.fromEntries(JSON.parse(process.argv[3]).map((k) => [k, 4]));
+const uat = { assertions: [{ id: 'A1', kind }], emotional_load: 'neutral' };
+const first = { scores, assertions: [{ id: 'A1', kind, verdict }], evaluation_reliable: true };
+console.log(JSON.stringify(shouldEscalate(first, { uat, validation: { ok: true } })));
+"""
+
+
+def _untried(kind: str, verdict: str) -> dict:
+    out = subprocess.run(
+        [
+            "node",
+            "-e",
+            UNTRIED,
+            str(MAIN / "scripts" / "lib" / "unified-audio-judge.js"),
+            json.dumps([kind, verdict]),
+            json.dumps(list(ALL_FOURS)),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_a_must_the_first_judge_could_not_exercise_gets_a_second_look():
+    assert _untried("must", "not_exercised") == {
+        "escalate": True,
+        "reasons": ["must_not_exercised"],
+    }
+    # a should left untried, and a must that passed, are not looked at again
+    assert _untried("should", "not_exercised")["escalate"] is False
+    assert _untried("must", "pass")["escalate"] is False

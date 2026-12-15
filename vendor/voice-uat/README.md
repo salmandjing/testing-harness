@@ -56,7 +56,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The fourteen edits to his code
+## The fifteen edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -188,6 +188,14 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
    `judgePlatformPhrases` is empty, the judge's timeline and brief read those rows as the AVA's,
    and the hang-up and close point still read `platformEndPhrases`. Without the flag nothing
    changes. Five lines are replaced and one added.
+15. `aux-ava-voice-tests/scripts/lib/unified-audio-judge.js`: a `must` the first judge marks
+   `not_exercised` sends the call to the second judge, as a failed `must` does. On 2026-12-14 the
+   first judge (gpt-realtime-2.1-mini) gave the final verdict on 19 of 32 calls, and 6 of the 7
+   "not exercised" verdicts were its own, several of them wrong (a transfer that happened; a
+   "does not" the AVA kept to). His `shouldEscalate` read only fails, so a must left untried
+   stood. Three lines are added after the failed-must check. This tool decides tools,
+   says, neverSays and transfers in code and gives them to the judge as `should`, so the second
+   look goes to judged sentences only.
 
 Nothing else in his files is changed.
 
@@ -202,7 +210,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the fourteen edits there, and stops naming the edit if its target is not found exactly
+3. applies the fifteen edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;
