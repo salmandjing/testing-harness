@@ -274,7 +274,8 @@ def test_a_short_second_run_updates_its_scenario_and_keeps_the_first_runs_others
     held = load(at / "project.json")
     held, _ = held.append(
         ava=AVA, org="test", stage="SMS test", passed=True,
-        evidence={**sms_evidence([entry]), "round": "R02"}, at="2026-12-15T10:00:00Z",
+        evidence={**sms_evidence([entry]), "round": "R02", "mode": "scripted"},
+        at="2026-12-15T10:00:00Z",
     )  # fmt: skip
     save(at / "project.json", held)
 
@@ -288,3 +289,5 @@ def test_a_short_second_run_updates_its_scenario_and_keeps_the_first_runs_others
     assert shown["spanNote"].startswith(
         "Each scenario's latest result on this version, from 2 test"
     )
+    # the rerun's one conversation was scripted, the first run's two others played
+    assert shown["texted"] == {"scripted": 1, "played": 2}

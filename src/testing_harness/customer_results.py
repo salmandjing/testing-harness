@@ -22,7 +22,7 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from testing_harness import customer_calls, days, voice_golden, voice_standing
+from testing_harness import customer_calls, days, voice_golden, voice_standing, voice_timing
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
 from testing_harness.voice_report_bits import calls_of, objects, plain
@@ -66,7 +66,9 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
     """The AVA's voice result on its latest tested version and test set (voice_standing): each
     scenario's latest verdict across its rounds, failures first (title, the caller's first line,
     result, why, what was found, what was said on each of its calls), its counts, which test runs
-    it comes from (`spanNote`), and how fast the AVA answered in the latest run."""
+    it comes from (`spanNote`), and how fast the AVA answered and how often its first reply acted,
+    on the calls the result comes from: the latest run's figures for a result from one run, else
+    taken across the runs' calls the same way (_across)."""
     held = voice_standing.standing(project, key)
     if held is None:
         return None
@@ -84,6 +86,10 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
     runs = held["runs"]
     days = [local_day(r.at) or "" for r in runs]
     note = voice_standing.span_note(runs, days, len(run), len(shown))
+    timing = _timing(ev.get("timing"), customer_calls.pooled_p90(calls, slots))
+    first = first_reply(ev.get("experience"))
+    if len(runs) > 1:
+        timing, first = _across(folder, key, held["scenarios"])
     return {
         "on": local_day(record.at),
         "version": plain(ev.get("version")),
@@ -93,9 +99,41 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
         "notRun": len(shown) - len(run),
         **({"spanNote": note} if note else {}),
         "scenarios": failures_first(shown, lambda s: s["status"]),
-        "timing": _timing(ev.get("timing"), customer_calls.pooled_p90(calls, slots)),
-        "firstReply": first_reply(ev.get("experience")),
+        "timing": timing,
+        "firstReply": first,
     }
+
+
+def _across(folder: Path, key: str, merged: Sequence[tuple]) -> tuple[dict | None, dict | None]:
+    """The timing and the first reply across the calls of a result that spans runs (each scenario
+    from the run that decided it), taken as one round's are: medians of each call's own figure,
+    the 90th percentile pooled over every answer, and the calls whose first reply acted."""
+    timed: list[Mapping] = []
+    gaps: list[int] = []
+    acted = of = again = 0
+    for scenario, record in merged:
+        if scenario.get("status") == NOT_RUN:
+            continue
+        ev = record.evidence
+        timed += [t for t in objects(scenario.get("timing"))]
+        held = customer_calls.round_dir(folder, key, customer_calls.round_of(ev))
+        gaps += customer_calls.reply_gaps(held, {call.slot for call in calls_of(scenario, ev)})
+        for call in objects(scenario.get("experience")):
+            signals = call.get("signals") if isinstance(call.get("signals"), Mapping) else {}
+            acts = (signals.get("firstReplyActs") or {}).get("value")
+            if isinstance(acts, bool):
+                of, acted = of + 1, acted + acts
+                again += bool((signals.get("repeats") or {}).get("value"))
+    figures = {
+        figure: voice_timing.median([t[figure] for t in timed if _number(t.get(figure))])
+        for figure in ("responseGapMedianMs", "firstWordsMs")
+    }
+    timing = _timing({**figures, "calls": len(timed)}, customer_calls.p90(gaps))
+    return timing, ({"acted": acted, "of": of, "askedAgain": again} if of else None)
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def scenarios_status(run: Sequence[Mapping]) -> str:

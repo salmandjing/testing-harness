@@ -34,6 +34,7 @@ from testing_harness.project import Project, Record
 from testing_harness.sms_converse import OPENER
 from testing_harness.sms_ids import SMS_TEST_STAGE
 from testing_harness.sms_judge_prompt import RESULT_LABELS
+from testing_harness.sms_round import PLAYED, SCRIPTED
 from testing_harness.voice_report_bits import objects, plain
 
 NOT_JUDGED = "not judged"
@@ -59,7 +60,8 @@ def sms(project: Project, key: str, folder: Path) -> dict | None:
     (voice_standing.merged): each scenario's conversations from the latest test run that decided
     it, so a short rerun adds to what earlier runs found instead of hiding it. When (the latest
     run), the version its texts reached (sms_versions; a sentence when that is not the version
-    the round expected), its counts, which test runs it comes from (`spanNote`), and each
+    the round expected), its counts, which test runs it comes from (`spanNote`), how many
+    conversations were texted word for word and how many by an AI customer (`texted`), and each
     conversation failures first (title, first text, result, why, the three results with theirs
     and, when it did not pass, its texts); None for an AVA with no SMS test."""
     found = [r for r in project.records if r.stage == SMS_TEST_STAGE and r.ava == key]
@@ -77,6 +79,7 @@ def sms(project: Project, key: str, folder: Path) -> dict | None:
     days = [local_day(r.at) or "" for r in runs]
     note = voice_standing.span_note(runs, days, ran, max(named.count(), ran))
     critical = list(dict.fromkeys(c for r in runs for c in r.evidence.get("critical") or []))
+    modes = [r.evidence.get("mode") for group, r in held["scenarios"] for _ in group["entries"]]
     return {
         "on": local_day(record.at),
         "version": sms_versions.label(plain(ev.get("version")), counts),
@@ -87,6 +90,7 @@ def sms(project: Project, key: str, folder: Path) -> dict | None:
         "of": len(shown),
         "conversations": failures_first(shown, lambda c: c["status"]),
         "firstReply": first_reply(sms_experience.round_of(entries, files, critical)),
+        "texted": {"scripted": modes.count(SCRIPTED), "played": modes.count(PLAYED)},
     }
 
 

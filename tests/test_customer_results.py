@@ -369,8 +369,36 @@ def test_a_short_rerun_never_hides_what_an_earlier_round_found(tmp_path):
     assert said["spanNote"].startswith("Each scenario's latest result on this version, from 2 ")
 
 
+def test_timing_and_first_reply_are_taken_across_the_calls_the_result_comes_from(tmp_path):
+    # Arrange: three calls of the first run answered in 1.5 s; the rerun's one call in 3.0 s, its
+    # first reply acting. The rerun's own round figures (copied from the first) say 1.8 s
+    from customer_kit import scenario as one
+
+    at = folder(tmp_path)
+    held = project()
+    first = held.records[-1].evidence
+    rerun = {**first, "round": "R02", "scenarios": [_rerun(s, one) for s in first["scenarios"]]}
+    held, _ = held.append(
+        ava=AVA, org="test", stage="Voice test", passed=True, evidence=rerun, at=AT
+    )
+
+    # Act
+    said = customer_results.voice(held, AVA, at)
+
+    # Assert: the median of the four calls' own figures, not the latest run's line
+    assert (said["timing"]["gap"], said["timing"]["calls"]) == (1.5, 4)
+    assert said["timing"]["firstWords"] == 5.0
+    assert said["firstReply"] == {"acted": 1, "of": 1, "askedAgain": 0}
+
+
 def _rerun(held: dict, one) -> dict:
-    """A scenario of the rerun: UAT-04 played again and passed, every other one not run."""
+    """A scenario of the rerun: UAT-04 played again and passed (answered in 3.0 s, its first
+    reply acting), every other one not run."""
     if held["id"] == "UAT-04":
-        return one("UAT-04", "pass", held["golden"])
+        acted = {"firstReplyActs": {"value": True}, "repeats": {"value": 0}}
+        return one(
+            "UAT-04", "pass", held["golden"],
+            timing=[{"attempt": 1, "responseGapMedianMs": 3000, "firstWordsMs": 5000}],
+            experience=[{"attempt": 1, "signals": acted}],
+        )  # fmt: skip
     return {**held, "status": "not run"}

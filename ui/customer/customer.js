@@ -255,7 +255,7 @@ function turns(held, caller) {
 function smsPart(s, anchor) {
   if (!obj(s)) return null;
   return [upHead("Text messages" + (s.on || s.version ? ", " + when(s) : "")),
-    h("p", { class: "cr-note" }, "Text conversations with the AVA: an AI customer texts each scenario in its own words, and an AI judge " +
+    h("p", { class: "cr-note" }, "Text conversations with the AVA: " + textedBy(s.texted) + ", and an AI judge " +
       "reads each conversation. " + (s.passed || 0) + " of " + (s.of || 0) + " conversations passed."),
     s.versionNote ? h("p", { class: "cr-note" }, s.versionNote) : null,
     s.spanNote ? h("p", { class: "cr-note" }, s.spanNote) : null,
@@ -267,6 +267,16 @@ function smsPart(s, anchor) {
       list(c.results).length ? h("ul", { class: "cr-results" }, list(c.results).map((r) => h("li", null,
         h("strong", null, r.name || ""), result(r.verdict), h("span", null, r.why || "")))) : null,
       list(c.turns).length ? evidence("Show the texts", turns(textTurns(c.turns), "Customer")) : null))];
+}
+
+// Who wrote the customer's texts: the test set's own lines sent word for word, an AI customer in
+// its own words, or some of each (a record from before says neither: an AI customer).
+function textedBy(t) {
+  const scripted = obj(t) ? t.scripted || 0 : 0, played = obj(t) ? t.played || 0 : 0;
+  if (scripted && !played) return "each scenario's texts are sent word for word as the test set writes them";
+  if (scripted && played) return scripted + " were texted word for word as the test set writes them, " + played +
+    " by an AI customer in its own words";
+  return "an AI customer texts each scenario in its own words";
 }
 
 function textTurns(held) {
