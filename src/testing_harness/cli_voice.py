@@ -212,6 +212,12 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         metavar="USD",
         help="the most you agree to spend on this run, in USD (voice-estimate prints the estimate)",
     )
+    tested.add_argument(
+        "--fit-to-cap",
+        action="store_true",
+        help="when the plan's worst case is over the cap, play the whole scenarios that fit, the "
+        "critical ones kept first (without it, such a run stops before any call and says so)",
+    )
     judged = commands.add_parser(
         "voice-judge",
         parents=[common],
@@ -638,6 +644,7 @@ def _test(ctx: Context) -> int:
             today=_today(),
             teller=_teller(),
             also=also,
+            fit_to_cap=ctx.args.fit_to_cap,
         )
         print("\n".join(lines))
         return after

@@ -231,7 +231,7 @@ def test_the_cut_to_the_cap_treats_an_added_extra_like_any_other_scenario(
     fake = _run_fake(folder)
 
     # Act
-    argv = (*TEST, "--max-usd", "1.50", "--also", "UAT-904")
+    argv = (*TEST, "--max-usd", "1.50", "--also", "UAT-904", "--fit-to-cap")
     code = _voice(monkeypatch, tmp_path, folder, root, fake, *argv)
 
     # Assert

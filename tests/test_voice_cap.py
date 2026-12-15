@@ -327,6 +327,7 @@ def test_the_recorded_spend_never_passes_the_cap(tmp_path, root, attempts, judgi
                 attempts=attempts,
                 at=AT,
                 today=TODAY,
+                fit_to_cap=True,  # the cap cuts the plan here: the person agreed
             )
         except VoiceRefused:
             assert cap < attempts * WORST_CALL  # not one scenario fits: nothing ran
@@ -363,6 +364,7 @@ def test_the_recorded_spend_never_passes_the_cap_while_some_judgings_fail(
             attempts=2,
             at=AT,
             today=TODAY,
+            fit_to_cap=True,  # the cap cuts the plan here: the person agreed
         )
         evidence = after.records[-1].evidence
         assert evidence["cost"]["actualUsd"] <= evidence["cost"]["capUsd"]

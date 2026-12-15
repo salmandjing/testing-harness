@@ -207,7 +207,7 @@ def test_a_judging_run_never_passes_a_round_whose_scenarios_were_dropped_for_the
 ):
     # Arrange: a cap of 0.60 keeps two scenarios; UAT-02-A1's judging failed.
     failed = Round(judge_errors={"UAT-02-A1": "judge_no_evaluation"})
-    _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "0.60")
+    _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "0.60", "--fit-to-cap")
 
     # Act
     code, fake = _judged(monkeypatch, tmp_path, folder, root, "--max-usd", "0.50")

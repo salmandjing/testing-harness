@@ -391,7 +391,9 @@ def test_a_cap_that_fits_two_of_five_scenarios_dials_only_those(
     fake = _run_fake(folder)
 
     # Act
-    code = _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "0.60")
+    code = _voice(
+        monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "0.60", "--fit-to-cap"
+    )
 
     # Assert
     assert code == 1
@@ -410,7 +412,7 @@ def test_the_cap_keeps_whole_scenarios_not_single_calls(tmp_path, folder, root, 
     # Arrange: with three attempts, 2.10 USD covers seven worst calls: two whole scenarios.
     assert 7 * WORST_CALL <= 2.10 < 8 * WORST_CALL
     fake = _run_fake(folder)
-    argv = (*TEST, "--max-usd", "2.10", "--attempts", "3")
+    argv = (*TEST, "--max-usd", "2.10", "--attempts", "3", "--fit-to-cap")
 
     # Act
     _voice(monkeypatch, tmp_path, folder, root, fake, *argv)
@@ -1042,3 +1044,59 @@ def test_the_round_a_voice_test_still_plays_is_not_named_as_unrecorded(
         "voice round R02 of orders",
         "voice round R03 of orders",
     ]
+
+
+def test_a_cap_the_fresh_worst_case_no_longer_fits_stops_before_any_call(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: 0.60 USD covers two of the five calls at their worst
+    fake = _run_fake(folder)
+
+    # Act
+    code = _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "0.60")
+
+    # Assert: refused, nothing planned or placed, the figure and what fits named
+    assert code == 2
+    assert fake.args_of(MAIN, "round-plan") == []
+    said = _out(capsys)
+    most = math.ceil(5 * WORST_CALL * 100) / 100
+    assert f"the most these 5 calls can cost is now {most:.2f} USD" in said
+    assert "nothing was placed" in said and "--only UAT-01,UAT-02 fits" in said
+
+
+def test_cut_to_the_cap_a_critical_scenario_is_kept_first(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: UAT-03 is critical; 0.60 USD covers two calls
+    from voice_kit import GOLDEN
+
+    golden = json.loads(json.dumps(GOLDEN))
+    golden["scenarios"][2]["critical"] = True
+    project = _voice_project(folder, golden=golden)
+    fake = _run_fake(folder)
+    argv = (*TEST, "--max-usd", "0.60", "--fit-to-cap")
+
+    # Act
+    _voice(monkeypatch, tmp_path, folder, root, fake, *argv, project=project)
+
+    # Assert
+    [planned] = fake.args_of(MAIN, "round-plan")
+    assert _arg(planned, "--only") == "UAT-01,UAT-03"
+    assert _record(folder).evidence["dropped"] == ["UAT-02", "UAT-901", "UAT-902"]
+
+
+def test_the_estimate_runs_before_voice_enable_and_says_the_line_is_not_on(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: the AVA is named, its test set kept, voice testing not on
+    project = _voice_project(folder, enabled=False)
+
+    # Act
+    code = _voice(monkeypatch, tmp_path, folder, root, _run_fake(folder), *ESTIMATE,
+                  project=project)  # fmt: skip
+
+    # Assert
+    assert code == 0
+    said = _out(capsys)
+    assert "Voice test plan for orders in test" in said
+    assert "Voice testing is not on for orders in test yet" in said

@@ -50,7 +50,6 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -237,24 +236,49 @@ def same_org(project: Project, ava: str, session: Session) -> None:
         )
 
 
-def _fit(plan: Planned, cap: float, past: list[PastCall], prices: dict) -> tuple[list, list]:
-    """(kept, dropped) scenario ids: the calls whose worst case fits the cap, rounded down to whole
-    scenarios, every scenario after the first that does not fit dropped. Refused when none fits."""
+def _fit(
+    plan: Planned,
+    cap: float,
+    past: list[PastCall],
+    prices: dict,
+    critical: Sequence[str] = (),
+    *,
+    to_cap: bool = False,
+) -> tuple[list, list]:
+    """(kept, dropped) scenario ids. When the plan's worst case fits the cap, every scenario.
+    When it does not (a quote given before an earlier run moved the worst case of a call), the
+    run stops before any call and says so: the most it can cost now, and what fits the cap as an
+    --only, the critical scenarios (`critical`) kept first. Only with `to_cap` (--fit-to-cap, the
+    person's say-so) are scenarios dropped to fit, whole ones, the critical ones last. Refused
+    when not one scenario fits."""
+    every = [scenario["id"] for scenario in plan.scenarios]
     kept_calls, _ = voice_cost.fit_to_cap(list(plan.calls), cap, past, prices)
-    counts = Counter(kept_calls)
-    kept: list[str] = []
-    dropped: list[str] = []
-    for scenario in plan.scenarios:
-        whole = not dropped and counts[scenario["id"]] == plan.attempts
-        (kept if whole else dropped).append(scenario["id"])
-    if not kept:
-        worst = plan.attempts * voice_cost.worst_call_usd(past, prices)
+    if len(kept_calls) == len(plan.calls):
+        return every, []
+    worst = voice_cost.worst_call_usd(past, prices)
+    whole = len(kept_calls) // plan.attempts
+    if whole == 0:
+        one = plan.attempts * worst
         raise VoiceRefused(
             f"--max-usd {cap:.2f} USD does not cover one scenario's calls at their worst case "
-            f"({_up(worst)} USD for {_count(plan.attempts, 'call')}): raise it to at least "
-            f"{_up(worst)} USD (voice-estimate shows the figures)"
+            f"({_up(one)} USD for {_count(plan.attempts, 'call')}): raise it to at least "
+            f"{_up(one)} USD (voice-estimate shows the figures)"
         )
-    return kept, dropped
+    held = set(critical)
+    first = [sid for sid in every if sid in held] + [sid for sid in every if sid not in held]
+    chosen = set(first[:whole])
+    kept = [sid for sid in every if sid in chosen]
+    if to_cap:
+        return kept, [sid for sid in every if sid not in chosen]
+    most = len(plan.calls) * worst
+    raise VoiceRefused(
+        f"the most these {_count(len(plan.calls), 'call')} can cost is now {_up(most)} USD "
+        f"({_up(worst)} USD a call at its worst, from the calls on file), over your {cap:.2f} USD "
+        f"cap: nothing was placed. Raise --max-usd to {_up(most)}, or play fewer: under this cap "
+        f"--only {','.join(kept)} fits"
+        + (" (critical scenarios kept first)" if held & set(every) else "")
+        + ", and --fit-to-cap plays that cut"
+    )
 
 
 def _validated(cli: VoiceRunner, ava: str) -> None:
@@ -347,7 +371,9 @@ def _check_limit(slot: dict, allowed: object, limit: int) -> None:
 # --- the run ------------------------------------------------------------------------------------
 
 
-def _prepared(project, ava, session, *, root, workspace, max_usd, only, attempts, today, also):
+def _prepared(
+    project, ava, session, *, root, workspace, max_usd, only, attempts, today, also, to_cap=False
+):
     """Steps 1 to 3, none of which costs money or records anything: the refusals, the cut to the
     cap and the suite on disk. (plan, kept and dropped scenario ids, prices, earlier calls, and
     a line for each change made to an edited suite)"""
@@ -359,7 +385,8 @@ def _prepared(project, ava, session, *, root, workspace, max_usd, only, attempts
     voice_cli.openai_key(root)
     prices, _ = voice_cost.prices(today)
     past = voice_plan.history(workspace, ava)
-    kept, dropped = _fit(plan, max_usd, past, prices)
+    critical = voice_experience.critical_ids(plan.scenarios, voice_plan.goldens(ava, workspace))
+    kept, dropped = _fit(plan, max_usd, past, prices, critical, to_cap=to_cap)
     limit = prices["callSecondsLimit"]
     notes = voice_plan.write_suite(plan, ava, workspace=workspace, max_call_seconds=limit)
     return plan, kept, dropped, prices, past, notes
@@ -380,13 +407,14 @@ def run(
     today: date,
     teller: Teller = QUIET,
     also: Sequence[str] | None = None,
+    fit_to_cap: bool = False,
 ) -> tuple[Project, list[str]]:
     """One voice test under a dollar cap, and its record; `teller` says its progress as it runs.
     `also` adds optional extras to what `only` (or the default) plays."""
     voice_state.refuse_production(project, session.org)
     plan, kept, dropped, prices, past, notes = _prepared(
         project, ava, session, root=root, workspace=workspace, max_usd=max_usd, only=only,
-        attempts=attempts, today=today, also=also,
+        attempts=attempts, today=today, also=also, to_cap=fit_to_cap,
     )  # fmt: skip
     folder = voice_plan.voice_dir(workspace, ava)
     teller.say(voice_progress.CHECKING)
