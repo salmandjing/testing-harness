@@ -127,12 +127,23 @@ def _call(evidence: dict, ava_name: str) -> str:
     return _section("1", "The call", f'{drawn}<p class="m-lede">{_e(said)}</p>')
 
 
+# What the pass rule adds: a critical scenario's own rule, and what "incomplete" means.
+_CRITICAL_AND_INCOMPLETE = (
+    " A critical scenario passes only when 3 of 3 calls pass, or every call when there are more. "
+    "A call is neither passed nor failed when the caller left its script or a check could not be "
+    "made; a scenario short of the passes it needs, with such calls that could still make them "
+    "up, is incomplete, never a pass."
+)
+
+
 def _rule(attempts: int | None) -> str:
     if attempts == 1:
-        return "Each scenario had one call: it passes when that call does."
-    if attempts:
-        return f"Each scenario had {attempts} calls: it passes when {needed(attempts)} of them do."
-    return "A scenario passes when at least two thirds of its calls do."
+        said = "Each scenario had one call: it passes when that call does."
+    elif attempts:
+        said = f"Each scenario had {attempts} calls: it passes when {needed(attempts)} of them do."
+    else:
+        said = "A scenario passes when at least two thirds of its calls do."
+    return said + _CRITICAL_AND_INCOMPLETE
 
 
 def _grading(attempts: int | None) -> str:

@@ -217,9 +217,11 @@ function firstReplyNote(f, noun, heard) {
 function voicePart(v, anchor) {
   if (!obj(v)) return null;
   return [upHead("Voice calls" + (v.on || v.version ? ", " + when(v) : "")),
-    h("p", { class: "cr-note" }, "Real phone calls to the AVA: an AI caller plays each scenario in its own words, and an AI judge " +
-      "listens to each call against what the scenario expects. " + (v.passed || 0) + " of " + (v.of || 0) + " scenarios passed" +
+    h("p", { class: "cr-note" }, "Real phone calls to the AVA: an AI caller plays each scenario in its own words. What the AVA " +
+      "said, the tools it used and whether it transferred are checked against Genesys's record of the call; an AI judge listens " +
+      "for the rest. " + (v.passed || 0) + " of " + (v.of || 0) + " scenarios passed" +
       (v.notRun ? ", " + v.notRun + " not run" : "") + "."),
+    v.spanNote ? h("p", { class: "cr-note" }, v.spanNote) : null,
     fastWords(v.timing) ? h("p", { class: "cr-note" }, fastWords(v.timing)) : null,
     firstReplyNote(v.firstReply, "calls", "first words"),
     list(v.scenarios).map((s, i) => scenarioCard(s, anchor + "-voice-" + (i + 1)))];

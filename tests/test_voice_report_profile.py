@@ -124,6 +124,8 @@ def test_the_method_says_this_runs_language_direction_bars_and_rule():
     assert "French (fr-CA) is unproven here" in said
     assert "the person it calls dials in and answers first" in said
     assert "Each scenario had 3 calls: it passes when 2 of them do." in said
+    assert "A critical scenario passes only when 3 of 3 calls pass" in said
+    assert "is incomplete, never a pass" in said
     assert "<caption>Voice score bars, out of 5</caption>" in said
     assert "as of 2026-12-03" in said and "version 3.0" in said and "gpt-live-1.1" in said
 

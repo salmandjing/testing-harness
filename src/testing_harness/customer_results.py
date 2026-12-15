@@ -22,7 +22,7 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from testing_harness import customer_calls, days, voice_golden
+from testing_harness import customer_calls, days, voice_golden, voice_standing
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
 from testing_harness.voice_report_bits import calls_of, objects, plain
@@ -63,19 +63,27 @@ def latest(project: Project, key: str) -> Record | None:
 
 
 def voice(project: Project, key: str, folder: Path) -> dict | None:
-    """The AVA's latest voice test: when and on which version, its counts, each scenario failures
-    first (title, the caller's first line, result, why, what was found, what was said on each of
-    its calls) and how fast the AVA answered."""
-    record = latest(project, key)
-    if record is None:
+    """The AVA's voice result on its latest tested version and test set (voice_standing): each
+    scenario's latest verdict across its rounds, failures first (title, the caller's first line,
+    result, why, what was found, what was said on each of its calls), its counts, which test runs
+    it comes from (`spanNote`), and how fast the AVA answered in the latest run."""
+    held = voice_standing.standing(project, key)
+    if held is None:
         return None
-    ev = record.evidence
-    scenarios = objects(ev.get("scenarios"))
     named = Names(folder, key)
-    calls = customer_calls.round_dir(folder, key, customer_calls.round_of(ev))
-    shown = [_voice_scenario(named, s, ev, calls) for s in scenarios]
+    shown = []
+    for scenario, record in held["scenarios"]:
+        ev = record.evidence
+        calls = customer_calls.round_dir(folder, key, customer_calls.round_of(ev))
+        shown.append(_voice_scenario(named, scenario, ev, calls))
     run = [s for s in shown if s["status"] != NOT_RUN]
-    slots = {call.slot for s in scenarios for call in calls_of(s, ev)}
+    record = held["last"]
+    ev = record.evidence
+    calls = customer_calls.round_dir(folder, key, customer_calls.round_of(ev))
+    slots = {call.slot for s in objects(ev.get("scenarios")) for call in calls_of(s, ev)}
+    runs = held["runs"]
+    days = [local_day(r.at) or "" for r in runs]
+    note = voice_standing.span_note(runs, days, len(run), len(shown))
     return {
         "on": local_day(record.at),
         "version": plain(ev.get("version")),
@@ -83,6 +91,7 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
         "passed": sum(1 for s in run if s["status"] == PASS),
         "of": len(run),
         "notRun": len(shown) - len(run),
+        **({"spanNote": note} if note else {}),
         "scenarios": failures_first(shown, lambda s: s["status"]),
         "timing": _timing(ev.get("timing"), customer_calls.pooled_p90(calls, slots)),
         "firstReply": first_reply(ev.get("experience")),

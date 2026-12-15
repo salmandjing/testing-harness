@@ -422,6 +422,7 @@ def run(
         why=spent.unjudged,
         goldens=goldens,
     )
+    evidence = {**evidence, "testSet": voice_plan.test_set(workspace, ava)}
     teller.say(voice_progress.REPORTING)
     ref, made = voice_report.before_record(
         project, ava, session.org, evidence, workspace=workspace, at=at,

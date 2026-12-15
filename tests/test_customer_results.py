@@ -342,3 +342,35 @@ def test_a_fail_not_counted_is_never_a_fail_and_says_why(tmp_path):
     assert first["found"] == []
     looked = customer_results.glance({"voice": held})["lookFirst"]
     assert all(item["status"] != "fail" for item in looked)
+
+
+def test_a_short_rerun_never_hides_what_an_earlier_round_found(tmp_path):
+    # Arrange: the kit's round (two scenarios failed), then a rerun of UAT-04 alone, passed
+    from customer_kit import scenario as one
+
+    at = folder(tmp_path)
+    held = project()
+    first = held.records[-1].evidence
+    rerun = {
+        **first,
+        "round": "R02",
+        "scenarios": [_rerun(s, one) for s in first["scenarios"]],
+    }
+    held, _ = held.append(
+        ava=AVA, org="test", stage="Voice test", passed=True, evidence=rerun, at=AT
+    )
+
+    # Act
+    said = customer_results.voice(held, AVA, at)
+
+    # Assert: the earlier fails still lead, and the result says it spans two test runs
+    assert said["status"] == "fail"
+    assert said["passed"] == 1 and said["of"] == 4
+    assert said["spanNote"].startswith("Each scenario's latest result on this version, from 2 ")
+
+
+def _rerun(held: dict, one) -> dict:
+    """A scenario of the rerun: UAT-04 played again and passed, every other one not run."""
+    if held["id"] == "UAT-04":
+        return one("UAT-04", "pass", held["golden"])
+    return {**held, "status": "not run"}

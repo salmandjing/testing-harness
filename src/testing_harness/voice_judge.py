@@ -288,6 +288,7 @@ def _recorded(
         judging_only=list(held.slots),
         goldens=voice_plan.goldens(this.ava, workspace),
     )
+    evidence = {**evidence, "testSet": voice_plan.test_set(workspace, this.ava)}
     this.teller.say(voice_progress.REPORTING)
     ref, made = voice_report.before_record(
         project, this.ava, session.org, evidence, workspace=workspace, at=at,

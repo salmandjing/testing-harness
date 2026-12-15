@@ -188,3 +188,28 @@ def test_a_call_whose_caller_skipped_a_line_is_off_script_and_never_an_ava_resul
     assert first["status"] == "incomplete"
     assert first["findings"][0].startswith("caller off script: the caller never said line 2 ")
     assert first["outcomes"][0]["result"] == "open"
+
+
+def test_a_critical_scenario_passes_only_at_three_of_three(tmp_path):
+    # Arrange: UAT-03 is critical; one round of one call, one of three calls with one failing
+    goldens = _goldens(**{"s-visit-fee": {"critical": True}})
+    for name in ("one", "three", "all"):
+        (tmp_path / name).mkdir()
+    plan, one = _round(tmp_path / "one")
+    plan3, three = _round(
+        tmp_path / "three", Round(verdicts={"UAT-03-A2": {"A1": "fail"}}), attempts=3
+    )
+    plan_all, all_three = _round(tmp_path / "all", attempts=3)
+
+    # Act
+    once = _scenario(_evidence_g(plan, one, goldens)[0], "UAT-03")
+    two_of_three = _scenario(_evidence_g(plan3, three, goldens)[0], "UAT-03")
+    every = _scenario(_evidence_g(plan_all, all_three, goldens)[0], "UAT-03")
+
+    # Assert: one passing call cannot certify it, and says why; 2 of 3 fails; 3 of 3 passes
+    assert (once["status"], once["passed"]) == ("incomplete", 1)
+    assert once["findings"][-1] == (
+        "critical: it passes only when 3 of 3 calls pass, and 1 call passed here"
+    )
+    assert (two_of_three["status"], two_of_three["passed"]) == ("fail", 2)
+    assert (every["status"], every["passed"]) == ("pass", 3)

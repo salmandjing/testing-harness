@@ -112,6 +112,12 @@ TEST_LINE = (
 )
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
 _ESCALATED = re.compile(r"(?i)escalat|transfer|hand.?off")
+# A critical scenario passes only when every call passes, CERTIFYING_ATTEMPTS calls or more.
+CERTIFYING_ATTEMPTS = voice_experience.CERTIFYING_ATTEMPTS
+CRITICAL_SHORT = (
+    f"critical: it passes only when {CERTIFYING_ATTEMPTS} of {CERTIFYING_ATTEMPTS} calls pass, "
+    "and {played} passed here"
+)
 # A call whose caller left its script (voice_script): never an AVA result.
 OFF_SCRIPT = "caller off script"
 # The heading of a scenario's fails the call's Genesys timeline does not confirm (voice_quotes),
@@ -338,6 +344,8 @@ def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dic
         return NOT_JUDGED if scored.get("status") == "awaiting_judgement" else INCOMPLETE
     calls = held["calls"]
     needed, least = _needed(scored, len(slots))
+    if held.get("critical"):  # every call, and at least CERTIFYING_ATTEMPTS of them
+        needed = least = max(len(slots), CERTIFYING_ATTEMPTS)
     passes = held["passes"]
     if scored.get("every_attempt_gates_failed"):
         return FAIL
@@ -345,7 +353,7 @@ def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dic
         return PASS
     back = sum(1 for call in calls if call["heldBack"])
     open_ = sum(1 for call in calls if call["outcome"] is None and not call["heldBack"])
-    unplaced = len(slots) - len(placed_slots)
+    unplaced = len(slots) - len(placed_slots) + max(needed - len(slots), 0)
     if passes + back + open_ + unplaced < needed:
         return FAIL
     if back and passes + back >= needed:
@@ -415,8 +423,15 @@ def _scenario(
     placed_slots = [slot for slot in slots if slot in held["placed"]]
     passes = sum(1 for _, call in calls if call["passed"])
     mine = [call for _, call in calls]
-    status = _status(sid, slots, placed_slots, card, {**held, "passes": passes, "calls": mine})
+    golden = voice_experience.golden_of(scenario, held["goldens"])
+    critical = golden is not None and golden.critical
+    status = _status(
+        sid, slots, placed_slots, card,
+        {**held, "passes": passes, "calls": mine, "critical": critical},
+    )  # fmt: skip
     failed = [call for _, call in calls if not call["passed"]]
+    # every call passed, too few to certify: say so, or "incomplete" reads as a judging gap
+    short = critical and status == INCOMPLETE and bool(slots) and passes == len(slots)
     entry = {
         "id": sid,
         "golden": text(source.get("ref")),
@@ -427,7 +442,10 @@ def _scenario(
         "status": status,
         "judgedOnly": status == FAIL and bool(failed) and all(c["judgedOnly"] for c in failed),
         "conversations": [call["conversation"] for _, call in calls if call["conversation"]],
-        "findings": [found for _, call in calls for found in call["checked"]],
+        "findings": [
+            *[found for _, call in calls for found in call["checked"]],
+            *([CRITICAL_SHORT.format(played=_count(len(slots), "call"))] if short else []),
+        ],
         "judged": [found for _, call in calls for found in call["judged"]],
         "audio": [held["audio"][slot] for slot in slots if slot in held["audio"]],
         "timing": [{"attempt": n, **call["timing"]} for n, call in calls if call["timing"]],
