@@ -75,11 +75,7 @@ def test_set(workspace: Path, ava: str) -> str | None:
     """The fingerprint of the AVA's golden test set as it is now (the file's sha256, its first
     12 characters), kept in each Voice test record: rounds of one version and one test set make
     one result (voice_standing). None when the file cannot be read."""
-    try:
-        held = voice_golden.path(workspace.parent, ava).read_bytes()
-    except OSError:
-        return None
-    return hashlib.sha256(held).hexdigest()[:12]
+    return voice_golden.fingerprint(workspace.parent, ava)
 
 
 def history(workspace: Path, ava: str) -> list[PastCall]:

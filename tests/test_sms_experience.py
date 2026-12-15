@@ -144,6 +144,30 @@ def test_first_reply_acts_is_a_check_only_where_the_scenario_asks():
     assert nothing.verdict == "not_checked"
 
 
+def test_a_conversation_handed_off_on_the_customers_first_text_passes_the_check():
+    # Arrange: after the tool's opener, the customer's first text was handed off at once
+    data = {
+        "turns": [
+            {"user": "Hi", "reply": "Hello, how can I help?", "opener": True},
+            {
+                "user": "My dog ate chocolate and is shaking",
+                "reply": "Please hold.",
+                "next": "Exit",
+            },
+        ],
+        "stopped": "handed off",
+    }
+    asks = Scenario("s", (), (), first_reply_acts=True)
+
+    # Act
+    check = sms_experience.first_reply_check(asks, data, "Hello, how can I help?", 1)
+    signal = sms_experience.experience_of(data, None, [], [], None)["firstReplyActs"]
+
+    # Assert: it acted, and the evidence names the file's turn 2
+    assert check.verdict == "pass"
+    assert signal["value"] is True and signal["evidence"][0]["turn"] == 2
+
+
 def test_the_customers_repeat_mark_is_read_from_the_turn():
     data = _round_two()["s-next-appointment"]
     data["turns"][2]["customerRepeat"] = True

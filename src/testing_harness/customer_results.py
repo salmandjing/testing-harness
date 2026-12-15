@@ -220,6 +220,10 @@ class Names:
         held = self._set.get(ref)
         return held[1] if held else None
 
+    def count(self) -> int:
+        """How many scenarios the test set holds (0 when it does not read)."""
+        return len(self._set)
+
 
 def _golden_names(folder: Path, key: str) -> dict[str, tuple[str, str | None]]:
     """Each scenario of the project's golden test set (golden/<ava>.json): its title and its

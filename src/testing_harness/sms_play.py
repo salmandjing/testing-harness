@@ -7,7 +7,9 @@ once.
 A conversation file's `state`:
 
 - `open`: texting may go on (a file not written yet is open too);
-- `ended`: the AVA ended it (send_text saw it): no more texts, nothing open in Genesys;
+- `ended`: the conversation closed (send_text saw it): the AVA ended it, or a transfer no queue
+  picked up did (no queue or person ever joined, so only the read-back's Escalation exit tells
+  it was a hand-off): no more texts, nothing open in Genesys;
 - `handed off`: a queue or a person took it: no more texts, and still open in Genesys until
   sms-close ends it, so nothing waits in a queue;
 - `closed`: sms-close (or sms-play's end) recorded the stop.
@@ -203,7 +205,7 @@ def _refuse_turn(plan: dict, data: dict) -> None:
             "was sent"
         )
     if state in (ENDED, HANDED_OFF):
-        said = "the AVA ended it" if state == ENDED else "a queue or a person took it"
+        said = "it is over" if state == ENDED else "a queue or a person took it"
         raise SmsRefused(
             f"conversation {_named(data)} takes no more texts: {said}. Close it: "
             f"{_close_line(plan, data, 'done')}"

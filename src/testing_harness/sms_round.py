@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from testing_harness import sms_files, sms_flows, sms_only, sms_plan, sms_state
+from testing_harness import sms_files, sms_flows, sms_only, sms_plan, sms_state, voice_golden
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.sms_caller import TURN_LIMIT, customer_brief
@@ -136,6 +136,7 @@ def open_round(
         "attemptsBy": attempts_by,
         "critical": [i.scenario.id for i in plan.items if i.scenario.critical],
         "version": plan.version,
+        "testSet": voice_golden.fingerprint(folder, ava),  # voice_standing
         "agent": plan.agent,
         "standalone": plan.standalone,
         "integrationId": setup["integration"]["id"],

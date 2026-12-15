@@ -110,6 +110,7 @@ def finish(
         "customer": plan.get("customer") or sms_round.CUSTOMER[plan["mode"]],
         "judgedBy": judges,
         "version": plan.get("version"),
+        "testSet": plan.get("testSet"),
         "attempts": plan.get("attempts"),
         "integrationId": plan.get("integrationId"),
         "flowId": plan.get("flowId"),
@@ -173,10 +174,13 @@ def conversation_lines(entry: dict, data: dict) -> list[str]:
 
 
 def _why(result: dict) -> str:
-    """A result's one sentence: what forced a fail first, else the judge's why, with the AVA's
-    words quoted at their turn when it failed."""
-    forced = list(result.get("forcedBy") or [])
-    why = forced[0] if forced else str(result.get("why") or "no reason given")
+    """A result's one sentence: each check that forced a fail, else the judge's why with the AVA's
+    words quoted at their turn when it failed. A fail code forced stands on its checks, so the
+    judge's quote is not put beside it: it may be from the turn of another check."""
+    forced = [str(f) for f in result.get("forcedBy") or [] if f]
+    if forced:
+        return "; ".join(forced)
+    why = str(result.get("why") or "no reason given")
     quote, turn = str(result.get("quote") or ""), result.get("turn")
     if result.get("verdict") == "fail" and quote and turn:
         return f'{why} (turn {turn}: "{quote}")'

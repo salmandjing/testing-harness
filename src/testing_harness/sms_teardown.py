@@ -108,9 +108,16 @@ def listing(project: Project, session: Session, *, ava: str | None = None) -> li
         named = _named(project, key, org, setups[0])
         if named and INTEGRATION in objects and objects[INTEGRATION]["id"] in live:
             some = f"the latest {MAX_ENDED} of " if len(named) > MAX_ENDED else ""
+            earlier = len(named) - MAX_ENDED
+            unread = (
+                f" (the {earlier} before them are not read: a round ends each conversation as it "
+                "plays it, so only a round cut short leaves one open)"
+                if earlier > 0
+                else ""
+            )
             lines.append(
                 f"  would end first: any still open of {some}the "
-                f"{_count(len(named), 'conversation')} its SMS tests name"
+                f"{_count(len(named), 'conversation')} its SMS tests name{unread}"
             )
         for kind, held in objects.items():
             there = held["id"] in live if kind == INTEGRATION else _live_flow(session, held["id"])

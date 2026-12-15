@@ -1,5 +1,6 @@
-"""The customer report's SMS part (customer_copy.sms_part): an AVA's latest SMS test in the words a
-customer reads.
+"""The customer report's SMS part (customer_copy.sms_part): an AVA's SMS result on its latest
+tested version and test set, across its test runs as the voice part's is, in the words a customer
+reads.
 
 Picked by name, as the voice part is (customer_results): a conversation is named by the golden
 test set's title for its scenario and the customer's first text; its result by its word and one
@@ -17,7 +18,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from testing_harness import sms_files, sms_versions, sms_why
+from testing_harness import sms_experience, sms_files, sms_versions, sms_why, voice_standing
 from testing_harness.customer_results import (
     FAIL,
     PASS,
@@ -54,28 +55,55 @@ def latest(project: Project, key: str) -> Record | None:
 
 
 def sms(project: Project, key: str, folder: Path) -> dict | None:
-    """The AVA's latest SMS test: when, the version its texts reached (sms_versions; a sentence
-    when that is not the version the round expected), its counts, and each conversation failures
-    first (title, first text, result, why, the three results with theirs and, when it did not
-    pass, its texts); None for an AVA with no SMS test."""
-    record = latest(project, key)
-    if record is None:
+    """The AVA's SMS result on its latest tested version and test set, as the voice part's
+    (voice_standing.merged): each scenario's conversations from the latest test run that decided
+    it, so a short rerun adds to what earlier runs found instead of hiding it. When (the latest
+    run), the version its texts reached (sms_versions; a sentence when that is not the version
+    the round expected), its counts, which test runs it comes from (`spanNote`), and each
+    conversation failures first (title, first text, result, why, the three results with theirs
+    and, when it did not pass, its texts); None for an AVA with no SMS test."""
+    found = [r for r in project.records if r.stage == SMS_TEST_STAGE and r.ava == key]
+    held = voice_standing.merged(found, _by_scenario)
+    if held is None:
         return None
-    ev = record.evidence
     named = Names(folder, key)
-    pairs = [(entry, _file(folder, entry)) for entry in objects(ev.get("conversations"))]
-    shown = [_conversation(named, entry, data) for entry, data in pairs]
-    counts = sms_versions.reached(data for _, data in pairs)
+    entries = [entry for group, _ in held["scenarios"] for entry in group["entries"]]
+    files = [_file(folder, entry) for entry in entries]
+    shown = [_conversation(named, entry, data) for entry, data in zip(entries, files, strict=True)]
+    counts = sms_versions.reached(files)
+    record, runs = held["last"], held["runs"]
+    ev = record.evidence
+    ran = len(held["scenarios"])
+    days = [local_day(r.at) or "" for r in runs]
+    note = voice_standing.span_note(runs, days, ran, max(named.count(), ran))
+    critical = list(dict.fromkeys(c for r in runs for c in r.evidence.get("critical") or []))
     return {
         "on": local_day(record.at),
         "version": sms_versions.label(plain(ev.get("version")), counts),
         "versionNote": sms_versions.note(plain(ev.get("version")), counts),
+        **({"spanNote": note} if note else {}),
         "status": scenarios_status(shown),
         "passed": sum(1 for c in shown if c["status"] == PASS),
         "of": len(shown),
         "conversations": failures_first(shown, lambda c: c["status"]),
-        "firstReply": first_reply(ev.get("experience")),
+        "firstReply": first_reply(sms_experience.round_of(entries, files, critical)),
     }
+
+
+def _by_scenario(record: Record) -> list[dict]:
+    """The record's conversations by scenario, in order, as voice_standing.merged takes them:
+    {"id", "status", "entries"}. A scenario fails when one of its conversations did, passes when
+    every one did, and is undecided otherwise."""
+    held: dict[str, list[Mapping]] = {}
+    for entry in objects(record.evidence.get("conversations")):
+        if entry.get("scenarioId"):
+            held.setdefault(str(entry["scenarioId"]), []).append(entry)
+    out = []
+    for sid, group in held.items():
+        statuses = [str(e.get("status") or "") for e in group]
+        status = FAIL if FAIL in statuses else PASS if set(statuses) == {PASS} else NOT_JUDGED
+        out.append({"id": sid, "status": status, "entries": group})
+    return out
 
 
 def _conversation(named: Names, entry: Mapping, data: Mapping) -> dict:

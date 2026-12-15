@@ -191,3 +191,4 @@ def test_the_listing_says_when_it_would_end_only_the_latest_of_the_conversations
     text = "\n".join(sms_teardown.listing(project, session(org, tmp_path)))
     latest = sms_teardown.MAX_ENDED
     assert f"any still open of the latest {latest} of the 30 conversations" in text
+    assert f"(the {30 - latest} before them are not read: a round ends each conversation" in text

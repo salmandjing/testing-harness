@@ -15,7 +15,7 @@ import math
 import operator
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -115,12 +115,16 @@ OFF_KEYS = ("source", "slowestMs", "overLong", "turns")
 ID = re.compile(r"[A-Za-z0-9-]{1,64}")  # an id looks like one: no word, name or path
 
 
-def recount(snapshot: object, kept_calls: object, previous: object = None) -> dict:
+def recount(
+    snapshot: object, kept_calls: object, previous: object = None, own: Collection[str] = ()
+) -> dict:
     """`snapshot` (monitor.json) recounted from `kept_calls` (monitor-calls.jsonl's lines) and
     `previous`, the snapshot monitor.json held before it (None when it held none): the numbers
-    compared, those that agreed, each that differs in words with both values."""
+    compared, those that agreed, each that differs in words with both values. `own` are the
+    conversation ids of the tool's own test traffic, which the Monitor leaves out: they are left
+    out here too, and how many calls and texts that was is a number compared like the rest."""
     try:
-        rows = _all(snapshot, kept_calls, previous)
+        rows = _all(snapshot, kept_calls, previous, frozenset(own))
     except Exception as exc:  # the last guard: odd input is said, never raised
         rows = [("the snapshot", None, _cannot(f"{type(exc).__name__}: {str(exc)[:120]}"))]
     differs = [
@@ -132,15 +136,17 @@ def recount(snapshot: object, kept_calls: object, previous: object = None) -> di
     return {"version": VERSION, **said, "notCounted": list(NOT_COUNTED)}
 
 
-def _all(snap: object, kept: object, previous: object) -> list[tuple]:
+def _all(snap: object, kept: object, previous: object, own: frozenset[str]) -> list[tuple]:
     """Every number and its second count, (where, page, recount); a part that fails says so."""
     refused = _refused(snap, kept)
     if refused:
         return refused
     lines = [c for c in kept if isinstance(c, Mapping)]
-    mine = [c for c in lines if _of_lane(c, snap)]
+    lane_lines = [c for c in lines if _of_lane(c, snap)]
+    mine = [c for c in lane_lines if c.get("conversationId") not in own]
     odd = len(kept) - len(lines)
     rows = [("the kept calls", None, _cannot(f"{odd} lines are no call"))] if odd else []
+    rows += _left_out(snap, [c for c in lane_lines if c.get("conversationId") in own])
     lane = _Lane(snap, [_fact(c) for c in mine], earlier(previous))
     for name, part in lane.parts():
         try:
@@ -148,6 +154,17 @@ def _all(snap: object, kept: object, previous: object) -> list[tuple]:
         except Exception as exc:
             rows.append((name, None, _cannot(f"{type(exc).__name__}: {str(exc)[:120]}")))
     return rows + _shapes(mine)
+
+
+def _left_out(snap: Mapping, gone: Sequence[Mapping]) -> list[tuple]:
+    """The tool's own test traffic left out, calls and texts apart, beside the page's
+    `ownLeftOut` (which names neither when nothing was left out)."""
+    texts = sum(1 for c in gone if _channel(c.get("channel")) == "chat")
+    page = snap.get("ownLeftOut") if isinstance(snap.get("ownLeftOut"), Mapping) else {}
+    return [
+        ("Left out: the tool's own test calls", page.get("calls") or 0, len(gone) - texts),
+        ("Left out: the tool's own test texts", page.get("texts") or 0, texts),
+    ]
 
 
 def _refused(snap: object, kept: object) -> list[tuple]:

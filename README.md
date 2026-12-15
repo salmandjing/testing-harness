@@ -434,7 +434,8 @@ own; without one, open the HTML and use Save as PDF; `--no-pdf` skips it). Its v
 each scenario's latest result on the AVA's latest version and test set, across every voice test
 of them: a short rerun of one scenario updates that scenario and hides nothing an earlier run
 found, and the part says when it spans several test runs and how much of the test set it
-covers. Its SMS part is the latest SMS test (`--ava` for one AVA; `--out` for another file). A summary comes first: each
+covers. Its SMS part works the same way across the SMS tests: each scenario's conversations
+from the latest test that decided it (`--ava` for one AVA; `--out` for another file). A summary comes first: each
 kind of test with its result, then what to look at first, failures first, a reason shared by
 several scenarios said once. Then each scenario, named by your test set's title and its first
 caller line, with its result and why; what was said on each call is folded under it. Each text

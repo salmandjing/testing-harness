@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_monitor_live import _project
 from test_monitor_voice import LANE, READS, TAKEN, WINDOW, _calls, _kept
-from testing_harness import monitor, monitor_own
+from testing_harness import monitor, monitor_own, monitor_recount
 
 
 def _tested(project, *, calls=(), texts=()):
@@ -67,3 +67,21 @@ def test_texts_are_counted_as_texts_in_the_contained_wording():
     assert monitor_status.counted_noun(out) == "conversations (3 calls, 1 text)"
     assert monitor_status.counted_noun({**out, "texts": 4}) == "text conversations"
     assert monitor_status.counted_noun({**out, "texts": 0}) == "calls"
+
+
+def test_the_second_count_leaves_the_same_traffic_out_and_agrees():
+    # Arrange: a snapshot that left out the tool's own call and text
+    texted = {**_kept("t"), "channel": "Messaging"}
+    kept = _calls(_kept("a"), _kept("b"), _kept("c"), texted)
+    held = _tested(_project(), calls=["c-a"], texts=["c-t"])
+    snap = _snap(held, kept)
+
+    # Act
+    agreed = monitor_recount.recount(snap, kept, None, monitor_own.own_ids(held))
+    blind = monitor_recount.recount(snap, kept, None)
+
+    # Assert: told the same ids it agrees, the left-out counts among what it checked; without
+    # them it differs, as it did after every test before
+    assert agreed["differs"] == [] and agreed["agreed"] == agreed["checked"]
+    assert blind["differs"]
+    assert any(d["where"] == "Left out: the tool's own test texts" for d in blind["differs"])

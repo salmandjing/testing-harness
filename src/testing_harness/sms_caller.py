@@ -151,8 +151,10 @@ def customer_brief(
             "",
             'It prints one line of JSON: {"turn": 1, "replies": ["..."], "ended": false, '
             '"handedOff": false, "turnsLeft": 11}. "replies" are the AVA\'s texts, in order; an '
-            'empty list means it sent nothing in time. "ended" means the AVA ended the '
-            'conversation; "handedOff" means a queue or a person took it.',
+            'empty list means it sent nothing in time. "ended" means the conversation is over: '
+            "the AVA ended it, or it said it was passing you on and the conversation closed (a "
+            "transfer no queue picked up ends it this way, and still counts as a hand-off). "
+            '"handedOff" means a queue or a person joined and the conversation is still open.',
             "",
             "Exit 2: the text was refused and nothing was sent; the reason is printed. Write "
             "another text, or stop. Exit 1: the text could not be sent; try once more, then stop "

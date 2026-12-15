@@ -21,6 +21,7 @@ from customer_kit import (
     TRACKED,
     folder,
     sms_entry,
+    sms_evidence,
     with_sms,
 )
 from testing_harness import customer_copy, customer_sms
@@ -261,3 +262,29 @@ def test_texts_that_reached_the_expected_version_carry_no_note(tmp_path):
 
     # Assert
     assert (held["version"], held["versionNote"]) == ("4", None)
+
+
+def test_a_short_second_run_updates_its_scenario_and_keeps_the_first_runs_others(tmp_path):
+    # Arrange: R01 failed TRACKED and passed HOURS; R02 replays TRACKED alone, and it passes
+    at = with_sms(folder(tmp_path))
+    again = {**TRACKED, "verdict": {"status": "pass", "results": []}}
+    (at / "sms" / AVA / "R02").mkdir(parents=True)
+    (at / "sms" / AVA / "R02" / f"{TRACKED['scenarioId']}-a1.json").write_text(json.dumps(again))
+    entry = sms_entry(again, "pass", file=f"sms/{AVA}/R02/{TRACKED['scenarioId']}-a1.json")
+    held = load(at / "project.json")
+    held, _ = held.append(
+        ava=AVA, org="test", stage="SMS test", passed=True,
+        evidence={**sms_evidence([entry]), "round": "R02"}, at="2026-12-15T10:00:00Z",
+    )  # fmt: skip
+    save(at / "project.json", held)
+
+    # Act
+    shown = _sms(at)
+
+    # Assert: 2 of 3 passed across both runs, and the note says so
+    assert (shown["passed"], shown["of"]) == (2, 3)
+    statuses = {c["title"]: c["status"] for c in shown["conversations"]}
+    assert sorted(statuses.values()) == ["not judged", "pass", "pass"]
+    assert shown["spanNote"].startswith(
+        "Each scenario's latest result on this version, from 2 test"
+    )

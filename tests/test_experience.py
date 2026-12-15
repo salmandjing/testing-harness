@@ -144,6 +144,19 @@ def test_a_first_reply_with_a_tool_call_or_the_requests_words_acts():
     assert x.signals(words, greeting=GREETING)["firstReplyActs"]["value"] is True
 
 
+def test_a_first_reply_that_hands_the_customer_to_a_person_acts_on_it():
+    # Arrange: an emergency handed off at once, no tool and none of its words in the reply
+    urgent = Turn("My dog ate a whole bar of chocolate", "Please hold while I transfer you.")
+
+    # Act
+    handed = x.signals(_sms(urgent, handoff_turn=1), greeting=GREETING)["firstReplyActs"]
+    later = x.signals(_sms(urgent, handoff_turn=2), greeting=GREETING)["firstReplyActs"]
+
+    # Assert
+    assert (handed["value"], handed["evidence"][0]["why"]) == (True, x.HANDED_ON)
+    assert later["value"] is False
+
+
 def test_a_first_reply_with_none_of_the_requests_words_is_bad_without_a_greeting():
     held = x.signals(_sms(Turn("My dog was hit by a car", "Hello there! How are you?")))
     assert held["firstReplyActs"]["level"] == x.BAD

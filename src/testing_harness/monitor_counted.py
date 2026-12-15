@@ -19,15 +19,17 @@ NAMED = 2  # the numbers that differ the printed line names; it counts them all
 SHORT = 60  # a value longer than this is cut on the printed line (monitor.json keeps it whole)
 
 
-def counted(folder: Path, snap: Mapping) -> dict:
+def counted(folder: Path, snap: Mapping, own: frozenset[str] = frozenset()) -> dict:
     """The snapshot with its second count beside it, from the lane's kept calls and from the
     snapshot monitor.json still holds (called before the new one is written over it, inside the
-    snapshot's lock: the `previous` the first count took its changes from). A snapshot of no
-    lane these rules count carries none: never one left from before, so the page says it was not
-    counted twice."""
+    snapshot's lock: the `previous` the first count took its changes from). `own` are the
+    conversation ids of the tool's own test traffic (monitor_own.own_ids), left out of both
+    counts. A snapshot of no lane these rules count carries none: never one left from before, so
+    the page says it was not counted twice."""
     if snap.get("lane") not in (TEST_LINE, PRODUCTION) or snap.get("rules") != RULES:
         return {key: value for key, value in snap.items() if key != "recount"}
-    return {**snap, "recount": recount(snap, monitor_calls.read(folder), _before(folder))}
+    kept, before = monitor_calls.read(folder), _before(folder)
+    return {**snap, "recount": recount(snap, kept, before, own)}
 
 
 def _before(folder: Path) -> object:

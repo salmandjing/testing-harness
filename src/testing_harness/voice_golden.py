@@ -34,6 +34,7 @@ Pure: it reads one file and returns text and dicts; the caller writes them."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
@@ -146,6 +147,16 @@ class Golden:
 def path(folder: Path, ava: str) -> Path:
     """<folder>/golden/<ava>.json"""
     return Path(folder) / FOLDER / f"{ava}.json"
+
+
+def fingerprint(folder: Path, ava: str) -> str | None:
+    """The AVA's golden test set as it is now, as voice and SMS test records name it (`testSet`):
+    the file's sha256, its first 12 characters. None when the file cannot be read."""
+    try:
+        held = path(folder, ava).read_bytes()
+    except OSError:
+        return None
+    return hashlib.sha256(held).hexdigest()[:12]
 
 
 def load(file: Path) -> Golden:

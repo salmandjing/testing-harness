@@ -162,7 +162,9 @@ def first_reply_check(
     when it does not. Not checked when no text was taken."""
     if not scenario.first_reply_acts:
         return None
-    signal = x.first_reply_acts(turns_of(data), greeting)
+    turns = turns_of(data)
+    handoff = len(turns) if turns and handed_off(data) else None
+    signal = x.first_reply_acts(turns, greeting, handoff_turn=handoff)
     if signal["level"] == x.NONE:
         return Check(number, CRITERION, FIRST_REPLY_ACTS, NOT_CHECKED, "not checked: no reply")
     if signal["value"]:

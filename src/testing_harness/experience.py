@@ -17,7 +17,9 @@ records; of the round's line, the customer report reads the first replies and th
   sharing at least REPEAT_SHARE of them with an earlier customer turn, or giving again a value an
   earlier turn gave (VALUE_MIN_DIGITS digits or more, an email, a capitalised name inside a
   sentence), or marked a repeat by the customer itself (SMS `--repeat`). `firstReplyActs`: the
-  first reply acts when it called a tool; it fails when it is the round's greeting (greeting_of:
+  first reply acts when it called a tool or handed the customer to a person (the conversation's
+  hand-off on its first turn: "Please hold while I transfer you" to an emergency acts on it, on
+  either channel); it fails when it is the round's greeting (greeting_of:
   the commonest first reply, alike in at least GREETING_LIKENESS of its words, across at least
   GREETING_MIN_SCENARIOS scenarios, never one that called a tool), or when it holds none of the
   first message's content words. A first message with no content word ("Hi") asks nothing, so any
@@ -57,6 +59,7 @@ QUESTION_MIN_WORDS = 2
 VALUE_MIN_DIGITS = 4
 GREETING_LIKENESS = 0.6
 GREETING_MIN_SCENARIOS = 2
+HANDED_ON = "it handed the customer to a person"  # why a first reply that hands off acts
 QUOTE_CHARS = 200
 
 KEYS = (
@@ -293,7 +296,9 @@ def signals(conversation: Conversation, *, greeting: str | None = None) -> dict[
         "resolved": _resolved(conversation),
         "repeats": _repeats(conversation.turns),
         "reprompts": _reprompts(conversation.turns),
-        "firstReplyActs": first_reply_acts(conversation.turns, greeting),
+        "firstReplyActs": first_reply_acts(
+            conversation.turns, greeting, handoff_turn=conversation.handoff_turn
+        ),
         "toPerson": _to_person(conversation),
         **_reply_times(conversation),
         "deadAir": _dead_air(conversation.gaps),
@@ -413,9 +418,11 @@ def _asks_for_the_request(reply: str | None) -> bool:
     return any(content_words(q) and not _GENERIC_ASK.search(q) for q in asked)
 
 
-def first_reply_acts(turns: Sequence[Turn], greeting: str | None = None) -> dict:
+def first_reply_acts(
+    turns: Sequence[Turn], greeting: str | None = None, *, handoff_turn: int | None = None
+) -> dict:
     """The firstReplyActs signal (the module's docstring says how): value True, False, or None
-    when there was no turn."""
+    when there was no turn. `handoff_turn` is the conversation's (Conversation.handoff_turn)."""
     if not turns:
         return _not_measured()
     first = turns[0]
@@ -423,6 +430,8 @@ def first_reply_acts(turns: Sequence[Turn], greeting: str | None = None) -> dict
     head = {"turn": 1, "quote": _quote(first.reply)}
     if first.tools:
         return _signal(True, OK, [{**head, "why": f"it called {', '.join(first.tools)}"}])
+    if handoff_turn == 1:
+        return _signal(True, OK, [{**head, "why": HANDED_ON}])
     if not asked:
         return _signal(True, OK, [{**head, "why": "the first message asked nothing to act on"}])
     if is_greeting(first.reply, greeting):

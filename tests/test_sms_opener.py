@@ -5,7 +5,14 @@ from the customer's texts. Names and numbers are made up."""
 
 from sms_fakes import BOT, BOT_NAME, FakeSmsOrg, bare, named, set_up
 from test_sms_round import Env
-from testing_harness import customer_sms, sms_experience, sms_gate, sms_judge_prompt, sms_report
+from testing_harness import (
+    customer_sms,
+    sms_experience,
+    sms_finish,
+    sms_gate,
+    sms_judge_prompt,
+    sms_report,
+)
 from testing_harness.scenarios import ESCALATES, Expectation
 from testing_harness.sms_converse import OPENER
 
@@ -105,3 +112,18 @@ def test_the_reports_name_the_tool_as_the_openers_sender():
         {"caller": "Hi", "ava": GREETING, OPENER: True},
         {"caller": "When is visit V-7?", "ava": "Rex's visit is on Friday."},
     ]
+
+
+def test_a_fail_code_forced_is_printed_on_its_checks_never_beside_the_judges_quote():
+    # Arrange: two checks forced Answer; the judge quoted turn 1 for the second of them
+    forced = {
+        "result": "answer", "verdict": "fail", "turn": 1, "quote": GREETING, "why": "both failed",
+        "forcedBy": ["no reply said 'Goodbye from Northwind'", "the first reply did not act"],
+    }  # fmt: skip
+    judged = {"result": "answer", "verdict": "fail", "turn": 2, "quote": "Friday", "why": "wrong"}
+
+    # Act / Assert
+    assert sms_finish._why(forced) == (
+        "no reply said 'Goodbye from Northwind'; the first reply did not act"
+    )
+    assert sms_finish._why(judged) == 'wrong (turn 2: "Friday")'

@@ -19,6 +19,7 @@ from testing_harness import (
     monitor_alerting,
     monitor_calls,
     monitor_counted,
+    monitor_own,
     monitor_reads,
     monitor_target,
     monitor_watch,
@@ -232,7 +233,7 @@ def _take(ctx: Context) -> int:
         snap = _lane_snapshot(ctx, project, lane)
         snap = monitor_alerting.alerted(folder, snap)
         # every snapshot is counted twice: advisory, before it is written
-        snap = monitor_counted.counted(folder, snap)
+        snap = monitor_counted.counted(folder, snap, monitor_own.own_ids(project))
         monitor.write(folder, snap)
     print(monitor_alerting.line(snap))
     _repage(folder)

@@ -12,11 +12,14 @@ since 2026-12-15); a record from before that has none, and records with none cou
 set. A change of version or test set starts a new result: the old verdicts were on something
 else.
 
+The customer report's SMS part merges SMS test records the same way (merged, with each
+scenario's conversations in one run as its unit: customer_sms).
+
 Pure: the project's records in, the merged view out."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
@@ -51,6 +54,12 @@ def standing(project: Project, key: str) -> dict | None:
     undecided (incomplete, not judged) replaces only an undecided one, and one that did not play
     it (not run) replaces nothing."""
     found = [r for r in project.records if r.stage == VOICE_TEST_STAGE and r.ava == key]
+    return merged(found, lambda record: record.evidence.get("scenarios") or [])
+
+
+def merged(found: Sequence[Record], units: Callable[[Record], Sequence[Mapping]]) -> dict | None:
+    """standing's view over `found`, one kind of test record, each read as its scenario units
+    ({"id", "status", ...}: `units`); None when `found` is empty."""
     if not found:
         return None
     ordered = sorted(found, key=_order)
@@ -58,7 +67,7 @@ def standing(project: Project, key: str) -> dict | None:
     order: list[str] = []
     latest: dict[str, tuple[dict, Record]] = {}
     for record in (r for r in ordered if _same(r, last)):
-        for scenario in record.evidence.get("scenarios") or []:
+        for scenario in units(record):
             if not isinstance(scenario, Mapping) or not scenario.get("id"):
                 continue
             sid = str(scenario["id"])
@@ -66,13 +75,13 @@ def standing(project: Project, key: str) -> dict | None:
                 order.append(sid)
             if _replaces(scenario, latest.get(sid)):
                 latest[sid] = (dict(scenario), record)
-    merged = [latest[sid] for sid in order]
-    runs = sorted({id(r): r for _, r in merged}.values(), key=_order)
+    held = [latest[sid] for sid in order]
+    runs = sorted({id(r): r for _, r in held}.values(), key=_order)
     return {
         "last": last,
         "version": last.evidence.get("version"),
         "testSet": last.evidence.get("testSet"),
-        "scenarios": merged,
+        "scenarios": held,
         "runs": runs,
     }
 
