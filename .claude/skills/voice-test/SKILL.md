@@ -120,7 +120,8 @@ Say all of it, then ask whether to go on. No yes, nothing runs: not even a read 
    - Each thing in `expect` is one thing that must happen. A sentence is judged from the call.
      `{"tool": ...}` is checked against what the org recorded: use it only when the set names
      the tool, or they say which of the AVA's tools (step 2) an expected action is.
-     `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript;
+     `{"says": "a|b"}`, `{"neverSays": ...}`, `{"tool": ...}` and `{"transfers": true}` are
+     checked in code against Genesys's record of the call, never by the judge;
      `{"transfers": true}` means the call ends with a person.
    - **Keypad input (DTMF) does not work with an AVA:** it does not take keyed digits. Write
      every value as something the caller says, and say so if the set asks for a keyed value.
@@ -215,7 +216,8 @@ schema for the next line. The same goes for new start values on a template line.
 
 ## 5. The test
 
-1. **The estimate.** Free: it reaches neither the org nor OpenAI.
+1. **The estimate.** Free: it reaches neither the org nor OpenAI, and it runs before
+   `voice-enable` too, so the cost is known before anything is made in the org.
    ```bash
    uv run th <ID> voice-estimate --ava <key>
    ```
@@ -240,8 +242,11 @@ schema for the next line. The same goes for new start values on a template line.
    to spend on this run. Suggest the estimate's highest figure rounded up to the next ten cents.
    - The cap is an amount they state. A bare yes to your suggestion is not a cap: ask them to
      say the amount. Never choose one for them, and never raise one they gave.
-   - A cap below the highest figure drops whole scenarios from the end of the list before any
-     call. Say which would be dropped before they confirm, or offer `--only` with a new estimate.
+   - A cap below the highest figure stops the run before any call, saying the figure it needs
+     and which `--only` fits. Estimate again right before asking: an earlier run's real costs
+     move the figures. Only with `--fit-to-cap` does a run play the cut that fits (whole
+     scenarios, the critical ones kept first); offer it only when they want that, naming what
+     would be left out.
    - The yes covers exactly that run: that command, that org, that cap.
 3. **The run**, in the background, with the cap they typed:
    ```bash

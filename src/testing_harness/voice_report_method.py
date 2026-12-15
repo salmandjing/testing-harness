@@ -27,17 +27,28 @@ LEDE = (
 )
 # What is checked on a call, who decides it, and whether it can fail the call.
 GRADED = (
-    ("The tools the AVA must use", "Genesys Cloud's record of the conversation", "Yes"),
     (
-        "Each requirement in the test set",
-        "A model reading the call turn by turn as the caller heard it, the line's greeting "
-        "included",
+        "The caller kept to its script: each line said, each planned event done",
+        "This tool, from what the caller said and did",
+        "No: a call off script is no result",
+    ),
+    (
+        "The tools the AVA used and what it passed them, what it said or never said, and a "
+        "transfer, when the test set asks",
+        "This tool, from Genesys Cloud's record of the conversation",
+        "Yes",
+    ),
+    (
+        "Each other requirement in the test set (a sentence)",
+        "A model reading the call turn by turn as the caller heard it, the line's greeting and "
+        "the AVA's own closing words included; a second, larger model looks again when the "
+        "first fails it or cannot tell",
         "Yes",
     ),
     ("Eight voice scores, 1 to 5", "A model listening to the recording", "Yes, below its bar"),
     (
         "A first reply that acts, and a transfer within so many replies, when the test set asks",
-        "Genesys Cloud's record of the conversation",
+        "This tool, from Genesys Cloud's record of the conversation",
         "Yes",
     ),
     ("Timing", "Measured on the two-sided recording", "Never"),
@@ -50,6 +61,19 @@ QUOTED = (
     "for it are what was said at the point of the call it names. One that is not is shown as "
     "Not counted and never fails a call on its own."
 )
+
+
+# Who judged each call, as the sheet says it.
+JUDGED_BY = (
+    "Each call names the model that judged it, and whether a second look did. What the record "
+    "in Genesys Cloud decides is never the model's: when that record could not be read for a "
+    "call, the result says so, and the model decided those checks."
+)
+
+
+def _mark(fails: str) -> str:
+    """The class of a row's "Can fail the call" cell: a no is drawn as Never is."""
+    return "m-never" if fails.startswith(("Never", "No")) else "m-yes"
 
 
 def _e(value: object) -> str:
@@ -149,7 +173,7 @@ def _rule(attempts: int | None) -> str:
 def _grading(attempts: int | None) -> str:
     rows = "".join(
         f'<tr><th scope="row">{_e(what)}</th><td>{_e(who)}</td>'
-        f'<td class="{"m-never" if fails == "Never" else "m-yes"}">{_e(fails)}</td></tr>'
+        f'<td class="{_mark(fails)}">{_e(fails)}</td></tr>'
         for what, who, fails in GRADED
     )
     table = (
@@ -159,10 +183,11 @@ def _grading(attempts: int | None) -> str:
         f"<tbody>{rows}</tbody></table></div>"
     )
     passes = (
-        '<p class="m-rule"><b>A call passes</b> when every check holds, every requirement '
-        "passes, every voice score meets its bar and the call ends as the scenario expects. "
-        f"{_e(_rule(attempts))}</p>"
+        '<p class="m-rule"><b>A call passes</b> when the caller kept to its script, every check '
+        "holds, every requirement passes, every voice score meets its bar and the call ends as "
+        f"the scenario expects. {_e(_rule(attempts))}</p>"
         f'<p class="m-rule">{_e(QUOTED)}</p>'
+        f'<p class="m-rule">{_e(JUDGED_BY)}</p>'
     )
     return _section("2", "How a call is graded", table + passes)
 

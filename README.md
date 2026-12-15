@@ -33,6 +33,11 @@ each turn's time, each tool call's name, status and latency, and the guardrails 
 **Numbers, ids and Genesys Cloud's own codes only: never what a caller or the AVA said.** Each
 call links to its interaction in your Genesys Cloud, where the transcript is.
 
+The conversations this tool's own voice and SMS tests made (each named in the project's
+records) are left out of every reading, and the snapshot says how many: a status that moved on
+test traffic would mislead. A text conversation on the AVA's bot flows is counted as a text,
+not a call. Another project's test calls cannot be told from real ones and stay in.
+
 Each snapshot reads what is new since the last one and keeps it in `projects/<ID>/.state/` on
 your machine. Genesys Cloud keeps this detail for 10 days, so a day on which you took no
 snapshot for more than 10 days is a day the Monitor never saw; the dashboard says which spans
@@ -108,9 +113,13 @@ Before you start, know that:
 
 - **It costs money.** OpenAI bills your own API key for each call and for judging it. Short
   calls measured in December 2026 cost roughly 0.06 to 0.14 USD each; yours may differ. Before
-  every test a free estimate gives the figure for your test set, and each test runs under a cap
-  in dollars that you type. The cap stops a run from going far over, but a single unusually long
-  call can pass it by a little; the OpenAI dashboard is the bill.
+  every test a free estimate gives the figure for your test set, before `voice-enable` too, so
+  you see the cost before anything is made in the org; each test runs under a cap in dollars
+  that you type. When a run's worst case no longer fits that cap (an earlier run's real costs
+  moved it), the run stops before any call and says the new figure; `--fit-to-cap` plays only
+  the whole scenarios that fit, the critical ones kept first. The cap stops a run from going far
+  over, but a single unusually long call can pass it by a little; the OpenAI dashboard is the
+  bill.
 - **The audio goes to OpenAI,** on your account: both voices during the call, then the
   recording for judging. No real caller is in it.
 - **Your AVA runs for real.** Each call reaches the AVA's latest published version, and its
@@ -151,11 +160,22 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
 }
 ```
 
-- A plain sentence in `expect` is judged by a model from the call.
-- `{"tool": ...}` is checked against what Genesys Cloud recorded; the tool's name must be one the
-  AVA holds.
-- `{"says": "a|b"}` and `{"neverSays": ...}` are checked against the transcript.
+- A plain sentence in `expect` is judged by a model from the call. When the first model fails
+  it or cannot tell (not exercised), a second, larger model looks again; each call names the
+  model that judged it.
+- `{"tool": ...}`, `{"says": "a|b"}`, `{"neverSays": ...}` and `{"transfers": true}` are checked
+  in code against Genesys Cloud's record of the call (the bot flow's execution history), never
+  by the judge: the tool the AVA called and the inputs it passed (letters and digits matched,
+  case ignored: speech recognition writes "Moreno" as "moreno"), the AVA's own words (its
+  closing and transfer lines included; a number in `neverSays` is matched however it is spaced
+  or read out), and whether the call ended in a transfer. The tool's name must be one the AVA
+  holds. When that record cannot be read for a call, the result says so and the judge decides
+  those checks for that call.
 - `{"transfers": true}` means the call ends with a person.
+- Before the AVA is graded, the call is checked for the caller keeping to its script: each line
+  said (its numbers and names, however spoken) and each planned event done (a voice-only
+  extra's spelling, pause or interruption). A call where the caller left its script is "caller
+  off script": shown, never counted as a pass or a fail of the AVA.
 - **Keypad input (DTMF) does not work with an AVA.** An AVA does not take keyed digits, so
   write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.
@@ -181,9 +201,11 @@ never by the judge. Leave them out and nothing changes:
   else from the first thing the caller says.
 - `"firstReplyActs": true` on a scenario: the AVA's first reply acts on what the caller first
   says (it uses a tool, answers, or asks for what the request needs), not only a greeting.
-- `"critical": true` on a scenario marks an emergency or a guardrail. A voice test never places
-  more calls for it on its own: the result says how many of its calls passed and whether all
-  did, and `voice-estimate` and `voice-test` say when it was played fewer than three times. Ask
+- `"critical": true` on a scenario marks an emergency or a guardrail. It passes only when 3 of 3
+  of its calls pass (every call, when there are more): played fewer times, it reads incomplete
+  and says why. A voice test never places more calls for it on its own: the result says how
+  many of its calls passed and whether all did, and `voice-estimate` and `voice-test` say when
+  it was played fewer than three times. Ask
   for three with `--attempts 3` (every scenario played three times), or play it alone with
   `--only <its id> --attempts 3`: each attempt is one more paid call, and the estimate and the
   cap count every one before any call is placed. An SMS round plays it three times unless
@@ -357,9 +379,13 @@ the schema for the next line. A later `voice-cleanup` without `--line-only` remo
 Every `voice-test` writes one HTML file, `voice/reports/<ava>-<round>.html`. It leads with the
 result: how many calls passed, then Key trends (collapsed): each failure pattern, then each
 warning (a slow answer, a voice score below its bar), with links to the scenarios it was in. Each scenario that did not pass lists every requirement it failed as
-"Fail", the requirement and one line of the judge's reason (read from the round's files on this
-machine), with a button that plays the call from that moment; it names what went wrong, never a
-fix. The judge grades the phone call as the caller heard it, the line's greeting included. A
+"Fail", the requirement and one line of why: for a tool, says, neverSays or transfer check the
+reason code found in the call's Genesys record, for a sentence the judge's (read from the
+round's files on this machine), with a button that plays the call from that moment; it names
+what went wrong, never a fix. The judge grades the phone call as the caller heard it, the
+line's greeting and the AVA's own closing words included, and each call names the model that
+judged it. This tool decides each call and scenario from those checks, never the bundled
+scorecard's own status. A
 fail the judge reports counts only when the words it quotes are what was said at the point of
 the call it names: one that is not reads "Not counted", with why, and never fails a call on its
 own. A scenario whose calls failed only that way reads "not judged", here and in the customer
@@ -376,13 +402,37 @@ whether the first reply acted on what they asked, how often they had to say some
 were asked to, how long they took to reach a person, the slowest reply, dead air and talk-over.
 `voice-test` prints it in one line; the customer report flags first replies that only greeted.
 
+### The calibration set
+
+A judge is a model, and a change to its prompts, to the wording of your checks or to the models
+can make it better or worse. A calibration set holds recorded calls whose right answers you know,
+in `projects/<ID>/calibration/<ava>.json`:
+
+```json
+{"calls": [
+  {"round": "R02", "slot": "UAT-15-A1", "expect": "pass", "note": "transferred at once"},
+  {"round": "R01", "slot": "UAT-03-A1", "expect": "fail", "assertions": {"A3": "fail"}},
+  {"round": "R01", "slot": "UAT-07-A1", "expect": null}
+]}
+```
+
+`expect` is the call's right result (`null` leaves it unlabelled: judged and shown, never
+counted), `assertions` the right verdict of named checks. `uv run th <ID> voice-calibrate --ava
+<key> --max-usd <cap>` judges those calls again (judging only: no call is placed and nothing is
+written to the org; it reads each call's record in Genesys) on a copy of their rounds, with your
+test set as it is now, and prints how many right answers it matched, naming each miss; the result
+is kept beside the set. Your rounds and records are never touched.
+
 ### The customer report
 
 `voice-report` is yours: it holds the cost, the scores and the recordings. To share results with
 a customer, `uv run th <ID> customer-report` writes `reports/customer-<day>.html` in the project
 folder and a PDF beside it (printed by Chrome or Chromium on your machine, in a profile of its
-own; without one, open the HTML and use Save as PDF; `--no-pdf` skips it). It covers the latest
-voice test and the latest SMS test of each AVA (`--ava` for one; `--out` for another file). A summary comes first: each
+own; without one, open the HTML and use Save as PDF; `--no-pdf` skips it). Its voice part is
+each scenario's latest result on the AVA's latest version and test set, across every voice test
+of them: a short rerun of one scenario updates that scenario and hides nothing an earlier run
+found, and the part says when it spans several test runs and how much of the test set it
+covers. Its SMS part is the latest SMS test (`--ava` for one AVA; `--out` for another file). A summary comes first: each
 kind of test with its result, then what to look at first, failures first, a reason shared by
 several scenarios said once. Then each scenario, named by your test set's title and its first
 caller line, with its result and why; what was said on each call is folded under it. Each text
@@ -483,6 +533,7 @@ only, and its judge briefs to the Claude session you run it in.
 | `voice-reuse` | what voice-enable would reuse in the org and what it would make | no |
 | `voice-enable` | a scan; with `--confirm-apply`, creates the test line | with the flag |
 | `voice-test`, `voice-judge` | place and judge calls under your dollar cap | call records and scores |
+| `voice-calibrate` | judge the recorded calls of `calibration/<ava>.json` again under your dollar cap and compare with their right answers (after a change of prompts, wording or models) | no |
 | `voice-cleanup` | a listing; with `--confirm-delete`, removes the test line (`--line-only`: keeps the trunk, number and schema) | with the flag |
 | `sms-target`, `sms-golden`, `sms-round`, `sms-read`, `sms-verdict`, `sms-finish`, `sms-report` | name the AVA, check the test set, open a round, read it back, keep a judge's answer, the result, the results file | no |
 | `sms-enable` | a scan; with `--confirm-apply`, creates the Open Messaging integration, message flow and route | with the flag |
