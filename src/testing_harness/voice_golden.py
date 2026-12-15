@@ -491,16 +491,19 @@ def suite(
 
 def _finished(uat: dict, held: Mapping[str, GoldenScenario], refs: Mapping[str, str]) -> dict:
     """The voice scenario with its golden scenario's judged sentences among its assertions, in the
-    test set's order, and the scenario's own title. An extra's added assertion stays last."""
+    test set's order, and the scenario's own title. An extra's added assertion stays last. Its
+    source keeps, as `checks`, each expectation code decides by the id of its assertion."""
     source = uat.get("source") if isinstance(uat.get("source"), dict) else {}
     scenario = held.get(str(source.get("ref")))
     if scenario is None:
         return uat
     checked = iter(uat["assertions"])
     merged: list[dict] = []
+    decided: dict[str, dict] = {}
     for number, expect in enumerate(scenario.expect, 1):
         if expect.kind != JUDGED:
             merged.append(next(checked))
+            decided[f"A{number}"] = _decided(expect)
             continue
         rule = refs[f"criterion:{_criterion(scenario, number)}"]
         claim = {"kind": "must", "text": expect.text, "evidence": "transcript"}
@@ -509,7 +512,19 @@ def _finished(uat: dict, held: Mapping[str, GoldenScenario], refs: Mapping[str, 
     numbered = [{**claim, "id": f"A{n}"} for n, claim in enumerate(merged, 1)]
     plain = uat.get("title") == f"Golden scenario {scenario.id}"
     title = scenario.title if plain and scenario.title else uat.get("title")
-    return {**uat, "title": title, "assertions": numbered}
+    held = {**source, "checks": decided} if decided else source
+    return {**uat, "title": title, "assertions": numbered, "source": held}
+
+
+def _decided(expect: Expect) -> dict:
+    """An expectation code decides (voice_checks), as a voice scenario's source keeps it, by the
+    id of the assertion it decides: the round folder holds what each call was checked against."""
+    return {
+        "kind": expect.kind,
+        **({"text": expect.text} if expect.text else {}),
+        **({"tool": expect.tool} if expect.tool else {}),
+        **({"inputs": dict(expect.inputs)} if expect.inputs else {}),
+    }
 
 
 def _as_checked(golden: Golden, tools: Sequence[str]) -> dict[str, list[str]]:

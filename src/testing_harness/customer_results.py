@@ -167,7 +167,7 @@ def voice_said(text: str) -> str | None:
         name, got, bar = scored.groups()
         said = f"{name} scored {got} of 5, under the bar of {bar}"
     if said.lower().startswith(_UNRELIABLE):
-        said = "The call could not be judged reliably"
+        said = "The judge was unsure of its own verdicts on this call"
     return first_sentence(said)
 
 

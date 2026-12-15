@@ -266,6 +266,7 @@ def _recorded(
 ) -> tuple[Project, list[str]]:
     """The round's Voice test record of this judging, appended, and the lines to print."""
     home = workspace.parent
+    voice_test.read_records(session, held.dir, this.teller)
     audio = _copies(home, this.ava, held.dir, project.avas)
     recorded = voice_results.recordings(held.dir, home, audio) or (None, 0)
     done = set(voice_rounds.judged(held.dir))

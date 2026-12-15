@@ -47,6 +47,8 @@ _ASSERTION = re.compile(r"(A\d+) (must|should|may)( not exercised)?: (.*)", re.S
 UNRELIABLE = "the judge marked this call's evaluation unreliable"
 
 REQUIREMENT = '<span class="tag">Requirement</span>'  # what the line after it is
+# What the line after it is when code decided the requirement from the call's record in Genesys.
+CHECKED_TAG = "Checked against the Genesys record"
 # Why a fail was not counted (voice_quotes' reasons), as a reader takes it in.
 NOT_COUNTED = "Not counted"
 _UNCONFIRMED = {
@@ -144,11 +146,34 @@ def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = 
             '<li class="failure"><p class="req"><span class="label">Not tested by this call</span>'
             f"{REQUIREMENT}{e(said[4])}</p></li>"
         )
-    mark = "Fail, the judge was unsure" if unsure else "Fail"
+    checked = bool(held and held.get("checked"))
+    mark = "Fail, the judge was unsure" if unsure and not checked else "Fail"
+    why = _checked_why(held) if checked else _why(held, slot or "")
     return (
         f'<li class="failure"><p class="req"><span class="label fail">{mark}</span>'
-        f"{REQUIREMENT}{e(said[4])}</p>{_why(held, slot or '')}</li>"
+        f"{REQUIREMENT}{e(said[4])}</p>{why}</li>"
     )
+
+
+def _checked_why(found: dict) -> str:
+    """Why code failed a requirement, from the call's record in Genesys (voice_checks)."""
+    return (
+        f'<div class="why-row"><p class="why"><span class="tag">{CHECKED_TAG}</span>'
+        f"{e(str(found.get('why') or ''))}</p></div>"
+    )
+
+
+def _with_checks(scenario: dict, call: Call, found: dict) -> dict:
+    """`found` with why code failed each requirement it failed on this call (the scenario's
+    `decided`), in place of the judge's reason."""
+    mine = {
+        str(d.get("id")): {"checked": True, "why": str(d.get("why") or "")}
+        for d in scenario.get("decided") or []
+        if isinstance(d, dict) and d.get("attempt") == call.attempt
+    }
+    if not mine:
+        return found
+    return {**found, "failed": {**(found.get("failed") or {}), **mine}}
 
 
 def _unconfirmed(item: str) -> str:
@@ -275,6 +300,7 @@ def _call(scenario: dict, call: Call, path: Path | None, found: dict, many: int)
     the scores below their bars, a slow answer, and its recording. Headed only when the scenario
     had more than one call."""
     alone = many == 1
+    found = _with_checks(scenario, call, found)
     checked = _own(texts(scenario.get("findings")), call, alone)
     unsure = UNRELIABLE in checked
     failures = [f for f in checked if f != UNRELIABLE]

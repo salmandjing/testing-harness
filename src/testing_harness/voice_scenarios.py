@@ -281,6 +281,14 @@ def _ending_claim(expectation: Expectation, tool_names: Mapping[str, str]) -> st
     return None
 
 
+def _decided_in_code(expectation: Expectation) -> bool:
+    """Whether code decides the expectation from the call's Genesys record (voice_checks): the
+    judge gets it as a `should`, context only, and its verdict on it is never read."""
+    if expectation.kind == DOES_NOT_SAY:
+        return expectation.text is not None
+    return expectation.kind in (CALLS_TOOL, SAYS, ESCALATES)
+
+
 def _assertions(
     scenario: Scenario, refs: Mapping[str, str], tool_names: Mapping[str, str]
 ) -> list[dict]:
@@ -293,7 +301,8 @@ def _assertions(
                 "which the test set lacks or leaves blank"
             )
         text, evidence = _claim(expectation, tool_names, scenario.turns)
-        claim = {"id": f"A{number}", "kind": "must", "text": text, "evidence": evidence}
+        kind = "should" if _decided_in_code(expectation) else "must"
+        claim = {"id": f"A{number}", "kind": kind, "text": text, "evidence": evidence}
         out.append({**claim, "rule_refs": [rule]})
     return out
 

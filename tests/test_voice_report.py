@@ -666,3 +666,25 @@ def test_a_code_check_that_could_not_be_made_says_so_never_as_the_judges_fail():
 def test_how_it_works_names_the_checks_code_makes_when_the_test_set_asks():
     page = _render(_evidence())
     assert "A first reply that acts, and a transfer within so many replies" in page
+
+
+def test_a_requirement_code_failed_shows_codes_reason_never_an_unsure_judge():
+    # Arrange: the call's judge marked itself unreliable; code failed A1 from the call's record
+    failed = _scenario(
+        "UAT-01",
+        "fail",
+        findings=[
+            "A1 must: The agent uses Visit lookup (conversation conv-uat-01-a1)",
+            "the judge marked this call's evaluation unreliable (conversation conv-uat-01-a1)",
+        ],
+        decided=[{"attempt": 1, "id": "A1", "why": "Visit lookup was never called"}],
+    )
+
+    # Act
+    page = _render(_evidence(scenarios=[failed]))
+
+    # Assert
+    body = page[page.index('<section class="group"') :]
+    assert voice_report_body.CHECKED_TAG in body
+    assert "Visit lookup was never called" in body
+    assert "Fail, the judge was unsure" not in body

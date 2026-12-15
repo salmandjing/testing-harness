@@ -54,6 +54,9 @@ EVIDENCE_KEYS = [
     "cost",
     "dropped",
     "unjudged",
+    # the kit's round has no Genesys record of its calls (voice_record): the judge decided
+    # their tool, says and transfer checks
+    "recordUnread",
     "report",
     "setEdited",
 ]

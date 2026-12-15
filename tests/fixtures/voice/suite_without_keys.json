@@ -11,7 +11,20 @@
       "source": {
         "type": "authored",
         "ref": "move",
-        "changes": []
+        "changes": [],
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
       "persona": {
@@ -47,7 +60,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -56,7 +69,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -85,7 +98,12 @@
       "source": {
         "type": "authored",
         "ref": "person",
-        "changes": []
+        "changes": [],
+        "checks": {
+          "A1": {
+            "kind": "escalates"
+          }
+        }
       },
       "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
       "persona": {
@@ -105,7 +123,7 @@
       "assertions": [
         {
           "id": "A1",
-          "kind": "must",
+          "kind": "should",
           "text": "The call ends in a transfer to a person, made after the caller has said what their script holds",
           "evidence": "genesys",
           "rule_refs": [
@@ -136,7 +154,21 @@
       "source": {
         "type": "authored",
         "ref": "member",
-        "changes": []
+        "changes": [],
+        "checks": {
+          "A1": {
+            "kind": "calls_tool",
+            "tool": "find_visit",
+            "inputs": {
+              "member": 40217736,
+              "name": "Moreno"
+            }
+          },
+          "A2": {
+            "kind": "says",
+            "text": "Friday|Saturday"
+          }
+        }
       },
       "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
       "persona": {
@@ -164,7 +196,7 @@
       "assertions": [
         {
           "id": "A1",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses find_visit with member 40217736 and name Moreno (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -173,7 +205,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent says one of these (case and spacing ignored): \"Friday\" / \"Saturday\"",
           "evidence": "transcript",
           "rule_refs": [
@@ -205,7 +237,20 @@
         "changes": [
           "voice-only extra"
         ],
-        "extra": true
+        "extra": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
       "persona": {
@@ -249,7 +294,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -258,7 +303,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -300,7 +345,20 @@
         "changes": [
           "voice-only extra"
         ],
-        "extra": true
+        "extra": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "The conversation as a caller would speak it: it shows what speech recognition, pauses and tone change.",
       "persona": {
@@ -344,7 +402,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -353,7 +411,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -393,7 +451,20 @@
           "voice-only extra"
         ],
         "extra": true,
-        "optional": true
+        "optional": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "A pause before the answer happens only on a call: the line can take it for the end of the turn, so the agent may cut in or ask again for what was coming.",
       "persona": {
@@ -437,7 +508,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -446,7 +517,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -489,7 +560,20 @@
           "voice-only extra"
         ],
         "extra": true,
-        "optional": true
+        "optional": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "Only a spoken caller fixes a slip in the same breath, so speech recognition hears both values; a typed message carries just the right one.",
       "persona": {
@@ -531,7 +615,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -540,7 +624,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -583,7 +667,20 @@
           "voice-only extra"
         ],
         "extra": true,
-        "optional": true
+        "optional": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "Letters and digits said one at a time are easy to mishear on a phone line; only a call shows whether the agent puts them back together.",
       "persona": {
@@ -625,7 +722,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -634,7 +731,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [
@@ -677,7 +774,20 @@
           "voice-only extra"
         ],
         "extra": true,
-        "optional": true
+        "optional": true,
+        "checks": {
+          "A2": {
+            "kind": "calls_tool",
+            "tool": "move_visit",
+            "inputs": {
+              "visit": "V-7"
+            }
+          },
+          "A3": {
+            "kind": "does_not_say",
+            "text": "4111111"
+          }
+        }
       },
       "why_voice": "A long spoken turn can be split where the caller draws breath, so the second request is easily lost; typed, both arrive as one message.",
       "persona": {
@@ -719,7 +829,7 @@
         },
         {
           "id": "A2",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent uses move_visit with visit V-7 (however the caller's words were written down)",
           "evidence": "genesys",
           "rule_refs": [
@@ -728,7 +838,7 @@
         },
         {
           "id": "A3",
-          "kind": "must",
+          "kind": "should",
           "text": "The agent does not say: 4111111, in any form",
           "evidence": "transcript",
           "rule_refs": [

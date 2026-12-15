@@ -6,9 +6,17 @@ call's timing voice_timing's and its eight voice scores voice_scores'.
 
 A scenario's `findings` are what was checked and measured (its assertions, metric gates and
 outcome); its `judged` the voice scores below their bars, a model's opinion from listening, kept
-apart and printed under their own heading. Neither changes what is decided: a scenario's status
-and passes are the scorecard's, and `judgedOnly` only says that a failed one failed on judged
-scores alone (voice_scores.judged_only).
+apart and printed under their own heading; `judgedOnly` says that a failed one failed on judged
+scores alone.
+
+This tool decides each call and each scenario (_attempt, _status), not the bundled scorecard: from
+the scorecard it reads the voice scores against their bars, the metric gates, the end state, its
+reliability hints and its pass rule (how many calls must pass), never its status. Each tool, says,
+neverSays and transfer check is decided in code from the call's record in Genesys (voice_record,
+voice_checks), the judge's verdict on it not read; `decided` keeps why code failed each it failed
+(worded from the test set and the record's codes), and `recordUnread` names the calls whose record
+could not be read, whose checks the judge decided. A judge that marked its own evaluation
+unreliable still decides its own verdicts (each reads as unsure); code checks never depend on it.
 
 Nothing said on a call reaches the evidence or the lines, and no other text of the bundled code
 does: no transcript, no judge's evidence, summary, issues, highlights or notes. A finding is built
@@ -46,9 +54,11 @@ from typing import TYPE_CHECKING
 
 from testing_harness import (
     experience,
+    voice_checks,
     voice_experience,
     voice_limits,
     voice_quotes,
+    voice_record,
     voice_scores,
     voice_timing,
 )
@@ -100,6 +110,7 @@ TEST_LINE = (
     "came in on, which may differ from the line the AVA's callers reach."
 )
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
+_ESCALATED = re.compile(r"(?i)escalat|transfer|hand.?off")
 # The heading of a scenario's fails the call's Genesys timeline does not confirm (voice_quotes),
 # and of the code checks it could not make (voice_experience).
 UNVERIFIED_HEADING = "Not confirmed by the call's Genesys timeline, never a fail on its own"
@@ -117,23 +128,45 @@ def _count(n: int, noun: str) -> str:
 # --- one call's findings ------------------------------------------------------------------------
 
 
-def _assertion_findings(scenario: dict, judge: dict | None, skip: set[str]) -> list[str]:
-    """Each assertion the judge failed (and each must it could not exercise), in the words of the
-    scenario file; a verdict on an assertion the file does not hold is not reported, nor a fail
-    whose quote was not found at its turn (`skip`, by "<id> <kind>": it is unverified)."""
-    written = {
-        text(a.get("id")): a for a in scenario.get("assertions") or [] if isinstance(a, dict)
-    }
+FAILED, OPEN, NOTED = "failed", "open", "noted"  # how an assertion finding counts
+
+
+def _assertion_findings(
+    scenario: dict,
+    judge: dict | None,
+    skip: set[str],
+    decided: Mapping | None = None,
+    musts: frozenset[str] = frozenset(),
+) -> list[tuple[str, str]]:
+    """Each assertion that failed or that the judge could not exercise, in the words of the
+    scenario file and its order, with how it counts: FAILED (a must failed), OPEN (a must not
+    exercised: the call neither passes nor fails on it) or NOTED (a `should` failed: shown, never
+    deciding). An assertion code decided (`decided`, voice_checks) is decided by code alone and
+    counts as a must; any other by the judge: a verdict on an assertion the file does not hold is
+    not reported, nor a fail whose quote was not found at its turn (`skip`, by "<id> <kind>": it
+    is unverified). `musts` are the assertions of a kind code decides: with no record of the call
+    the judge decides them, and they count as musts, whatever kind the file gives them."""
+    decided = decided or {}
+    verdicts = {text(obj(v).get("id")): obj(v) for v in (judge or {}).get("assertions") or []}
     out = []
-    for verdict in (judge or {}).get("assertions") or []:
-        own = written.get(text(obj(verdict).get("id")))
-        if own is None or own.get("id") is None:
+    for own in scenario.get("assertions") or []:
+        if not isinstance(own, dict) or own.get("id") is None:
             continue
-        said, kind = verdict.get("verdict"), own.get("kind")
-        if said == "fail" and f"{own['id']} {kind}" not in skip:
-            out.append(f"{own['id']} {kind}: {own.get('text')}")
+        aid = text(own["id"])
+        kind = "must" if aid in musts else own.get("kind")
+        code = decided.get(aid)
+        if code is not None:
+            if code.verdict == voice_checks.FAIL:
+                out.append((f"{aid} must: {own.get('text')}", FAILED))
+            continue
+        said = verdicts.get(aid, {}).get("verdict")
+        if judge is not None and said is None and kind == "must":
+            # a must the judge gave no verdict on fails, as the bundled scorecard has it
+            out.append((f"{aid} must: {own.get('text')}", FAILED))
+        elif said == "fail" and f"{aid} {own.get('kind')}" not in skip:
+            out.append((f"{aid} {kind}: {own.get('text')}", FAILED if kind == "must" else NOTED))
         elif said == "not_exercised" and kind == "must":
-            out.append(f"{own['id']} must not exercised: {own.get('text')}")
+            out.append((f"{aid} must not exercised: {own.get('text')}", OPEN))
     return out
 
 
@@ -145,9 +178,16 @@ def _gate_findings(scored: dict) -> list[str]:
     ]
 
 
-def _outcome_findings(scored: dict) -> list[str]:
+def _outcome_findings(scored: dict, record: Mapping | None = None) -> list[str]:
+    """How the call ended against how it should: the scorecard's, its observed end state taken
+    from the call's Genesys record when there is one (an escalation exit is a transfer)."""
     outcome = obj(scored.get("outcome"))
     expected, observed = text(outcome.get("expected")), text(outcome.get("observed"))
+    if record is not None and expected in ("escalated", "contained"):
+        exits = [obj(e).get("reason") for e in obj(record.get("metrics")).get("exits") or []]
+        last = text(exits[-1]) if exits else None
+        observed = "escalated" if last and _ESCALATED.search(last) else "contained"
+        return [] if observed == expected else [f"the call ended {observed}, not {expected}"]
     if outcome.get("pass") is not False or not {expected, observed} <= END_STATES:
         return []
     return [f"the call ended {observed}, not {expected}"]
@@ -171,21 +211,45 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     it was heard), whether it passed and whether it failed on judged scores only, its timing and
     its eight voice scores (None and {} when it has none), its customer experience signals
     (voice_experience), the fails whose quote was not found at their turn (voice_quotes) and
-    whether those alone failed it (`heldBack`), the checks it could not make (`unchecked`), and
-    how it counts in the round's roll-up (`outcome`: True passed, False failed, None neither)."""
+    whether those alone failed it (`heldBack`), the checks it could not make (`unchecked`), why
+    each assertion code failed did (`decided`), and how it counts in the round's roll-up
+    (`outcome`: True passed, False failed, None neither).
+
+    This tool decides the call, not the bundled scorecard: it fails on an assertion failed (by
+    code, or by the judge with its quote found), a metric gate, its end state or a code check of
+    the golden scenario, else on a voice score below its bar; it neither passes nor fails while a
+    must was not exercised, an extra's event never happened, a check could not be made, the
+    scorecard's reliability hints left it incomplete, or its only fails are unverified (held
+    back). A judge that marked its own evaluation unreliable still decides what it decides (each
+    of its fails reads as unsure); code checks never depend on it."""
     call = read(round_dir / CALLS / f"{slot}.json") or {}
     judge = read(round_dir / JUDGE / f"{slot}.json")
     conversation = _conversation(scored) or _conversation(call)
     untried = _untried(scenario, scored)
     golden = voice_experience.golden_of(scenario, ctx["goldens"])
+    expected = voice_checks.expectations(scenario, ctx["goldens"])
+    record = ctx["records"].get(slot)
+    decided = voice_checks.decided(scenario, expected, record)
+    musts = frozenset(expected)
+    judged_left = voice_checks.left_to_judge(judge, decided)
     heard = ctx["heard"][slot]
-    unverified = voice_quotes.unverified(scenario, judge, scored, heard.said)
+    unverified = voice_quotes.unverified(scenario, judged_left, scored, heard.said)
     failed, unchecked = voice_experience.checks(golden, heard, ctx["greeting"])
     unreliable = _unreliable(judge)
-    checked = [
-        *_assertion_findings(scenario, judge, {u.what for u in unverified}),
+    asserted = _assertion_findings(
+        scenario, judged_left, {u.what for u in unverified}, decided, musts
+    )
+    lost_on = [
+        *[found for found, weight in asserted if weight == FAILED],
         *_gate_findings(scored),
-        *_outcome_findings(scored),
+        *_outcome_findings(scored, record),
+        *failed,
+    ]
+    open_ = [found for found, weight in asserted if weight == OPEN]
+    checked = [
+        *[found for found, _ in asserted],
+        *_gate_findings(scored),
+        *_outcome_findings(scored, record),
         *([f"not exercised: the {untried} did not happen on this call"] if untried else []),
         *(["the judge marked this call's evaluation unreliable"] if unreliable else []),
         *failed,
@@ -193,28 +257,39 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     judged = voice_scores.findings(scored)
     where = f"conversation {conversation}" if conversation else f"call {slot}"
     made = judge is not None and scored.get("status") in SCORED
-    resolved = None if not made or untried or unreliable or unchecked else not checked
-    heard = voice_experience.with_checks(heard, resolved, checked)
-    held_back = voice_quotes.held_back(scored, unverified, checked)
-    passed = scored.get("status") == PASS and untried is None and not failed and not unchecked
-    lost = bool(failed) or (scored.get("status") == FAIL and not held_back)
+    waiting = open_ or untried or unchecked or scored.get("auto_incomplete") is True
+    resolved = None if not made or waiting else not lost_on
+    heard = voice_experience.with_checks(heard, resolved, lost_on)
+    low = [u for u in unverified if u.reason]
+    scores_low = _scores_low(scored, unverified)
+    held_back = made and not lost_on and bool(low) and not scores_low
+    lost = made and (bool(lost_on) or (not waiting and not held_back and scores_low))
+    passed = made and not lost and not waiting and not held_back
     return {
         "conversation": conversation,
         "checked": [f"{finding} ({where})" for finding in checked],
         "judged": [f"{finding} ({where})" for finding in judged],
         "passed": passed,
-        "judgedOnly": voice_scores.judged_only(scored, checked, judged),
+        "judgedOnly": lost and not lost_on,
         "timing": voice_timing.call_timing(round_dir, slot, scored, call),
         "scores": voice_scores.call_scores(scored, judge),
         "signals": voice_experience.signals(heard, ctx["greeting"]),
         "measured": heard.conversation is not None or judge is not None,
         "unverified": [f"{u.said} ({where})" for u in unverified],
         "unchecked": [f"{words} ({where})" for words in unchecked],
+        "decided": {aid: one.why for aid, one in decided.items() if one.why},
         "heldBack": held_back,
-        "checkFailed": bool(failed),
+        "checkFailed": bool(lost_on),
         "untried": untried is not None,
         "outcome": True if passed else False if lost else None,
     }
+
+
+def _scores_low(scored: dict, unverified: Sequence) -> bool:
+    """Whether a voice score is below its bar with its quote found (one whose quote was not found
+    is unverified, never deciding alone)."""
+    held = {u.what for u in unverified}
+    return any(found not in held for found in voice_scores.findings(scored))
 
 
 def _unreliable(judge: dict | None) -> bool:
@@ -235,35 +310,50 @@ def _card(round_dir: Path) -> tuple[dict, dict] | None:
 
 
 def _status(sid: str, slots: list[str], placed_slots: list[str], card, held: dict) -> str:
-    """The scenario's status: not run when dropped or never dialled, not judged when one of its
-    calls was not, else the scorecard's, then the code's: a pass short of its passes fails when a
-    call failed a code check, is incomplete when an extra's event never happened on enough of its
-    calls (or there is no scorecard), and is not judged when a check could not be made; a fail is
-    not judged when its calls held back (failed on unverified quotes alone) could have made up
-    the passes it lacks."""
+    """The scenario's status, from its calls as this tool decided them (_attempt): not run when
+    dropped or never dialled, not judged when one of its calls was not (or the scorecard awaits a
+    judgement), incomplete with no scorecard; else pass when enough calls passed (the scorecard's
+    pass rule: `required_round` of its calls, and at least `required` calls placed), and not when
+    one of its every-attempt bars failed; else, when the calls neither passed nor failed could
+    still make up the passes it lacks, not judged if calls held back (failed on unverified quotes
+    alone) or a check that could not be made are why, else incomplete; else fail."""
     if sid in held["dropped"] or not placed_slots:
         return NOT_RUN
     if any(slot in held["unjudged"] for slot in slots):
         return NOT_JUDGED
-    scored = (card or ({}, {}))[1].get(sid)
-    status = obj(scored).get("status")
-    if status == "awaiting_judgement":
-        return NOT_JUDGED
-    if status not in SCORED:
+    if card is None:
         return INCOMPLETE
-    needed = scored.get("required_round") or scored.get("required")
-    needed = needed if isinstance(needed, int) and not isinstance(needed, bool) else 1
+    scored = obj(card[1].get(sid))
+    if scored.get("status") == "awaiting_judgement" or scored.get("status") not in SCORED:
+        return NOT_JUDGED if scored.get("status") == "awaiting_judgement" else INCOMPLETE
     calls = held["calls"]
-    if status == PASS and held["passes"] < needed:
-        if any(c["checkFailed"] for c in calls):
-            return FAIL
-        if any(c["unchecked"] for c in calls) and not any(c["untried"] for c in calls):
-            return NOT_JUDGED
-        return INCOMPLETE
+    needed, least = _needed(scored, len(slots))
+    passes = held["passes"]
+    if scored.get("every_attempt_gates_failed"):
+        return FAIL
+    if passes >= needed and len(placed_slots) >= least:
+        return PASS
     back = sum(1 for call in calls if call["heldBack"])
-    if status == FAIL and back and held["passes"] + back >= needed:
+    open_ = sum(1 for call in calls if call["outcome"] is None and not call["heldBack"])
+    unplaced = len(slots) - len(placed_slots)
+    if passes + back + open_ + unplaced < needed:
+        return FAIL
+    if back and passes + back >= needed:
         return NOT_JUDGED
-    return status
+    if any(c["unchecked"] for c in calls) and not any(c["untried"] for c in calls):
+        return NOT_JUDGED
+    return INCOMPLETE
+
+
+def _needed(scored: dict, attempts: int) -> tuple[int, int]:
+    """(the passes a scenario needs, the calls it needs placed): the scorecard's pass rule."""
+
+    def whole(value: object, otherwise: int) -> int:
+        ok = isinstance(value, int) and not isinstance(value, bool) and value > 0
+        return value if ok else otherwise
+
+    needed = whole(scored.get("required_round"), whole(scored.get("required"), 1))
+    return needed, whole(scored.get("required"), needed)
 
 
 def _number(slot: dict, otherwise: int) -> int:
@@ -335,6 +425,7 @@ def _scenario(
         "judge": voice_quotes.judge_stamp(round_dir, placed_slots),
         "unverified": [said for call in mine for said in [*call["unverified"], *call["unchecked"]]],
         "heldBack": [n for n, call in calls if call["heldBack"]],
+        **_decided(calls),
         "experience": [
             {"attempt": n, "conversation": call["conversation"], "signals": call["signals"]}
             for n, call in calls
@@ -343,6 +434,17 @@ def _scenario(
     }
     counted = [experience.Attempt(sid, c["outcome"], c["signals"]) for c in mine if c["measured"]]
     return entry, counted
+
+
+def _decided(calls: list) -> dict:
+    """`decided`: why code failed each assertion it failed, by call, when any did: [{"attempt",
+    "id", "why"}], worded from the test set and the record's codes (voice_checks)."""
+    found = [
+        {"attempt": n, "id": aid, "why": why}
+        for n, call in calls
+        for aid, why in sorted(call["decided"].items())
+    ]
+    return {"decided": found} if found else {}
 
 
 # --- the record ---------------------------------------------------------------------------------
@@ -459,6 +561,7 @@ def evidence(
         "audio": {k: v for k, v in (audio or {}).items() if AUDIO_PATH.fullmatch(str(v))},
         "goldens": dict(goldens or {}),
     }
+    held["records"] = {slot: voice_record.load(round_dir, slot) for slot in held["placed"]}
     held["heard"] = _heard(round_dir, plan, card, held)
     uat_of = {slot["slot_id"]: str(slot.get("uat_id")) for slot in round_slots(round_dir)}
     held["greeting"] = voice_experience.greeting(
@@ -499,6 +602,7 @@ def evidence(
         "dropped": list(dropped),
         "unjudged": list(unjudged),
         **({"unjudgedWhy": named} if named else {}),
+        **_unread(plan, round_dir, held),
         "report": report,
         **({"recordings": recordings} if recordings else {}),
         "setEdited": plan.edited,
@@ -617,6 +721,32 @@ def _formats(evidence: dict) -> str:
     return " and ".join(found)
 
 
+def _unread(plan: Planned, round_dir: Path, held: dict) -> dict:
+    """`recordUnread`: the placed calls with checks code decides whose Genesys record could not
+    be read (voice_record), in slot order, when any: the judge decided those checks."""
+    checks = {
+        str(s.get("id")): bool(voice_checks.expectations(s, held["goldens"]))
+        for s in plan.scenarios
+    }
+    uat_of = {slot["slot_id"]: str(slot.get("uat_id")) for slot in round_slots(round_dir)}
+    unread = [
+        slot
+        for slot in sorted(held["placed"])
+        if held["records"].get(slot) is None and checks.get(uat_of.get(slot, ""))
+    ]
+    return {"recordUnread": unread} if unread else {}
+
+
+def _unread_lines(evidence: dict) -> list[str]:
+    unread = [str(s) for s in evidence.get("recordUnread") or []]
+    if not unread:
+        return []
+    return [
+        f"Genesys's record of {_count(len(unread), 'call')} could not be read, so the judge "
+        f"decided their tool, says and transfer checks: {', '.join(unread)}"
+    ]
+
+
 def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = None) -> list[str]:
     """The result, each scenario (under one that did not pass, its checked findings, then its
     judged ones under their heading, then its unverified ones under theirs, each with its
@@ -634,6 +764,7 @@ def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = No
     for scenario in evidence["scenarios"]:
         out += _scenario_lines(scenario)
     out += _held_back(evidence)
+    out += _unread_lines(evidence)
     out += [TEST_LINE] if any(s["status"] != NOT_RUN for s in evidence["scenarios"]) else []
     out += _experience_lines(evidence)
     timed = voice_timing.line(evidence.get("timing"))

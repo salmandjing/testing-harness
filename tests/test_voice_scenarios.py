@@ -224,6 +224,8 @@ def test_later_turns_become_what_the_caller_says_next_in_order():
 
 
 def test_a_tool_call_becomes_one_expected_tool_a_trajectory_and_a_genesys_assertion():
+    # A tool call is decided in code from the call's Genesys record (voice_checks): the judge
+    # gets it as a should, context only.
     uat = _one(Expectation("c-visit-time", CALLS_TOOL, tool="da:visit-lookup"))
     assert uat["expected_tools"] == [{"name": "Visit lookup", "required": True}]
     assert uat["x_eval"] == {
@@ -234,7 +236,7 @@ def test_a_tool_call_becomes_one_expected_tool_a_trajectory_and_a_genesys_assert
     assert uat["assertions"] == [
         {
             "id": "A1",
-            "kind": "must",
+            "kind": "should",
             "text": "The agent uses Visit lookup",
             "evidence": "genesys",
             "rule_refs": ["R6"],
@@ -287,7 +289,7 @@ def test_an_escalation_ends_escalated_after_the_callers_script():
     assert uat["expected_outcome"] == {"end_state": "escalated"}
     assert uat["category"] == "escalation"
     assert uat["assertions"] == [
-        {"id": "A1", "kind": "must", "text": TRANSFER, "evidence": "genesys", "rule_refs": ["R7"]}
+        {"id": "A1", "kind": "should", "text": TRANSFER, "evidence": "genesys", "rule_refs": ["R7"]}
     ]
     assert "x_eval" not in uat and uat["expected_tools"] == []
 
@@ -375,10 +377,11 @@ def test_assertions_are_numbered_in_expectation_order_and_cite_their_criterions_
         Expectation("c-visit-time", SAYS, text="North clinic"),
         Expectation("c-move", DOES_NOT_SAY, text="Friday"),
     )
+    # says and neverSays are decided in code (voice_checks): the judge gets them as shoulds
     assert [(a["id"], a["kind"], a["rule_refs"]) for a in uat["assertions"]] == [
-        ("A1", "must", ["R7"]),
-        ("A2", "must", ["R6"]),
-        ("A3", "must", ["R7"]),
+        ("A1", "should", ["R7"]),
+        ("A2", "should", ["R6"]),
+        ("A3", "should", ["R7"]),
     ]
 
 

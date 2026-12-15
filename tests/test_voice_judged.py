@@ -99,9 +99,10 @@ def test_a_scenario_with_a_checked_finding_too_did_not_fail_on_judged_scores_onl
     assert second["judgedOnly"] is False
 
 
-def test_a_failure_the_scorecard_gives_for_more_than_the_scores_is_not_judged_only(tmp_path):
+def test_a_reason_only_the_scorecard_gives_no_longer_decides_the_call(tmp_path):
     # Arrange: the scorecard failed the call for one more reason than its low score, one that no
-    # finding shows (a must assertion the judge gave no verdict on, say)
+    # finding of this tool shows. This tool decides the call (voice_results._attempt), so that
+    # reason is not read: the call failed on its judged score alone.
     plan, round_dir = _round(tmp_path, Round(scores={"UAT-02": {"listening": 3}}))
     card = json.loads((round_dir / "scorecard.json").read_text())
     attempt = next(a for a in card["attempts"] if a["slot_id"] == "UAT-02-A1")
@@ -113,8 +114,26 @@ def test_a_failure_the_scorecard_gives_for_more_than_the_scores_is_not_judged_on
 
     # Assert
     second = _scenario(evidence, "UAT-02")
-    assert second["status"] == "fail" and second["judgedOnly"] is False
+    assert second["status"] == "fail" and second["judgedOnly"] is True
     assert SPOKEN not in json.dumps(evidence)
+
+
+def test_a_must_the_judge_gave_no_verdict_on_fails_the_call(tmp_path):
+    # Arrange: the judge's verdict leaves out A1, a must
+    plan, round_dir = _round(tmp_path)
+    path = round_dir / "judge" / "UAT-02-A1.json"
+    judge = json.loads(path.read_text())
+    judge["assertions"] = [a for a in judge["assertions"] if a["id"] != "A1"]
+    path.write_text(json.dumps(judge))
+
+    # Act
+    evidence, _ = _evidence(plan, round_dir)
+
+    # Assert
+    second = _scenario(evidence, "UAT-02")
+    words = _text(round_dir, "UAT-02", "A1")
+    assert second["status"] == "fail" and second["judgedOnly"] is False
+    assert second["findings"] == [f"A1 must: {words} {_where('UAT-02-A1')}"]
 
 
 def test_a_scenario_failed_on_judged_scores_in_every_attempt_that_did_not_pass(tmp_path):

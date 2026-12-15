@@ -103,7 +103,7 @@ def test_what_the_judge_found_is_said_in_words_with_no_id_of_a_call():
         "Expected, not met: the agent reads back the order number.",
         "Not judged on this call: the agent confirms it.",
         "Turn-taking scored 3 of 5, under the bar of 4.",
-        "The call could not be judged reliably.",
+        "The judge was unsure of its own verdicts on this call.",
         "The interruption did not happen on this call.",
     ]
     assert not any("Not shown" in s for s in said)

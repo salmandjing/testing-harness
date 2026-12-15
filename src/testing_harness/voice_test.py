@@ -63,6 +63,7 @@ from testing_harness import (
     voice_extras,
     voice_plan,
     voice_progress,
+    voice_record,
     voice_report,
     voice_results,
     voice_rounds,
@@ -394,6 +395,7 @@ def run(
     # can keep this paid run's record from being appended.
     copied = _listenable(this, project, workspace.parent, spent.reason)
     audio, reason, unmade = copied
+    read_records(session, this.dir, teller)
     recorded = voice_results.recordings(this.dir, workspace.parent, audio) or (None, 0)
     evidence, passed = voice_results.evidence(
         this.dir,
@@ -432,6 +434,16 @@ def run(
         *made,
         *([fewer] if fewer else []),
     ]
+
+
+def read_records(session: Session, round_dir: Path, teller: Teller = QUIET) -> None:
+    """Each placed call's record in Genesys, read and kept in the round folder (voice_record), so
+    code decides its checks (voice_checks). Never raises: a paid run is always recorded."""
+    slots = voice_results.placed(round_dir)
+    if not slots:
+        return
+    teller.say(voice_progress.RECORDS.format(calls=_count(len(slots), "call")))
+    voice_record.read_round(session.invoke, round_dir, slots)
 
 
 def spent_so_far(after, today, ava: str, org: str, notes: list[str]) -> str | None:
