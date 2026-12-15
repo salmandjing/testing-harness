@@ -29,7 +29,7 @@ LEDE = (
 GRADED = (
     (
         "The caller kept to its script: each line said, each planned event done",
-        "This tool, from what the caller said and did",
+        "This tool, from what the caller said and did, and what the AVA heard",
         "No: a call off script is no result",
     ),
     (

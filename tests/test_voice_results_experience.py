@@ -220,7 +220,10 @@ def test_a_critical_scenario_reports_n_of_m_and_pass_k_without_more_attempts(tmp
         {"scenarioId": "UAT-03", "passed": 1, "of": 1, "passK": True, "said": "1 of 1"}
     ]
     shown = voice_results.lines(evidence, "pass")
-    assert "  critical UAT-03: 1 of 1 attempts passed (pass^1: pass)" in shown
+    assert (
+        "  critical UAT-03: 1 of 1 calls passed: incomplete, a critical scenario passes only "
+        "when 3 of 3 calls pass"
+    ) in shown
 
 
 def test_a_record_from_before_these_fields_still_prints(tmp_path):

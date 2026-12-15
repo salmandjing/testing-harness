@@ -123,7 +123,7 @@ def _count(n: int, noun: str) -> str:
 
 def _up(usd: float) -> str:
     """An amount rounded up to the cent, so "at least" is enough."""
-    return f"{math.ceil(usd * 100 - 1e-9) / 100:.2f}"
+    return voice_cost.up_to_cent(usd)
 
 
 # --- the estimate -------------------------------------------------------------------------------

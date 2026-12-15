@@ -21,7 +21,6 @@ judges a named call again. Modules return lines; only cli_voice.py prints."""
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -70,7 +69,7 @@ def _count(n: int, noun: str) -> str:
 
 def _up(usd: float) -> str:
     """An amount rounded up to the cent, so "at least" is enough."""
-    return f"{math.ceil(usd * 100 - 1e-9) / 100:.2f}"
+    return voice_cost.up_to_cent(usd)
 
 
 def left(project: Project, ava: str, org: str, *, workspace: Path, round_id: str) -> Left:

@@ -173,9 +173,11 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   those checks for that call.
 - `{"transfers": true}` means the call ends with a person.
 - Before the AVA is graded, the call is checked for the caller keeping to its script: each line
-  said (its numbers and names, however spoken) and each planned event done (a voice-only
-  extra's spelling, pause or interruption). A call where the caller left its script is "caller
-  off script": shown, never counted as a pass or a fail of the AVA.
+  said (its numbers and names, however spoken: "double seven", "forty, twenty-one" and "two
+  hundred and five" all count) and each planned event done (a voice-only extra's spelling,
+  pause or interruption). A line counts as said when the caller's own words carry it or the
+  AVA heard it in the Genesys record. A call where the caller left its script is "caller off
+  script": shown, never counted as a pass or a fail of the AVA.
 - **Keypad input (DTMF) does not work with an AVA.** An AVA does not take keyed digits, so
   write every value as something the caller says.
 - Use made-up values. A real payment card number or IBAN in a test set is refused.

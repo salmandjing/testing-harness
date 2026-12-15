@@ -344,7 +344,7 @@ def test_the_estimate_says_how_each_number_was_reached():
     assert "mean judging cost of the 12 judged" in known.lines[0]
     assert "0.7 and 1.5 times" in fresh.lines[1]
     assert "10th and 90th percentile (nearest rank)" in known.lines[1]
-    assert fresh.lines[2].startswith(f"Most {fresh.most_usd:.2f} USD, if no call passes")
+    assert fresh.lines[2].startswith(f"Most {voice_cost.up_to_cent(fresh.most_usd)} USD, if no")
     for line in (fresh.lines[2], known.lines[2]):
         assert "if no call passes the 180 s limit (the run enforces it)" in line
         assert "judging a call costs no more than 1.5 times the dearest seen" in line
@@ -397,3 +397,18 @@ def test_an_empty_plan_costs_nothing():
             0.0,
             0.0,
         )
+
+
+def test_a_cap_of_the_most_the_estimate_shows_covers_the_run():
+    # Arrange: a worst case of 3.6918 USD; shown as 3.69, a cap of it kept 5 calls of 6
+    history = _calls("a", [61.0, 75.0, 93.0], judge=0.3102)
+    shown = estimate(["a"] * 6, history, P)
+
+    # Act
+    printed = float(re.search(r"Most (\d+\.\d\d) USD", shown.lines[2]).group(1))
+    kept, dropped = voice_cost.fit_to_cap(["a"] * 6, printed, history, P)
+
+    # Assert: rounded up, never down, so voice-test takes that cap whole
+    assert printed >= shown.most_usd and printed - shown.most_usd < 0.01
+    assert (len(kept), dropped) == (6, [])
+    assert voice_cost.up_to_cent(2.0834) == "2.09" and voice_cost.up_to_cent(2.08) == "2.08"

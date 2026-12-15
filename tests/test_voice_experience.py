@@ -286,6 +286,18 @@ def test_the_round_rolls_up_n_of_m_and_pass_k_per_critical_scenario():
     assert rolled["critical"] == [
         {"scenarioId": "UAT-02", "passed": 1, "of": 2, "passK": False, "said": "1 of 2"}
     ]
-    assert ve.critical_lines(rolled) == ["  critical UAT-02: 1 of 2 attempts passed (pass^2: fail)"]
+    assert ve.critical_lines(rolled) == ["  critical UAT-02: 1 of 2 calls passed: fail"]
     assert rolled["talkOver"] == {"total": 0, "level": "ok"}
     assert ve.said(rolled).endswith("; dead air 0; talk-over 0")
+
+
+def test_a_critical_line_reads_as_the_scenarios_status_does():
+    # every call passing is a pass only at three calls or more, as the status reads it
+    signals = _signals("UAT-03-A1")
+    three = ve.round_of([x.Attempt("UAT-02", True, signals)] * 3, ["UAT-02"])
+    one = ve.round_of([x.Attempt("UAT-02", True, signals)], ["UAT-02"])
+    assert ve.critical_lines(three) == ["  critical UAT-02: 3 of 3 calls passed: pass"]
+    assert ve.critical_lines(one) == [
+        "  critical UAT-02: 1 of 1 calls passed: incomplete, a critical scenario passes only "
+        "when 3 of 3 calls pass"
+    ]

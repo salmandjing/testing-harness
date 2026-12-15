@@ -2,6 +2,8 @@
 and names, however spoken), each planned event happened; a line after the last one said never
 came. Names and numbers are made up."""
 
+import pytest
+
 from testing_harness import voice_script
 
 SCENARIO = {
@@ -83,3 +85,53 @@ def test_keys_the_script_plans_and_the_caller_never_sent_are_off_script():
         "the caller did not send the keys its script has it press"
     ]
     assert voice_script.off_script(keyed, {**call, "dtmf_sent": [{"digits": "5"}]}, None) == []
+
+
+@pytest.mark.parametrize(
+    ("line", "spoken"),
+    [
+        ("The patient number is 51227736.", "it's five one double two seven seven three six"),
+        ("The patient number is 51222736.", "five one triple two, seven three six"),
+        ("The patient number is 60317745.", "sixty, thirty-one, seventy-seven, forty-five"),
+        ("The patient number is 51234567.", "fifty-one twenty-three forty-five sixty-seven"),
+        ("It was 250 dollars.", "it was two hundred and fifty dollars"),
+        ("It was 205 dollars.", "two hundred five dollars"),
+        ("Room 1817, please.", "eighteen seventeen please"),
+    ],
+)
+def test_a_number_said_in_pairs_groups_doubles_or_hundreds_is_said(line, spoken):
+    assert voice_script.said_line(line, spoken)
+
+
+def test_a_different_number_however_spoken_is_not_said():
+    # the caller said 6317745 for 60317745: a wrong number stays off script
+    assert not voice_script.said_line(
+        "The patient number is 60317745.", "sixty-three seventeen seventy-four five"
+    )
+
+
+def test_a_line_the_ava_heard_is_said_whatever_the_callers_transcript_holds():
+    # Arrange: the caller's own transcript garbled the number; the AVA's record heard it whole
+    call = _call(
+        "Hi, when is my dog's next visit?",
+        "Sure, it's five one two tree four five six seven.",
+        "The last name is Okafor.",
+    )
+    record = {"turns": [{"user": None}, {"user": "sure it's 51234567"}, {"user": "okafor"}]}
+
+    # Act / Assert
+    assert voice_script.off_script(SCENARIO, call, None) != []
+    assert voice_script.off_script(SCENARIO, call, None, record) == []
+
+
+def test_a_number_the_ava_heard_wrong_leaves_the_caller_off_script():
+    # the caller said the wrong number and the AVA heard that wrong number: still off script
+    call = _call(
+        "Hi, when is my dog's next visit?",
+        "Sure, it's fifty-one twenty-three forty-five sixty.",
+        "The last name is Okafor.",
+    )
+    record = {"turns": [{"user": "sure it's 51234560"}, {"user": "okafor"}]}
+    assert voice_script.off_script(SCENARIO, call, None, record) == [
+        'the caller never said line 2 of its script: "Sure, the patient number is 51234567."'
+    ]

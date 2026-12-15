@@ -247,7 +247,7 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     unverified = voice_quotes.unverified(scenario, judged_left, scored, heard.said)
     failed, unchecked = voice_experience.checks(golden, heard, ctx["greeting"])
     unreliable = _unreliable(judge)
-    off = voice_script.off_script(scenario, call, judge) if judge is not None else []
+    off = voice_script.off_script(scenario, call, judge, record) if judge is not None else []
     asserted = _assertion_findings(
         scenario, judged_left, {u.what for u in unverified}, decided, musts
     )

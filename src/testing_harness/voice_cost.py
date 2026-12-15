@@ -220,13 +220,22 @@ def _expected_line(calls: int, expected: float, history: Sequence[PastCall], pri
     )
 
 
+def up_to_cent(usd: float) -> str:
+    """An amount rounded up to the cent, as every worst case is printed (voice-estimate, voice-test,
+    voice-judge): a cap of the figure shown always covers it."""
+    return f"{math.ceil(usd * 100 - 1e-9) / 100:.2f}"
+
+
 def _most_line(most: float, at_limit: float, history: Sequence[PastCall], prices: dict) -> str:
     limit = f"{prices['callSecondsLimit']:.0f} s limit"
     if most > at_limit:
-        return f"Most {most:.2f} USD, the expected figure, as earlier calls ran past the {limit}."
+        return (
+            f"Most {up_to_cent(most)} USD, the expected figure, as earlier calls ran past the "
+            f"{limit}."
+        )
     return (
-        f"Most {most:.2f} USD, if no call passes the {limit} (the run enforces it) and judging a "
-        f"call costs no more than {JUDGE_HEADROOM} times the dearest seen "
+        f"Most {up_to_cent(most)} USD, if no call passes the {limit} (the run enforces it) and "
+        f"judging a call costs no more than {JUDGE_HEADROOM} times the dearest seen "
         f"({_dearest(history, prices)})."
     )
 

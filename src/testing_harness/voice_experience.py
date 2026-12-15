@@ -463,11 +463,16 @@ def said(rolled: Mapping) -> str:
 
 
 def critical_lines(rolled: Mapping) -> list[str]:
-    """Each critical scenario's n of m and pass^k, in words."""
+    """Each critical scenario's n of m and its result, in words, by the rule its status follows
+    (voice_results): every call passing at fewer than CERTIFYING_ATTEMPTS calls is incomplete."""
     word = {True: "pass", False: "fail", None: "not judged yet"}
+    short = (
+        f"incomplete, a critical scenario passes only when {CERTIFYING_ATTEMPTS} of "
+        f"{CERTIFYING_ATTEMPTS} calls pass"
+    )
     return [
-        f"  critical {c['scenarioId']}: {c['said']} attempts passed (pass^{c['of']}: "
-        f"{word[c['passK']]})"
+        f"  critical {c['scenarioId']}: {c['said']} calls passed: "
+        f"{short if c['passK'] is True and c['of'] < CERTIFYING_ATTEMPTS else word[c['passK']]}"
         for c in rolled.get("critical") or []
     ]
 
