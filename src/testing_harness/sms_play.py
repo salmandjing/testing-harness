@@ -12,6 +12,15 @@ A conversation file's `state`:
   sms-close ends it, so nothing waits in a queue;
 - `closed`: sms-close (or sms-play's end) recorded the stop.
 
+Through a voice bot flow, sms-play sends the tool's own OPENER_TEXT before a script's first line,
+its turn marked OPENER (_opened): the AVA answers whatever text opens such a conversation with its
+greeting alone, and never acts on that text later. Seen in an SMS experiment through one,
+2026-12-15: a full request as the first text got the greeting, and a neutral second text ("Did you
+get my message?") got the greeting again with no tool called, while "Hi." first and then the same
+request got the lookup. Sent as the script's first line, it would be lost, and every line after it
+one behind. A played customer needs no opener: it says its request again after a greeting alone
+(sms_caller).
+
 Refused with nothing sent (SmsRefused): a round or conversation not in the plan, the wrong mode,
 a conversation that takes no more texts, past the turn limit, and a text that may not be sent
 (sms_caller.text_problem: empty, over 320 characters, a real-looking card number or IBAN, never
@@ -31,12 +40,15 @@ from testing_harness.sms_converse import (
     ENDED,
     HANDED_OFF,
     NO_ANSWER,
+    OPENER,
+    OPENER_TEXT,
     SEND_FAILED,
     Clock,
     customer_id,
     end,
     send_text,
 )
+from testing_harness.sms_flows import VOICE_BOT
 from testing_harness.sms_state import SmsRefused
 
 OPEN, CLOSED = "open", "closed"
@@ -316,29 +328,47 @@ def _play_one(session, plan, folder, held, clock, token) -> tuple[str, bool]:
         if data["customerId"] is not None or data["state"] != OPEN:
             return f"  {_named(data)}: played already ({data['state']})", True
         lines = list(held.get("lines") or [])
-        stopped = SCRIPT_DONE
-        for number, text in enumerate(lines, 1):
-            sent = _send(session, plan, data, text, clock, token, path)
+        stopped, number = _opened(session, plan, data, clock, token, path), 0
+        while stopped == SCRIPT_DONE and number < len(lines):
+            sent = _send(session, plan, data, lines[number], clock, token, path)
             sms_files.save(path, data)
-            if sent.error is not None:
-                stopped = SEND_FAILED
-            elif sent.over is not None:
-                stopped = sent.over
-            elif not sent.turn["replies"]:
-                stopped = NO_ANSWER
-            if stopped != SCRIPT_DONE:
-                left = len(lines) - number + (1 if sent.error is not None else 0)
-                if left:
-                    data["notes"].append(f"{left} line{'' if left == 1 else 's'} not sent")
-                break
+            number += 1 if sent.error is None else 0
+            stopped = _stopped(sent)
+        left = len(lines) - number
+        if left and stopped != SCRIPT_DONE:
+            data["notes"].append(f"{left} line{'' if left == 1 else 's'} not sent")
         _closed(session, plan, data, clock)
         data["stopped"] = stopped
         data["ending"] = _ending(data)
         sms_files.save(path, data)
     count = len(data["turns"])
     replies = sum(len(t.get("replies") or []) for t in data["turns"])
+    opener = ", the first the tool's opener" if count and data["turns"][0].get(OPENER) else ""
     said = (
-        f"  {_named(data)}: {count} text{'' if count == 1 else 's'} sent, {replies} "
+        f"  {_named(data)}: {count} text{'' if count == 1 else 's'} sent{opener}, {replies} "
         f"repl{'y' if replies == 1 else 'ies'}; {stopped}"
     )
     return said, stopped != SEND_FAILED
+
+
+def _stopped(sent) -> str:
+    """Why a script stops after this text, or SCRIPT_DONE when it may go on."""
+    if sent.error is not None:
+        return SEND_FAILED
+    if sent.over is not None:
+        return sent.over
+    return SCRIPT_DONE if sent.turn["replies"] else NO_ANSWER
+
+
+def _opened(session, plan, data, clock, token, path) -> str:
+    """Through a voice bot flow (the plan's botFlowKind), the tool's own OPENER_TEXT sent before
+    the script, its turn marked OPENER (the module's docstring says why); then why the script
+    stops, or SCRIPT_DONE when it may go on. Nothing is sent for another flow, or for a plan
+    written before plans named the bot flow's kind."""
+    if plan.get("botFlowKind") != VOICE_BOT:
+        return SCRIPT_DONE
+    sent = _send(session, plan, data, OPENER_TEXT, clock, token, path)
+    if sent.error is None:
+        data["turns"][-1] = {**data["turns"][-1], OPENER: True}
+    sms_files.save(path, data)
+    return _stopped(sent)

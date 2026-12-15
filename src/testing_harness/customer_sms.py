@@ -30,6 +30,7 @@ from testing_harness.customer_results import (
     scenarios_status,
 )
 from testing_harness.project import Project, Record
+from testing_harness.sms_converse import OPENER
 from testing_harness.sms_ids import SMS_TEST_STAGE
 from testing_harness.sms_judge_prompt import RESULT_LABELS
 from testing_harness.voice_report_bits import objects, plain
@@ -147,12 +148,14 @@ def said(text: object) -> str | None:
 
 def texts(turns: object) -> list[dict]:
     """The texts as the customer reads them: what the customer wrote and what the AVA wrote back
-    (its replies to one text joined), never what a tool was sent or returned."""
+    (its replies to one text joined), never what a tool was sent or returned. The tool's own
+    opener (sms_play) is marked `opener`, so the page names the tool as its sender."""
     out = []
     for turn in objects(turns):
         own = turn.get("replies") or [turn.get("reply")]
         replies = [r.strip() for r in own if isinstance(r, str) and r.strip()]
         user = turn.get("user")
-        out.append({"caller": user if isinstance(user, str) else None,
-                    "ava": "\n".join(replies) or None})  # fmt: skip
+        shown = {"caller": user if isinstance(user, str) else None,
+                 "ava": "\n".join(replies) or None}  # fmt: skip
+        out.append({**shown, OPENER: True} if turn.get(OPENER) is True else shown)
     return out

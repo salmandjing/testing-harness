@@ -26,6 +26,7 @@ from testing_harness.session import Session
 
 _BOT, _MESSAGE = "bot", "inboundshortmessage"  # the Architect flow types, as list_flows gives them
 DIGITAL = "digitalbot"  # a digital bot flow: messaging only, called with Call Digital Bot Flow
+VOICE_BOT = _BOT  # a voice bot flow: its AVA answers the first text with its greeting alone
 _BOTS = (_BOT, DIGITAL)  # the bot flow an SMS test texts can be either
 _INPUT = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")  # a bot flow input's name, without Flow.
 _LANGUAGE = re.compile(r"[a-z]{2}-[a-z]{2}")  # an Architect language tag: fr-ca

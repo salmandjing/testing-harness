@@ -13,8 +13,9 @@ and nothing waits in a queue; an end that fails is a note, never a raise.
 
 The turn is the voice checks' turn shape (user, reply, next, calls, results, ms), with each
 message's own text in `replies` and the message ids in `messageIds`; sms_readback adds the tools
-and the exit from Architect's history. Nothing here raises for a slow AVA or a failed org call
-(HarnessError): each is a note, or the send's error. The clock is injectable."""
+and the exit from Architect's history. A turn marked OPENER is the tool's own first text, never
+the customer's (sms_play): by_customer leaves it out. Nothing here raises for a slow AVA or a
+failed org call (HarnessError): each is a note, or the send's error. The clock is injectable."""
 
 from __future__ import annotations
 
@@ -39,6 +40,15 @@ ENDED = "ended"
 HANDED_OFF = "handed off"
 NO_ANSWER = "no answer"
 SEND_FAILED = "send failed"
+
+# The tool's own first text through a voice bot flow (sms_play), and the key marking its turn.
+OPENER_TEXT = "Hi"
+OPENER = "opener"
+
+
+def by_customer(turns: Sequence[Mapping]) -> list[Mapping]:
+    """The turns the customer texted: all but the tool's own opener."""
+    return [t for t in turns if not (isinstance(t, Mapping) and t.get(OPENER) is True)]
 
 
 def _utc_now() -> datetime:

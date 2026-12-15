@@ -14,10 +14,17 @@ from testing_harness.harness.client import HarnessError
 from testing_harness.org.tools.open_messaging import WEBHOOK_URL
 from testing_harness.project import Project
 from testing_harness.session import Session
+from testing_harness.sms_flows import VOICE_BOT
 from testing_harness.sms_state import FLOW, INTEGRATION
 
 WEBHOOK = WEBHOOK_URL
 GENESYS_COST = "What Genesys charges for the messages is not in any API this tool reads."
+VOICE_BOT_NOTE = (
+    "  A voice bot flow: tested on 2026-12-15, the AVA behind one answered whatever text opened a "
+    "conversation with its greeting alone and never acted on that text, so a customer's first "
+    'text there is lost. A scripted round sends the tool\'s own "Hi" first, marked as the '
+    "tool's; a played customer says its request again."
+)
 _Check = tuple[bool, str, dict]
 
 
@@ -133,9 +140,8 @@ def _would_create(org: str, facts: dict) -> list[str]:
     ]
     theirs = facts.get("inboundFlow")
     if theirs is None:
-        lines.append(
-            f"  Inbound message flow: {names[FLOW]} (hands each text to {bot.get('name')})"
-        )
+        to = bot.get("name") or "the bot flow named with --bot-flow"
+        lines.append(f"  Inbound message flow: {names[FLOW]} (hands each text to {to})")
     lines.append("  The integration's route: its texts start that message flow")
     if theirs is not None or facts.get("botFlowNamed"):
         lines.append("Used as it is, never changed, published or deleted:")
@@ -148,4 +154,6 @@ def _would_create(org: str, facts: dict) -> list[str]:
             f"  Every text runs {theirs['name']} for real; it must call {bot.get('name')}, where "
             "each conversation's tools and exit are read back."
         )
+    if bot.get("kind") == VOICE_BOT:
+        lines.append(VOICE_BOT_NOTE)
     return [*lines, "The AVA is not changed.", GENESYS_COST]

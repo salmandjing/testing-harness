@@ -19,8 +19,15 @@ from collections.abc import Mapping, Sequence
 
 from testing_harness import sms_caller
 from testing_harness.sms_checks import FAIL, PASS, Check, TextFinding, messages
+from testing_harness.sms_converse import OPENER
 
 NOT_EXERCISED = "not_exercised"
+OPENED = (
+    "the test tool's own opener, not a customer text. This conversation runs through a voice bot "
+    "flow, where the AVA answers whatever text opens a conversation with its greeting alone, so "
+    "the tool sends this first and the customer's first text is the next turn. Never judge the "
+    "customer on it; the AVA's greeting is its own words."
+)
 RESULTS = ("tools", "answer", "tone")
 RESULT_LABELS = {"tools": "Tools", "answer": "Answer", "tone": "Tone"}
 # What passes each result, as the judge is told it.
@@ -265,10 +272,14 @@ def _items(count: int) -> str:
 
 
 def shown(turns: Sequence[Mapping]) -> str:
-    """Each turn: the customer's text, each AVA message, and the tools it called and got back."""
+    """Each turn: the customer's text, each AVA message, and the tools it called and got back. The
+    tool's own opener (sms_play) is named as the tool's, with why it was sent."""
     lines: list[str] = []
     for number, turn in enumerate(turns, 1):
-        lines += [f"Turn {number}", f"Customer: {_cut(str(turn.get('user') or ''))}"]
+        if turn.get(OPENER) is True:
+            lines += [f"Turn {number}: {OPENED}", f"Test tool: {_cut(str(turn.get('user') or ''))}"]
+        else:
+            lines += [f"Turn {number}", f"Customer: {_cut(str(turn.get('user') or ''))}"]
         lines += [f"AVA: {_cut(m)}" for m in messages(turn)] or ["AVA: (no answer)"]
         for call in turn.get("calls") or []:
             lines.append(f"  tool {call.get('tool')} called with {_json(call.get('input'))}")

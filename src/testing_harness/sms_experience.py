@@ -13,6 +13,10 @@ conversation file (sms_files) as sms-read leaves it.
 - **The round's greeting** (greeting_of) is read across the round's conversations.
 - **firstReplyActs as a check**, when the scenario sets `firstReplyActs` (first_reply_check):
   criterion `sms`, kind `first_reply_acts`, as sms_checks names the checks it adds.
+- **The tool's opener** (sms_play, through a voice bot flow) is not the customer's: the signals
+  read the customer's turns only, so the first reply is the one to the customer's first text,
+  while each turn they name is still the file's (the judge's and the report's numbering). Its
+  reply is the AVA's greeting, which greeting_of reads.
 
 Pure: files' data in, dicts out."""
 
@@ -24,7 +28,7 @@ from testing_harness import experience as x
 from testing_harness.scenarios import ESCALATES, Scenario
 from testing_harness.sms_caller import DONE, GAVE_UP, TURN_LIMIT_REACHED
 from testing_harness.sms_checks import FAIL, NOT_CHECKED, PASS, Check, TextFinding, messages
-from testing_harness.sms_converse import ENDED, HANDED_OFF
+from testing_harness.sms_converse import ENDED, HANDED_OFF, by_customer
 from testing_harness.sms_play import SCRIPT_DONE
 
 FIRST_REPLY_ACTS = "first_reply_acts"
@@ -41,10 +45,12 @@ _ENDINGS = {
 }
 
 
-def turns_of(data: Mapping) -> tuple[x.Turn, ...]:
-    """The conversation's turns as experience takes them."""
+def turns_of(data: Mapping, *, opener: bool = False) -> tuple[x.Turn, ...]:
+    """The conversation's turns as experience takes them: the customer's, and with `opener` the
+    tool's opener too."""
+    held = data.get("turns") or []
     out = []
-    for turn in data.get("turns") or []:
+    for turn in held if opener else by_customer(held):
         ms = turn.get("ms")
         out.append(
             x.Turn(
@@ -106,9 +112,11 @@ def conversation_of(
 
 
 def greeting_of(conversations: Sequence[Mapping]) -> str | None:
-    """The round's greeting (experience.greeting_of) from its conversation files."""
+    """The round's greeting (experience.greeting_of) from its conversation files: each one's first
+    reply, the opener's when the tool sent one (the AVA's greeting)."""
     held = [
-        (str(d.get("scenarioId")), x.Conversation(x.SMS, turns_of(d), x.CUT)) for d in conversations
+        (str(d.get("scenarioId")), x.Conversation(x.SMS, turns_of(d, opener=True), x.CUT))
+        for d in conversations
     ]
     return x.greeting_of(held)
 
@@ -120,8 +128,31 @@ def experience_of(
     findings: Sequence[TextFinding],
     greeting: str | None,
 ) -> dict:
-    """The conversation's signals, as its file keeps them (`experience`)."""
-    return x.signals(conversation_of(data, scenario, checks, findings), greeting=greeting)
+    """The conversation's signals, as its file keeps them (`experience`), each turn they name
+    numbered as the file numbers it."""
+    made = x.signals(conversation_of(data, scenario, checks, findings), greeting=greeting)
+    held = data.get("turns") or []
+    return _numbered_on_file(made, len(held) - len(by_customer(held)))
+
+
+def _numbered_on_file(made: dict, by: int) -> dict:
+    """`made` with each evidence turn moved on by `by`, the opener turns turns_of leaves out;
+    fitsText's turns are the text findings', already numbered on the file."""
+    if not by:
+        return made
+    return {
+        key: signal
+        if key == "fitsText"
+        else {**signal, "evidence": [_moved(e, by) for e in signal.get("evidence") or []]}
+        for key, signal in made.items()
+    }
+
+
+def _moved(evidence: object, by: int) -> object:
+    turn = evidence.get("turn") if isinstance(evidence, Mapping) else None
+    if not isinstance(turn, int) or isinstance(turn, bool):
+        return evidence
+    return {**evidence, "turn": turn + by}
 
 
 def first_reply_check(

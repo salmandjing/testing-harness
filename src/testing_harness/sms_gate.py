@@ -12,7 +12,8 @@ the turns as read back (sms_checks calls judge for each). A turn is {user, reply
   escalation, or its last words are the escalation message given; with `within_turns`, no later
   than that many of the AVA's replies after the customer's turn that asks for a person or says
   yes to an offered transfer (else, the urgency being in the first text, from the first text:
-  experience.replies_to_person).
+  experience.replies_to_person). The tool's own opener (sms_play) is not a customer text and is
+  not counted.
 - prices_from_tool: every price a reply quotes is one the tool returned.
 - input_from_tool: each call of the tool carried an input another tool returned.
 
@@ -35,6 +36,7 @@ from testing_harness.scenarios import (
     SAYS,
     Expectation,
 )
+from testing_harness.sms_converse import by_customer
 
 _EXIT = "Exit"
 _WORD_CHAR = re.compile(r"\w")
@@ -100,7 +102,7 @@ def _handed_off_late(transcript: Sequence[Mapping], within: int | None) -> str:
     or the transcript has no customer turn to count from)."""
     if within is None or not transcript or not transcript[-1].get("user"):
         return ""
-    asked = [t for t in transcript if t.get("user")]
+    asked = [t for t in by_customer(transcript) if t.get("user")]
     said = [str(t["user"]) for t in asked]
     answers = [str(t.get("reply") or "") for t in asked]
     # A scenario that sets withinTurns says the hand-off is urgent: count from the opening unless

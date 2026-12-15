@@ -282,11 +282,16 @@ customers. A no ends here, and nothing is set up.
      next line is then sent. That alone is not a finding, except in a scenario whose test set
      sets `firstReplyActs`: there the first reply must act on the first text, and a greeting
      alone fails that check.
-   - **Through a voice bot flow, read a scripted round with care.** On 2026-12-14 a scripted
-     round through a voice bot flow ran one reply behind (the first text got only the greeting,
-     and each later line answered the one before), so most of its fails were that shift, not the
-     AVA; the played round on the same flow showed the AVA working. The cause is not established.
-     Until it is, say so beside such a round's results, and offer a played round.
+   - **Through a voice bot flow, the tool texts "Hi" first.** The AVA behind a voice bot flow
+     answers whatever text opens a conversation with its greeting alone, and never acts on that
+     text later (tested 2026-12-15: a full request as the first text got the greeting, and "Did
+     you get my message?" after it got the greeting again, with no tool called). So a scripted
+     round through one sends the tool's own "Hi" first, marked as the tool's in the files, the
+     judge's brief and both reports, and the script's lines follow it; the experience signals
+     and the checks count from the customer's first text. The scan says so for a voice bot flow.
+     Tell the user the finding behind it: a real customer who texts this flow loses their first
+     text and has to say it again. That is how the flow is built, not the AVA's instructions. A
+     round opened before this (its plan names no `botFlowKind`) still sends the script alone.
    - **"The customer went off script"**: in a played round, a conversation where the customer
      did not keep to its brief is the customer's fault, never the AVA's: say so, and offer to
      play that scenario again (`--only`, a new round with its own question).

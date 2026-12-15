@@ -127,6 +127,7 @@ def test_a_scripted_test_from_target_to_cleanup(monkeypatch, tmp_path, folder, c
     code, out = run("sms-enable", *ON, "--bot-flow", BOT_NAME)
     assert code == 0, out
     assert "Enabling would create" in out and org.writes() == []
+    assert "A voice bot flow:" in out and 'sends the tool\'s own "Hi" first' in out
     code, out = run("sms-enable", *ON, "--bot-flow", BOT_NAME, "--confirm-apply")
     assert code == 0, out
     assert org.writes() == [
@@ -143,7 +144,9 @@ def test_a_scripted_test_from_target_to_cleanup(monkeypatch, tmp_path, folder, c
     code, out = run("sms-play", *ROUND)
     assert code == 0, out
     sent = [a["text"] for t, a in org.calls if t == "send_open_message"]
-    assert sent == ["Hi, when is my visit?", "It is visit V-7. Thanks, bye now"]
+    # Through a voice bot flow the tool texts its own opener first (sms_play), then the script
+    assert sent == ["Hi", "Hi, when is my visit?", "It is visit V-7. Thanks, bye now"]
+    assert "3 texts sent, the first the tool's opener" in out
     code, out = run("sms-read", *ROUND)
     assert code == 0, out
     answer = tmp_path / "answer.json"

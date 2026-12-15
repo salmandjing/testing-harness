@@ -19,9 +19,13 @@ from testing_harness import sms_files, sms_versions, sms_why
 from testing_harness import voice_report_look as look
 from testing_harness.durable import write_whole
 from testing_harness.project import Project, Record
+from testing_harness.sms_converse import OPENER
 from testing_harness.sms_ids import SMS_TEST_STAGE
 from testing_harness.sms_judge_prompt import RESULT_LABELS
 from testing_harness.sms_state import SmsRefused
+
+# Who sent a turn marked OPENER (sms_play), as the thread labels it.
+OPENER_WHO = "the test tool (its opener: a voice bot flow answers the first text with its greeting)"
 
 REPORTS = "reports"
 HEAD = (
@@ -199,7 +203,8 @@ def _bubble_id(index: int, turn: int, side: str) -> str:
 def _thread(turns: Sequence, index: int) -> str:
     bubbles = []
     for number, turn in enumerate((t for t in turns if isinstance(t, dict)), 1):
-        bubbles.append('<p class="sms-who customer">customer</p>')
+        who = OPENER_WHO if turn.get(OPENER) is True else "customer"
+        bubbles.append(f'<p class="sms-who customer">{who}</p>')
         bubbles.append(
             f'<p class="sms-bubble customer" id="{_bubble_id(index, number, "customer")}">'
             f"{_e(turn.get('user'))}</p>"

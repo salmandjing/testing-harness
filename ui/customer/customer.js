@@ -246,7 +246,7 @@ function scenarioCard(s, id) {
 
 function turns(held, caller) {
   return h("ul", { class: "cr-turns" }, list(held).map((t) => h("li", { class: "cr-turn " + (t.who === "ava" ? "ava" : "caller") },
-    h("span", { class: "who" }, t.who === "ava" ? "AVA" : caller), h("span", { class: "said" }, t.said || ""))));
+    h("span", { class: "who" }, t.who === "ava" ? "AVA" : t.who === "tool" ? "Test tool (its opener)" : caller), h("span", { class: "said" }, t.said || ""))));
 }
 
 // The latest SMS test, when the report has one (the AVA's `sms` slot): each conversation failures
@@ -271,7 +271,7 @@ function smsPart(s, anchor) {
 function textTurns(held) {
   const out = [];
   list(held).forEach((t) => {
-    if (t.caller) out.push({ who: "caller", said: t.caller });
+    if (t.caller) out.push({ who: t.opener === true ? "tool" : "caller", said: t.caller });
     if (t.ava) out.push({ who: "ava", said: t.ava });
   });
   return out;

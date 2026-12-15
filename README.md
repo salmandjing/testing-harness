@@ -510,6 +510,13 @@ AVA's latest ProductionReady version: texts through a bot flow, digital or voice
 the version it names (calls through a voice bot flow run the latest, texts do not). The reports
 then name the version the texts reached.
 
+Through a voice bot flow, the AVA answers whatever text opens a conversation with its greeting
+alone and never acts on that text later (tested 2026-12-15), so a real customer who texts it loses
+their first text. A scripted round through one therefore texts the tool's own "Hi" first, marked
+as the tool's in the files, the judge's brief and the reports, and the script follows it; the
+checks and the experience signals count from the customer's first text. The scan says so when the
+bot flow is a voice one. A played customer needs no opener: it says its request again.
+
 ## What stays on your machine
 
 Everything under `projects/`: the project record, credentials files, the calls the Monitor kept

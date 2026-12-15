@@ -32,6 +32,7 @@ from testing_harness import sms_files, sms_flows, sms_only, sms_plan, sms_state
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.sms_caller import TURN_LIMIT, customer_brief
+from testing_harness.sms_flows import VOICE_BOT
 from testing_harness.sms_state import SmsRefused
 
 SCRIPTED, PLAYED = "scripted", "played"
@@ -140,6 +141,7 @@ def open_round(
         "integrationId": setup["integration"]["id"],
         "flowId": (setup.get("flow") or {}).get("id"),
         "botFlowId": setup["botFlow"]["id"],
+        "botFlowKind": setup["botFlow"].get("kind"),  # sms-play opens a voice bot flow's own way
         "botFlowCalls": calls,
         "turnLimit": TURN_LIMIT,
         "scenarios": [i.scenario.id for i in plan.items],
@@ -176,7 +178,10 @@ def _said(plan: dict, folder: Path, commands: Commands, version_said: list[str])
             lines.append(f"{named}: brief {folder / held['brief']}{persona}")
         else:
             many = len(held["lines"])
-            lines.append(f"{named}: {many} line{'' if many == 1 else 's'}, sent word for word")
+            after = ' after the tool\'s own "Hi"' if plan.get("botFlowKind") == VOICE_BOT else ""
+            lines.append(
+                f"{named}: {many} line{'' if many == 1 else 's'}, sent word for word{after}"
+            )
     read = commands.line(org, "sms-read", *flags(ava, org, round_id))
     if mode == PLAYED:
         lines.append(
