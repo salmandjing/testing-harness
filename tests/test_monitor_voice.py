@@ -259,6 +259,7 @@ def test_contained_counts_the_calls_neither_transferred_nor_in_error_and_names_t
         "guardrailExits": 0,
         "dropped": 0,
         "unread": 1,
+        "texts": 0,  # no text session among them
     }
 
 

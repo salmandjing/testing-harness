@@ -264,6 +264,11 @@ function monNotes(m) {
   if (count(w.undated)) lines.push(many(w.undated, "kept call has", "kept calls have") + " no start time, or one after this snapshot, and " + (w.undated === 1 ? "is" : "are") + " not judged.");
   if (count(w.before)) lines.push(many(w.before, "kept call started", "kept calls started") + " before the lane began and " + (w.before === 1 ? "is" : "are") + " not judged.");
   if (count(w.noAva)) lines.push(many(w.noAva, "call reached", "calls reached") + " no AVA of the project.");
+  // this tool's own test calls and texts (monitor_own): left out of every reading
+  const own = m.ownLeftOut && typeof m.ownLeftOut === "object" ? m.ownLeftOut : {};
+  const gone = [count(own.calls) ? many(own.calls, "call", "calls") : "",
+    count(own.texts) ? many(own.texts, "text conversation", "text conversations") : ""].filter(Boolean);
+  if (gone.length) lines.push("This tool's own test traffic is left out: " + gone.join(" and ") + ".");
   return lines.length ? lines.map((t) => h("p", { class: "mon-note" }, t)) : null;
 }
 

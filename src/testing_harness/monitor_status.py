@@ -128,8 +128,10 @@ def contained(conversations: Sequence[Mapping]) -> dict:
     is left out of the share and counted as unread. `rate` and `said` are the share's; `value`,
     the percent the tape draws, is the rate: None under RATE_MIN_CALLS calls, so nothing judges,
     compares or prints a percent of a handful. `judged` says the rule in words."""
-    ended = Counter(ending(c) for c in counted_ones(conversations))
+    counted = counted_ones(conversations)
+    ended = Counter(ending(c) for c in counted)
     judged = sum(ended.values()) - ended[ENDED_UNREAD]
+    texts = sum(1 for c in counted if c.get("source") == TEXT and ending(c) != ENDED_UNREAD)
     held = sum(n for said, n in ended.items() if endings.held(said))  # the one containment rule
     told = share(held, judged)
     return {
@@ -147,7 +149,11 @@ def contained(conversations: Sequence[Mapping]) -> dict:
         "guardrailExits": ended[ENDED_GUARDRAIL],
         "dropped": ended[ENDED_DROPPED],
         "unread": ended[ENDED_UNREAD] + _unread_count(conversations),
+        "texts": texts,
     }
+
+
+TEXT = "chat"  # a conversation's source when it is a text session (monitor_timing.SOURCE_CHAT)
 
 
 def judged_percent(outcome: Mapping) -> int | None:
@@ -157,11 +163,25 @@ def judged_percent(outcome: Mapping) -> int | None:
     return outcome.get("value") if (outcome.get("of") or 0) >= RATE_MIN_CALLS else None
 
 
+def counted_noun(outcome: Mapping) -> str:
+    """What the Contained reading counts, as a noun: calls, texts (Messenger and SMS sessions on
+    the lane's bot flow, which are no calls), or conversations with how many of each when it
+    holds both."""
+    of, texts = outcome["of"], outcome.get("texts") or 0
+    if not texts:
+        return "call" if of == 1 else "calls"
+    if texts == of:
+        return "text conversation" if of == 1 else "text conversations"
+    calls = of - texts
+    both = f"{calls} call{'' if calls == 1 else 's'}, {texts} text{'' if texts == 1 else 's'}"
+    return f"conversations ({both})"
+
+
 def contained_said(outcome: Mapping) -> str:
     """Containment in the one wording the status and the printed line share: the share's words,
-    "96% (22 of 23) calls contained" or "2 of 3 calls contained"; one call is one call."""
-    noun = "call" if outcome["of"] == 1 else "calls"
-    return f"{share(outcome['count'], outcome['of'])['said']} {noun} contained"
+    "96% (22 of 23) calls contained" or "2 of 3 calls contained"; one call is one call, and texts
+    are said as texts (counted_noun)."""
+    return f"{share(outcome['count'], outcome['of'])['said']} {counted_noun(outcome)} contained"
 
 
 def contained_words(outcome: Mapping) -> str:
@@ -528,7 +548,8 @@ def _issues(
 
 def _outcome_issue(out: Mapping) -> tuple[str, str]:
     held = share(out["count"], out["of"])["said"]
-    return f"{held} calls were contained, under the {out['target']}% target.", CONTAINED_NEXT
+    said = f"{held} {counted_noun(out)} were contained, under the {out['target']}% target."
+    return said, CONTAINED_NEXT
 
 
 def _long_said(stat: Mapping) -> str:

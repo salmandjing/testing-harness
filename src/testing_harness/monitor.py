@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from testing_harness import evidence, monitor_codes
+from testing_harness import evidence, monitor_codes, monitor_own
 from testing_harness.monitor_analytics import analytics, dated, day_counts
 from testing_harness.monitor_calls import REDO, REDO_TRIES, has_ids, next_state
 from testing_harness.monitor_conversations import voice_conversations
@@ -86,6 +86,7 @@ def snapshot_live(
     if taken is None:
         raise ValueError(f"taken_at {taken_at!r} is not a time")
     every, window = _lane_lines(lane, kept, window)
+    every, own = monitor_own.left_out(every, monitor_own.own_ids(project))
     judged, before, undated = _judged(lane, every, taken)
     timed = timed_turns(judged)
     stats = source_stats(timed)
@@ -116,6 +117,7 @@ def snapshot_live(
         "details": _live_details(region, (every, judged, taken), (timed, stats), held),
         "history": _history(earlier),
         "analytics": held,
+        **({"ownLeftOut": own} if own else {}),
     }
 
 
@@ -440,7 +442,9 @@ def line(snap: Mapping) -> str:
     if broke.get("exitsUnread"):
         faults_said += f", error exits not read for {broke['exitsUnread']}"
     status = snap["status"]
-    return f"{status['word']}: {status['why']}\n  {first} · response {timed} · {faults_said}"
+    told = f"{status['word']}: {status['why']}\n  {first} · response {timed} · {faults_said}"
+    left = monitor_own.said(snap.get("ownLeftOut") or {})
+    return told + (f"\n  {left}" if left else "")
 
 
 def _not_held(out: Mapping) -> str:
