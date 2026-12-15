@@ -31,6 +31,7 @@ HISTORY_WAIT_SECONDS = 30
 NO_SESSION = "the call's Genesys timing names no bot flow session"
 NOT_LANDED = "the bot flow's execution history had not landed"
 NO_AVA = "the bot flow's execution history has no AVA call action"
+NO_TURN = "the bot flow's execution history holds no turn of the AVA"
 
 
 def path(round_dir: Path, slot: str) -> Path:
@@ -65,6 +66,8 @@ def read_one(invoke: ToolInvoker, session_id: str) -> dict:
     if not steps:
         return {"reason": NO_AVA}
     turns, metrics = sms_path.read(steps)
+    if not turns:  # a history cut short decides nothing: read it again next time
+        return {"reason": NO_TURN}
     return {"turns": turns, "metrics": metrics}
 
 
@@ -98,6 +101,10 @@ def load(round_dir: Path, slot: str) -> dict | None:
         found = json.loads(path(round_dir, slot).read_text("utf-8"))
     except (OSError, ValueError):
         return None
-    if not isinstance(found, dict) or not isinstance(found.get("turns"), list):
+    if (
+        not isinstance(found, dict)
+        or not isinstance(found.get("turns"), list)
+        or not found["turns"]
+    ):
         return None
     return {"turns": found["turns"], "metrics": found.get("metrics") or {}}

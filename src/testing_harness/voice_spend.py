@@ -274,13 +274,15 @@ def _lost(run: Round, left: list[str], results: list[dict]) -> float:
     return math.fsum(said.get(slot) or worst for slot in left)
 
 
-def _judge(run: Round, progress: _Progress) -> str | None:
+def _judge(run: Round, progress: _Progress, only: frozenset[str] | None = None) -> str | None:
     """The placed calls with no judge file yet, judged in the round's order: one at a time while
     the project has no judged call, then as many at a time as the cap covers, up to JUDGE_BATCH.
     A call whose judging failed is left unjudged and judging goes on. None, or why judging
     stopped, each call it left then named with that why."""
     done = set(voice_rounds.judged(run.dir))
     slots = [slot for slot in voice_rounds.placed(run.dir) if slot not in done]
+    if only is not None:  # voice-calibrate: the calls its set names, none other
+        slots = [slot for slot in slots if slot in only]
     start = batches = 0
     while start < len(slots):
         count = min(_size(run), len(slots) - start, _room(run, progress.lost_usd))
@@ -404,8 +406,9 @@ def judge_again(run: Round) -> Spent:
     return _spent(progress)
 
 
-def judge_only(run: Round) -> Spent:
-    """voice-calibrate's paid part: the round's calls with no judge file judged under the cap,
+def judge_only(run: Round, only: frozenset[str] | None = None) -> Spent:
+    """voice-calibrate's paid part: the round's calls with no judge file (those `only` names,
+    when it names some) judged under the cap,
     then judge-lint and score, which spend nothing and write only the round folder. Never
     round-persist, which saves each call's scores on its conversation in the org: a calibration
     copy's calls were judged before, and are judged again only to be compared. As spend, nothing
@@ -413,7 +416,7 @@ def judge_only(run: Round) -> Spent:
     progress = _Progress(step="round-judge")
     try:
         before = set(voice_rounds.judged(run.dir))
-        progress.stop(_judge(run, progress))
+        progress.stop(_judge(run, progress, only))
         if set(voice_rounds.judged(run.dir)) - before:
             run.teller.say(voice_progress.CLOSING)
             for command in ("judge-lint", "score"):

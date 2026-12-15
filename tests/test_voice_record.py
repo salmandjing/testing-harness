@@ -122,3 +122,17 @@ def test_an_unexpected_error_never_stops_the_reading(tmp_path):
         raise ValueError("odd")
 
     assert "odd" in voice_record.read_round(odd, folder, ["UAT-01-A1"])["UAT-01-A1"]
+
+
+def test_a_history_with_no_turn_of_the_ava_is_no_record_and_is_read_again(tmp_path):
+    # Arrange: the AVA call action is there, its turns are not (yet)
+    folder = _round(tmp_path)
+    empty = {"found": True, "flows": [{"execution": [{"actionCallAgenticVirtualAgent": {}}]}]}
+
+    # Act
+    unread = voice_record.read_round(lambda name, args: empty, folder, ["UAT-01-A1"])
+
+    # Assert
+    assert unread == {"UAT-01-A1": voice_record.NO_TURN}
+    assert voice_record.load(folder, "UAT-01-A1") is None
+    assert voice_record.read_round(lambda name, args: HISTORY, folder, ["UAT-01-A1"]) == {}

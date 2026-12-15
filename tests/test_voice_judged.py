@@ -119,7 +119,25 @@ def test_a_reason_only_the_scorecard_gives_no_longer_decides_the_call(tmp_path):
 
 
 def test_a_must_the_judge_gave_no_verdict_on_fails_the_call(tmp_path):
-    # Arrange: the judge's verdict leaves out A1, a must
+    # Arrange: the judge's verdict leaves out A2 of UAT-01, a judged sentence (a must)
+    plan, round_dir = _round(tmp_path)
+    path = round_dir / "judge" / "UAT-01-A1.json"
+    judge = json.loads(path.read_text())
+    judge["assertions"] = [a for a in judge["assertions"] if a["id"] != "A2"]
+    path.write_text(json.dumps(judge))
+
+    # Act
+    evidence, _ = _evidence(plan, round_dir)
+
+    # Assert
+    first = _scenario(evidence, "UAT-01")
+    words = _text(round_dir, "UAT-01", "A2")
+    assert first["status"] == "fail" and first["judgedOnly"] is False
+    assert first["findings"] == [f"A2 must: {words} {_where('UAT-01-A1')}"]
+
+
+def test_a_should_the_judge_gave_no_verdict_on_fails_nothing(tmp_path):
+    # Arrange: A1 of UAT-02 (a transfer) is code's, given to the judge as a should; no record
     plan, round_dir = _round(tmp_path)
     path = round_dir / "judge" / "UAT-02-A1.json"
     judge = json.loads(path.read_text())
@@ -130,10 +148,7 @@ def test_a_must_the_judge_gave_no_verdict_on_fails_the_call(tmp_path):
     evidence, _ = _evidence(plan, round_dir)
 
     # Assert
-    second = _scenario(evidence, "UAT-02")
-    words = _text(round_dir, "UAT-02", "A1")
-    assert second["status"] == "fail" and second["judgedOnly"] is False
-    assert second["findings"] == [f"A1 must: {words} {_where('UAT-02-A1')}"]
+    assert _scenario(evidence, "UAT-02")["status"] == "pass"
 
 
 def test_a_scenario_failed_on_judged_scores_in_every_attempt_that_did_not_pass(tmp_path):

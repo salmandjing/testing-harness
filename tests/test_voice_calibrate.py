@@ -127,3 +127,32 @@ def test_a_named_assertion_is_compared_with_what_was_found():
         "A1": True,
         "A2": True,
     }
+
+
+def test_an_assertions_value_that_is_not_a_map_is_refused_as_a_set_error(tmp_path):
+    file = tmp_path / "orders.json"
+    call = {"round": "R01", "slot": "UAT-01-A1", "expect": "pass", "assertions": ["A1"]}
+    file.write_text(json.dumps({"calls": [call]}))
+    with pytest.raises(ValueError, match="assertions maps an id"):
+        voice_calibrate.load(file)
+
+
+def test_only_the_named_calls_are_judged_and_a_judging_outage_is_not_judged(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: a round where UAT-03-A1's judging failed (no judge file); the set names UAT-01-A1
+    failed = Round(judge_errors={"UAT-03-A1": "judge_no_audio_available"})
+    assert _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "3") == 1
+    _set(folder, {"calls": [{"round": "R01", "slot": "UAT-01-A1", "expect": "pass"}]})
+    _out(capsys)
+
+    # Act: the judge fails this time too
+    fake = _run_fake(folder, Round(judge_errors={"UAT-01-A1": "judge_no_audio_available"}))
+    code = _cli(monkeypatch, tmp_path, folder, root, None, fake, *CALIBRATE, "--max-usd", "1")
+
+    # Assert: UAT-03-A1, never named, is not judged; UAT-01-A1 reads not judged, not wrong
+    assert code == 0
+    assert fake.round.judged == [["UAT-01-A1"]]
+    said = _out(capsys).splitlines()
+    assert said[0].startswith("Calibration: 0 of 0 calls right")
+    assert "  R01 UAT-01-A1: not judged" in said

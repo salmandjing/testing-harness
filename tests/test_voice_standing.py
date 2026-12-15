@@ -72,3 +72,25 @@ def test_the_note_says_how_many_runs_and_how_much_of_the_test_set():
         "Each scenario's latest result on this version, from one test run (14 Dec): "
         "4 of 5 scenarios have one."
     )
+
+
+def test_records_are_taken_in_round_order_so_judging_an_old_round_hides_no_newer_one():
+    # Arrange: R01 failed, R02 passed, then a voice-judge record of R01 appended last
+    first = _record(1, "R01", [_s("UAT-01", "fail")])
+    second = _record(2, "R02", [_s("UAT-01", "pass", 1)])
+    judged_again = _record(3, "R01", [_s("UAT-01", "fail")])
+
+    # Act
+    held = voice_standing.standing(_project(first, second, judged_again), "orders")
+
+    # Assert
+    [(scenario, record)] = held["scenarios"]
+    assert (scenario["status"], record.evidence["round"]) == ("pass", "R02")
+    assert held["last"].evidence["round"] == "R02"
+
+
+def test_a_later_undecided_verdict_never_hides_an_earlier_fail():
+    failed = _record(1, "R01", [_s("UAT-01", "fail")])
+    unsure = _record(2, "R02", [_s("UAT-01", "incomplete")])
+    held = voice_standing.standing(_project(failed, unsure), "orders")
+    assert [(s["status"], r.evidence["round"]) for s, r in held["scenarios"]] == [("fail", "R01")]

@@ -56,6 +56,7 @@ _ROUND = re.compile(r"R\d{2,4}")
 _SLOT = re.compile(r"UAT-\d{2,3}-A\d{1,2}")
 _AID = re.compile(r"A\d{1,3}")
 VERDICTS = ("pass", "fail")
+NOT_JUDGED = "not judged"
 _LEFT_OUT = ("scorecard.json", "scorecard.md")
 
 
@@ -101,9 +102,13 @@ def _label(file: Path, n: int, call: object) -> Label:
     if expect is not None and expect not in VERDICTS:
         raise ValueError(f"{where}: expect is pass, fail or null, not {expect!r}")
     named = call.get("assertions") or {}
-    bad = {k: v for k, v in named.items() if not _AID.fullmatch(str(k)) or v not in VERDICTS}
-    if not isinstance(named, dict) or bad:
-        raise ValueError(f"{where}: assertions maps an id (A1) to pass or fail, not {bad or named}")
+    bad = (
+        {k: v for k, v in named.items() if not _AID.fullmatch(str(k)) or v not in VERDICTS}
+        if isinstance(named, dict)
+        else named
+    )
+    if bad:
+        raise ValueError(f"{where}: assertions maps an id (A1) to pass or fail, not {bad!r}")
     return Label(rid, slot, expect, dict(named), str(call.get("note") or ""))
 
 
@@ -197,7 +202,7 @@ def _judged(
         one = voice_spend.Round(
             cli, slug, copy, rid, left, prices, tuple(history), teller, before=before
         )
-        done = voice_spend.judge_only(one)
+        done = voice_spend.judge_only(one, frozenset(slots))
         cost = max(voice_rounds.spent_usd(round_dir, prices, done.lost_usd) - before, 0.0)
         spent, left = spent + cost, max(left - cost, 0.0)
         if done.reason is not None:
@@ -222,20 +227,37 @@ def _found(copy: Path, labels: Sequence[Label], goldens, prices) -> dict:
             round_dir, plan, estimate=estimate, cap_usd=0.0, prices=prices, unjudged=[],
             dropped=[], report=None, reason=None, goldens=goldens,
         )  # fmt: skip
-        by_attempt = {(str(s.get("uat_id")), s.get("attempt")): s["slot_id"] for s in slots}
+        by_attempt = _attempts(slots)
         for scenario in evidence["scenarios"]:
             judges = {j["attempt"]: j.get("model") for j in scenario.get("judgedBy") or []}
             for one in scenario.get("outcomes") or []:
                 slot = by_attempt.get((scenario["id"], one["attempt"]))
-                if slot is not None:
-                    model = judges.get(one["attempt"])
-                    out[(rid, slot)] = {**one, "model": model}
+                if slot is None:
+                    continue
+                judged = (round_dir / voice_rounds.JUDGE / f"{slot}.json").is_file()
+                result = one["result"] if judged else NOT_JUDGED
+                out[(rid, slot)] = {**one, "result": result, "model": judges.get(one["attempt"])}
+    return out
+
+
+def _attempts(slots: Sequence[dict]) -> dict[tuple[str, int], str]:
+    """Each slot by (scenario, attempt number), numbered as voice_results numbers a scenario's
+    calls: the round plan's attempt, else its place among its scenario's slots."""
+    out: dict[tuple[str, int], str] = {}
+    seen: dict[str, int] = {}
+    for slot in slots:
+        uat = str(slot.get("uat_id"))
+        seen[uat] = seen.get(uat, 0) + 1
+        n = slot.get("attempt")
+        number = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else seen[uat]
+        out[(uat, number)] = slot["slot_id"]
     return out
 
 
 def _compared(label: Label, found: dict | None) -> dict:
-    """One call: its right answers, what was found, and whether each labelled one matched."""
-    if found is None:
+    """One call: its right answers, what was found, and whether each labelled one matched; a
+    call the judge could not judge this time is not judged, never a wrong answer."""
+    if found is None or found.get("result") == NOT_JUDGED:
         return {"round": label.round, "slot": label.slot, "expect": label.expect, "found": None}
     failed = set(found.get("failed") or [])
     said = {aid: ("fail" if aid in failed else "pass") for aid in label.assertions}

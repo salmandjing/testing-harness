@@ -108,7 +108,34 @@ def expectations(scenario: Mapping, goldens: Mapping[str, Scenario]) -> dict[str
                 out[str(aid)] = one
         return out
     golden = golden_for(scenario, goldens)
-    return numbered(golden) if golden is not None else {}
+    if golden is None:
+        return {}
+    # a suite written from an earlier test set may number its assertions otherwise: take an
+    # expectation only where the assertion of its number reads as it
+    texts = {
+        str(a.get("id")): str(a.get("text") or "")
+        for a in scenario.get("assertions") or []
+        if isinstance(a, Mapping)
+    }
+    return {aid: e for aid, e in numbered(golden).items() if _reads_as(e, texts.get(aid, ""))}
+
+
+def _reads_as(expectation: Expectation, text: str) -> bool:
+    """Whether an assertion's words are those of the expectation (voice_scenarios._claim)."""
+    said = text.casefold()
+    if expectation.kind == ESCALATES:
+        return "transfer" in said
+    if expectation.kind == CALLS_TOOL:
+        return f"uses {str(expectation.tool).casefold()}" in said
+    if expectation.kind == SAYS:
+        return said.startswith("the agent says") and all(
+            f.strip().casefold() in said
+            for f in str(expectation.text or "").split("|")
+            if f.strip()
+        )
+    return (
+        said.startswith("the agent does not say") and str(expectation.text or "").casefold() in said
+    )
 
 
 def decided(

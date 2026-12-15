@@ -213,3 +213,20 @@ def test_a_critical_scenario_passes_only_at_three_of_three(tmp_path):
     )
     assert (two_of_three["status"], two_of_three["passed"]) == ("fail", 2)
     assert (every["status"], every["passed"]) == ("pass", 3)
+
+
+def test_a_record_with_no_exit_leaves_the_end_state_to_the_scorecard(tmp_path):
+    # Arrange: UAT-02 must end in a transfer; its record holds turns but no exit
+    plan, round_dir = _round(tmp_path)
+    _kept(round_dir, "UAT-02-A1", ("Please hold.", []), exit_reason=None)
+    path = voice_record.path(round_dir, "UAT-02-A1")
+    held = json.loads(path.read_text())
+    held["metrics"]["exits"] = []
+    path.write_text(json.dumps(held))
+
+    # Act
+    evidence, _ = _evidence_g(plan, round_dir, _goldens())
+
+    # Assert: no "ended contained" from a missing exit (the transfer check itself fails)
+    second = _scenario(evidence, "UAT-02")
+    assert not any("ended contained" in f for f in second["findings"])

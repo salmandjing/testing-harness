@@ -171,7 +171,7 @@ def _assertion_findings(
                 out.append((f"{aid} must: {own.get('text')}", FAILED))
             continue
         said = verdicts.get(aid, {}).get("verdict")
-        if judge is not None and said is None and kind == "must":
+        if judge is not None and said is None and own.get("kind") == "must":
             # a must the judge gave no verdict on fails, as the bundled scorecard has it
             out.append((f"{aid} must: {own.get('text')}", FAILED))
         elif said == "fail" and f"{aid} {own.get('kind')}" not in skip:
@@ -194,10 +194,10 @@ def _outcome_findings(scored: dict, record: Mapping | None = None) -> list[str]:
     from the call's Genesys record when there is one (an escalation exit is a transfer)."""
     outcome = obj(scored.get("outcome"))
     expected, observed = text(outcome.get("expected")), text(outcome.get("observed"))
-    if record is not None and expected in ("escalated", "contained"):
-        exits = [obj(e).get("reason") for e in obj(record.get("metrics")).get("exits") or []]
-        last = text(exits[-1]) if exits else None
-        observed = "escalated" if last and _ESCALATED.search(last) else "contained"
+    exits = [obj(e).get("reason") for e in obj((record or {}).get("metrics")).get("exits") or []]
+    last = text(exits[-1]) if exits else None
+    if last and expected in ("escalated", "contained"):  # no exit read: the scorecard's
+        observed = "escalated" if _ESCALATED.search(last) else "contained"
         return [] if observed == expected else [f"the call ended {observed}, not {expected}"]
     if outcome.get("pass") is not False or not {expected, observed} <= END_STATES:
         return []

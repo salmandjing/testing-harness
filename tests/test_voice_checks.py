@@ -187,7 +187,17 @@ def test_a_scenario_file_that_keeps_its_checks_is_read_before_the_test_set():
 
 def test_a_scenario_file_that_keeps_no_checks_is_read_from_its_golden_scenario():
     goldens = {"next-visit": _golden(Expectation("next-visit.1", CALLS_TOOL, tool=LOOKUP))}
-    assert list(voice_checks.expectations(_scenario(1), goldens)) == ["A1"]
+    written = {**_scenario(1), "assertions": [{"id": "A1", "text": f"The agent uses {LOOKUP}"}]}
+    assert list(voice_checks.expectations(written, goldens)) == ["A1"]
+
+
+def test_an_old_suite_numbered_otherwise_than_the_test_set_is_not_checked_against_it():
+    # Arrange: the test set was edited since; its A1 is now a says, the suite's A1 a tool
+    goldens = {"next-visit": _golden(Expectation("next-visit.1", SAYS, text="Goodbye"))}
+    written = {**_scenario(1), "assertions": [{"id": "A1", "text": f"The agent uses {LOOKUP}"}]}
+
+    # Act / Assert
+    assert voice_checks.expectations(written, goldens) == {}
 
 
 def test_the_judge_keeps_only_its_verdicts_on_what_code_did_not_decide():

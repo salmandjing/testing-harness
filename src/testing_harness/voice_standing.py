@@ -3,8 +3,9 @@ across the Voice test records of the AVA's latest tested version and test set, i
 
 A short rerun (one scenario, three calls) then adds to what earlier rounds found instead of
 hiding it: a run that replays UAT-16 alone updates UAT-16 and leaves every other scenario's last
-result as it was, with the round it came from. A scenario a later run did not play keeps the
-verdict it last had; a voice-judge record of a round supersedes that round's earlier record.
+result as it was, with the round it came from. Records are taken in round order (a voice-judge
+record of an old round stands after that round's own, never after a later round's); a scenario
+keeps its latest decided verdict, a later undecided one never hiding an earlier fail.
 
 The test set is named by its fingerprint (`testSet`, the golden file's hash, kept in each record
 since 2026-12-15); a record from before that has none, and records with none count as one test
@@ -23,6 +24,9 @@ from testing_harness.voice_ids import VOICE_TEST_STAGE
 NOT_RUN = "not run"
 
 
+_DECIDED = frozenset({"pass", "fail"})
+
+
 def _same(record: Record, last: Record) -> bool:
     held, latest = record.evidence, last.evidence
     return (
@@ -32,26 +36,38 @@ def _same(record: Record, last: Record) -> bool:
     )
 
 
+def _order(record: Record) -> tuple[int, int]:
+    """Where a record stands: its round's number, then when it was appended. A voice-judge
+    record of an old round comes after that round's own record, never after a later round."""
+    held = str(record.evidence.get("round") or "")
+    digits = "".join(ch for ch in held if ch.isdigit())
+    return (int(digits) if digits else -1, record.seq)
+
+
 def standing(project: Project, key: str) -> dict | None:
-    """{"last": the latest record, "version", "testSet", "scenarios": [(scenario, its record)],
-    "runs": the records a verdict comes from, in order}; None with no Voice test record."""
+    """{"last": the latest record (by round), "version", "testSet", "scenarios": [(scenario, its
+    record)], "runs": the records a verdict comes from, in order}; None with no Voice test
+    record. A scenario keeps its latest decided verdict (pass or fail): a later run that left it
+    undecided (incomplete, not judged) replaces only an undecided one, and one that did not play
+    it (not run) replaces nothing."""
     found = [r for r in project.records if r.stage == VOICE_TEST_STAGE and r.ava == key]
     if not found:
         return None
-    last = found[-1]
+    ordered = sorted(found, key=_order)
+    last = ordered[-1]
     order: list[str] = []
     latest: dict[str, tuple[dict, Record]] = {}
-    for record in (r for r in found if _same(r, last)):
+    for record in (r for r in ordered if _same(r, last)):
         for scenario in record.evidence.get("scenarios") or []:
             if not isinstance(scenario, Mapping) or not scenario.get("id"):
                 continue
             sid = str(scenario["id"])
             if sid not in latest:
                 order.append(sid)
-            if scenario.get("status") != NOT_RUN or sid not in latest:
+            if _replaces(scenario, latest.get(sid)):
                 latest[sid] = (dict(scenario), record)
     merged = [latest[sid] for sid in order]
-    runs = list({id(r): r for _, r in merged}.values())
+    runs = sorted({id(r): r for _, r in merged}.values(), key=_order)
     return {
         "last": last,
         "version": last.evidence.get("version"),
@@ -59,6 +75,15 @@ def standing(project: Project, key: str) -> dict | None:
         "scenarios": merged,
         "runs": runs,
     }
+
+
+def _replaces(scenario: Mapping, held: tuple[dict, Record] | None) -> bool:
+    if held is None:
+        return True
+    status, before = scenario.get("status"), held[0].get("status")
+    if status == NOT_RUN:
+        return False
+    return status in _DECIDED or before not in _DECIDED
 
 
 def span_note(runs: list, days: list[str], run: int, of: int) -> str | None:
