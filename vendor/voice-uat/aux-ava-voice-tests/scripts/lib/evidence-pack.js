@@ -76,7 +76,7 @@ function recordingTimelineLines(roundDir, slotId, policy = {}, judge = null) {
     '',
     '## Authoritative timeline (Genesys reporting turns)',
     '',
-    ...timelineMarkdown(timeline, { platformPhrases: policy.platformEndPhrases || [] }),
+    ...timelineMarkdown(timeline, { platformPhrases: policy.judgePlatformPhrases ?? policy.platformEndPhrases ?? [] }),  // edit 14
     '',
     ...(gaps.length ? ['### Silence gap markers (>1.5 s)', '', ...gaps, ''] : []),
   ];

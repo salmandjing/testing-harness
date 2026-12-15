@@ -278,6 +278,7 @@ def write_suite(plan: Planned, ava: str, *, workspace: Path, max_call_seconds: i
     line to print for each such change made to an edited suite. The plan carries the suite
     planned() generated."""
     folder = voice_dir(workspace, ava)
+    _end_words_are_the_avas(folder)
     if plan.edited:
         return _cap_edited(folder, max_call_seconds, plan.attempts)
     if plan.generated is None:
@@ -297,6 +298,22 @@ def write_suite(plan: Planned, ava: str, *, workspace: Path, max_call_seconds: i
     digest = _digest(text, written, {uat["id"]: uat for uat in uats})
     (folder / DIGEST).write_text(digest + "\n", encoding="utf-8")
     return []
+
+
+def _end_words_are_the_avas(folder: Path) -> None:
+    """Mark config.json's end phrases as the AVA's own words (the AVA's exit and transfer
+    messages, from its definition), for a line set up before voice-enable wrote the mark: the
+    judge then hears them as the AVA's (vendor/voice-uat/README.md, edit 14). Nothing else in the
+    file changes; a file that is missing or unreadable is left alone."""
+    path = folder / "config.json"
+    try:
+        held = _json(path)
+    except (OSError, ValueError):
+        return
+    genesys = held.get("genesys") if isinstance(held, dict) else None
+    if not isinstance(genesys, dict) or genesys.get("end_phrases_are_ava") is True:
+        return
+    _write_json(path, {**held, "genesys": {**genesys, "end_phrases_are_ava": True}})
 
 
 def _held_suite(folder: Path) -> dict:

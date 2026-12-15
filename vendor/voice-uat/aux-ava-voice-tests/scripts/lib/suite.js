@@ -188,6 +188,8 @@ function effectivePolicy(uat, suite = {}, config = {}) {
       : null,
     flowOwnedPhrases: flowOwnedPhrases(config),
     platformEndPhrases: platformEndPhrases(config),
+    // Testing harness (README, edit 14): the AVA's own exit and transfer messages are its words to the judge.
+    judgePlatformPhrases: config?.genesys?.end_phrases_are_ava === true ? [] : platformEndPhrases(config),
     maxCallSeconds: Number(uat.max_call_seconds || suite.defaults?.max_call_seconds || 300),
   };
 }

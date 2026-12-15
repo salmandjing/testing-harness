@@ -38,7 +38,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_thirteen_edits_to_his_code_are_in_place():
+def test_the_fourteen_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -83,6 +83,10 @@ def test_the_thirteen_edits_to_his_code_are_in_place():
     assert briefs.count(heard) == 1
     assert (MAIN / "templates" / "judge-prompt.md").read_text().count(heard) == 1
     assert briefs.count("README, edit 13") == 3
+    lib = MAIN / "scripts" / "lib"
+    assert (lib / "suite.js").read_text().count("judgePlatformPhrases: config?.genesys") == 1
+    for name in ("briefs.js", "evidence-pack.js", "unified-audio-judge.js", "judge-prompts.js"):
+        assert (lib / name).read_text().count("// edit 14") == 1, name
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).
@@ -606,3 +610,35 @@ def test_the_apologies_are_his_english_unless_the_line_gives_its_own():
     render = (MAIN / "scripts" / "lib" / "render.js").read_text()
     for key in voice_language.APOLOGIES["fr"]:
         assert f"['{key}', " in render
+
+
+END_WORDS = """
+const {effectivePolicy} = require(process.argv[1]);
+const config = {genesys: {platform_end_phrases: ["Thanks for calling. Goodbye."]}};
+const flagged = {genesys: {...config.genesys, end_phrases_are_ava: true}};
+const of = (c) => {
+  const p = effectivePolicy({id: "UAT-01"}, {}, c);
+  return {hangUp: p.platformEndPhrases, judge: p.judgePlatformPhrases};
+};
+console.log(JSON.stringify({plain: of(config), flagged: of(flagged)}));
+"""
+
+
+@pytest.mark.skipif(not node_ready(), reason="Node 22 or newer is optional")
+def test_the_avas_own_end_words_are_its_words_to_the_judge_and_still_end_the_call():
+    # Act
+    out = subprocess.run(
+        ["node", "-e", END_WORDS, str(MAIN / "scripts" / "lib" / "suite.js")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    # Assert: with the flag this tool writes, the judge is told nothing is the platform's; the
+    # caller's hang-up still reads the phrase. Without it, his behaviour is unchanged.
+    assert out.returncode == 0, out.stderr
+    found = json.loads(out.stdout)
+    goodbye = ["Thanks for calling. Goodbye."]
+    assert found["flagged"] == {"hangUp": goodbye, "judge": []}
+    assert found["plain"] == {"hangUp": goodbye, "judge": goodbye}

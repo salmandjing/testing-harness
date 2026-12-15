@@ -540,7 +540,7 @@ function unifiedJudgeInstructions({ uat = {}, suite = {}, config = {}, policy = 
   const policyWithDefaults = policy?.thresholds ? policy : { thresholds: {}, everyAttempt: [], thresholdContext: {}, voiceProfile: 'standard' };
   const voiceChecks = Array.isArray(uat.voice_checks) ? uat.voice_checks : [];
   const ownedPhrases = Array.isArray(policy?.flowOwnedPhrases) ? policy.flowOwnedPhrases : [];
-  const platformEndPhrases = Array.isArray(policy?.platformEndPhrases) ? policy.platformEndPhrases : [];
+  const platformEndPhrases = Array.isArray(policy?.judgePlatformPhrases) ? policy.judgePlatformPhrases : Array.isArray(policy?.platformEndPhrases) ? policy.platformEndPhrases : [];  // edit 14
   const flowGreeting = resolveOutboundGreeting(config);
 
   const planned = [];

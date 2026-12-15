@@ -523,3 +523,23 @@ def test_planning_with_no_voice_folder_creates_none(workspace):
         _voice_project(), "orders", "test", workspace=workspace, only=None, attempts=1, today=TODAY
     )
     assert not workspace.exists()
+
+
+def test_a_run_marks_the_lines_end_phrases_as_the_avas_own_words(workspace):
+    # Arrange: a line set up before voice-enable wrote the mark
+    folder = _folder(workspace)
+    folder.mkdir(parents=True)
+    held = {"genesys": {"platform_end_phrases": ["Goodbye."], "language": "en-US"}, "x": 1}
+    (folder / "config.json").write_text(json.dumps(held))
+
+    # Act
+    _written(workspace)
+
+    # Assert: the mark is added and nothing else in the file changes
+    config = _json(folder / "config.json")
+    assert config == {"genesys": {**held["genesys"], "end_phrases_are_ava": True}, "x": 1}
+
+
+def test_a_run_with_no_line_config_writes_none(workspace):
+    _written(workspace)
+    assert not (_folder(workspace) / "config.json").exists()

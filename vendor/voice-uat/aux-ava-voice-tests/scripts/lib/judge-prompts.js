@@ -244,7 +244,7 @@ function renderJudgePrompts({
   if (!picked.length) return { round: roundId, mode: 'legacy_subagents', judges: [], skipped, next: 'Nothing to judge: every called slot already has a judge file newer than its evidence pack (pass --rejudge to judge them again).' };
 
   const template = fs.readFileSync(templatePath, 'utf8');
-  const phrases = (config.genesys?.platform_end_phrases || []).filter((phrase) => typeof phrase === 'string' && phrase.trim());
+  const phrases = config.genesys?.end_phrases_are_ava === true ? [] : (config.genesys?.platform_end_phrases || []).filter((phrase) => typeof phrase === 'string' && phrase.trim());  // edit 14
   const ava = suite.ava || {};
   const slug = ava.slug || config.ava?.slug || path.basename(path.dirname(voiceDir));
   const roundDate = roundDateText(firstCallStart(roundDir, picked) || plan.created_at || new Date().toISOString(), config.ava?.timezone || ava.timezone || null);

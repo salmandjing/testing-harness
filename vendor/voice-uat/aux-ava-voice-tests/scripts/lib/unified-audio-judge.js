@@ -286,7 +286,7 @@ function buildAuthoritativeTimelineBlock({ recordingTimeline, genesysLatency, ca
       return [
         '## Authoritative Timeline (Genesys reporting turns — use ONLY these table turn numbers & Genesys times)',
         '',
-        ...timelineMarkdown(recordingTimeline, { platformPhrases: policy?.platformEndPhrases || [] }),
+        ...timelineMarkdown(recordingTimeline, { platformPhrases: policy?.judgePlatformPhrases ?? policy?.platformEndPhrases ?? [] }),  // edit 14
       ];
     } catch {
       // fall through to manual rendering

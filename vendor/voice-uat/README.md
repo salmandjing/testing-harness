@@ -56,7 +56,7 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
 - Everything else not named above, such as the `gc-*` READMEs, `examples/`, other reference docs
   and two folders of backups.
 
-## The thirteen edits to his code
+## The fourteen edits to his code
 
 1. `aux-ava-voice-tests/dependencies.json` lists only the five bundled folders, and its
    `not_dependencies` is empty. His list also names `gc-user-management` and the `ava-*` skills
@@ -176,6 +176,18 @@ the `gc-telephony` one also holds the Genesys trademark notice. They are kept un
      spouse answered and the AVA said goodbye.
    - A failure's evidence is one short sentence of what went wrong on the call, never a fix: the
      report shows a failure as "Fail" and one line of why.
+14. `aux-ava-voice-tests/scripts/lib/suite.js`, `briefs.js`, `evidence-pack.js`,
+   `unified-audio-judge.js` and `judge-prompts.js`: the AVA's own exit and transfer messages are
+   its words to the judge. This tool fills `config.genesys.platform_end_phrases` with the AVA's
+   configured exit and transfer messages ("Thanks for calling. Goodbye.", "Please hold while I
+   transfer you."), which the AVA itself says (Genesys's record of the call holds them among its
+   replies). His code uses that list twice: for the caller's hang-up and the close point, which
+   is right, and to tell the judge such a row is "platform, never AVA speech", which is not: the
+   judge then failed or skipped what the AVA said in its own closing line (seen 2026-12-14). With
+   `config.genesys.end_phrases_are_ava: true` (which this tool writes), the policy's new
+   `judgePlatformPhrases` is empty, the judge's timeline and brief read those rows as the AVA's,
+   and the hang-up and close point still read `platformEndPhrases`. Without the flag nothing
+   changes. Five lines are replaced and one added.
 
 Nothing else in his files is changed.
 
@@ -190,7 +202,7 @@ python3 -I vendor/voice-uat/refresh.py "/path/to/Voice UATs.zip"
 1. refuses the zip if an entry name holds `..`, a backslash or an absolute path, if an entry is
    a symlink, or if two entry names differ only in case, naming the entry;
 2. extracts the kept files into a temporary folder, and stops if a kept pattern matches nothing;
-3. applies the thirteen edits there, and stops naming the edit if its target is not found exactly
+3. applies the fourteen edits there, and stops naming the edit if its target is not found exactly
    once or `dependencies.json` has no list of skills;
 4. replaces everything in this folder except `README.md` and `refresh.py`, in place, sets files
    to 0644 and folders to 0755, and deletes the temporary folder;

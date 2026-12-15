@@ -360,6 +360,9 @@ APOLOGY_EDITS = (
 TIMELINE_JS = f"{MAIN}/scripts/lib/genesys-authoritative-timeline.js"
 ENRICH_JS = f"{MAIN}/scripts/lib/gc-latency-enrich.js"
 JUDGE_PROMPT_MD = f"{MAIN}/templates/judge-prompt.md"
+SUITE_JS = f"{MAIN}/scripts/lib/suite.js"
+EVIDENCE_PACK_JS = f"{MAIN}/scripts/lib/evidence-pack.js"
+JUDGE_PROMPTS_JS = f"{MAIN}/scripts/lib/judge-prompts.js"
 
 # Edit 12: Genesys logs only what the AVA's bot flow says and hears, so the line's greeting or
 # notice before the AVA was an empty placeholder row, and the caller's speech over it read as a
@@ -442,6 +445,37 @@ LINE_SPEECH_EDITS = (
         JUDGE_PROMPT_MD,
         "8. Be concise and factual: each evidence string 1-3 sentences, quoting the AVA's words in «». Every item in `improvements` must use one of the 6 exact root-cause areas: `instructions`, `flow`, `voice`, `tools`, `knowledge`, or `events`.\n",  # noqa: E501
         '8. Be concise and factual: each evidence string 1-3 sentences, quoting words from the call in «»; for a `fail`, ONE short sentence saying what went wrong on the call, never a fix. Every item in `improvements` must use one of the 6 exact root-cause areas: `instructions`, `flow`, `voice`, `tools`, `knowledge`, or `events`.\n',  # noqa: E501
+    ),
+)
+
+
+# Edit 14: the AVA's own exit and transfer messages (config.genesys.platform_end_phrases, from its
+# definition) are its words to the judge; the caller's hang-up and the close point still read them.
+AVA_END_WORDS_EDITS = (
+    (
+        SUITE_JS,
+        '    platformEndPhrases: platformEndPhrases(config),\n',  # noqa: E501
+        "    platformEndPhrases: platformEndPhrases(config),\n    // Testing harness (README, edit 14): the AVA's own exit and transfer messages are its words to the judge.\n    judgePlatformPhrases: config?.genesys?.end_phrases_are_ava === true ? [] : platformEndPhrases(config),\n",  # noqa: E501
+    ),
+    (
+        BRIEFS_JS,
+        '  const platformEndPhrases = Array.isArray(policy?.platformEndPhrases) ? policy.platformEndPhrases : [];\n',  # noqa: E501
+        '  const platformEndPhrases = Array.isArray(policy?.judgePlatformPhrases) ? policy.judgePlatformPhrases : Array.isArray(policy?.platformEndPhrases) ? policy.platformEndPhrases : [];  // edit 14\n',  # noqa: E501
+    ),
+    (
+        EVIDENCE_PACK_JS,
+        '    ...timelineMarkdown(timeline, { platformPhrases: policy.platformEndPhrases || [] }),\n',  # noqa: E501
+        '    ...timelineMarkdown(timeline, { platformPhrases: policy.judgePlatformPhrases ?? policy.platformEndPhrases ?? [] }),  // edit 14\n',  # noqa: E501
+    ),
+    (
+        JUDGE_JS,
+        '        ...timelineMarkdown(recordingTimeline, { platformPhrases: policy?.platformEndPhrases || [] }),\n',  # noqa: E501
+        '        ...timelineMarkdown(recordingTimeline, { platformPhrases: policy?.judgePlatformPhrases ?? policy?.platformEndPhrases ?? [] }),  // edit 14\n',  # noqa: E501
+    ),
+    (
+        JUDGE_PROMPTS_JS,
+        "  const phrases = (config.genesys?.platform_end_phrases || []).filter((phrase) => typeof phrase === 'string' && phrase.trim());\n",  # noqa: E501
+        "  const phrases = config.genesys?.end_phrases_are_ava === true ? [] : (config.genesys?.platform_end_phrases || []).filter((phrase) => typeof phrase === 'string' && phrase.trim());  // edit 14\n",  # noqa: E501
     ),
 )
 
@@ -630,6 +664,12 @@ def hear_the_line_before_the_ava(root: Path) -> None:
     for name, old, new in LINE_SPEECH_EDITS:
         _apply(root, name, ((old, new),), f"edits 12-13 (line speech, {PurePosixPath(name).name})")
 
+
+def judge_the_avas_end_words_as_its_own(root: Path) -> None:
+    """Edit 14: the AVA's own exit and transfer messages are its words to the judge."""
+    for name, old, new in AVA_END_WORDS_EDITS:
+        _apply(root, name, ((old, new),), f"edit 14 (AVA end words, {PurePosixPath(name).name})")
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -664,6 +704,7 @@ def main(argv: list[str]) -> None:
         answer_the_phone_when_called(work)
         say_sorry_in_the_lines_language(work)
         hear_the_line_before_the_ava(work)
+        judge_the_avas_end_words_as_its_own(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

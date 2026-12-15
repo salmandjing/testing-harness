@@ -165,6 +165,10 @@ def _speech(settings: LineSettings, end_phrases: Sequence[str]) -> dict:
         "greeting": None,
         "outbound_greeting": settings.greeting,
         "platform_end_phrases": list(end_phrases),
+        # They are the AVA's own exit and transfer messages, from its definition: the caller's
+        # hang-up and the close point read them, and the judge hears them as the AVA's words
+        # (vendor/voice-uat/README.md, edit 14).
+        "end_phrases_are_ava": True,
         "bot_settings": {
             "enable_barge_in": settings.barge_in,
             "no_inputs_timeout_seconds": settings.no_input_seconds,
