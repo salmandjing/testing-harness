@@ -96,7 +96,7 @@ _HOLDER = {
 _KEY_SHOWN = 40  # characters of an unknown key a message repeats
 # What a critical scenario does, as the voice (caller) and the SMS (customer) listings say it.
 CRITICAL_SAID = {
-    "caller": "    critical: the result says how many of its calls passed, and whether all did",
+    "caller": "    critical: a voice test plays it three times by default, all to pass",
     "customer": "    critical: an SMS round plays it three times by default, all to pass",
 }
 

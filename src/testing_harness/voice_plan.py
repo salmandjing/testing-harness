@@ -11,17 +11,31 @@ wrote (suite.digest, a sha256 over a canonical JSON of the rules text, the order
 each scenario dict), and files that no longer match it are an edited suite. A suite regenerated
 after the test set changed still matches the digest of what was last written, so it is not
 "edited". An edited suite keeps everything but its call length limit, which write_suite lowers to
-the price file's limit when a hand edit raised it: that limit is what bounds a call's cost."""
+the price file's limit when a hand edit raised it: that limit is what bounds a call's cost.
+
+How many calls each scenario gets: --attempts for every one when given; without it, one call,
+and a critical scenario (its golden scenario's `critical`) CERTIFYING_ATTEMPTS calls, as it
+passes only when that many all pass (voice_results). write_suite gives such a scenario its own
+`attempts` in its file, which the bundled CLI takes per scenario under the run's --attempts (the
+most any scenario gets). An edited suite plays what its files say: every scenario --attempts
+times, once without it."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing_harness import voice_extras, voice_golden, voice_only, voice_scenarios, voice_state
+from testing_harness import (
+    voice_experience,
+    voice_extras,
+    voice_golden,
+    voice_only,
+    voice_scenarios,
+    voice_state,
+)
 from testing_harness.project import Project
 from testing_harness.scenarios import Scenario
 from testing_harness.voice_cli import VoiceRefused
@@ -51,6 +65,16 @@ class Planned:
         default=None, repr=False, compare=False
     )
     offered: tuple[dict, ...] = ()  # the suite's optional extras this run leaves out, in order
+    counts: Mapping[str, int] = field(default_factory=dict)  # calls by id, where not `attempts`
+
+    def count_of(self, scenario: str) -> int:
+        """The calls planned for the voice scenario `scenario`."""
+        return self.counts.get(scenario, self.attempts)
+
+    @property
+    def most(self) -> int:
+        """The most calls any scenario of the plan gets: the run's --attempts to the bundled CLI."""
+        return max((self.count_of(s["id"]) for s in self.scenarios), default=self.attempts)
 
 
 def voice_dir(workspace: Path, ava: str) -> Path:
@@ -95,14 +119,16 @@ def planned(
     *,
     workspace: Path,
     only: Sequence[str] | None,
-    attempts: int,
+    attempts: int | None,
     also: Sequence[str] | None = None,
     need_line: bool = True,
 ) -> Planned:
     """What a run would play: what `only` names, else every scenario but the optional extras,
-    then the optional extras `also` names. Reads the project and the voice folder; writes
-    nothing. Refused while voice testing is not on for the AVA in `org`, unless `need_line` is
-    False (voice-estimate and voice-calibrate, which place no call)."""
+    then the optional extras `also` names, each `attempts` times (None: once, and a critical one
+    CERTIFYING_ATTEMPTS times, the module's docstring says how). Reads the project and the voice
+    folder; writes nothing. Refused while voice testing is not on for the AVA in `org`, unless
+    `need_line` is False (voice-estimate and voice-calibrate, which place no call)."""
+    given, attempts = attempts is not None, attempts if attempts is not None else 1
     _check_attempts(attempts)
     voice_only.required(project, ava, org)  # the AVA you named: its test set is played for it
     if need_line and voice_state.enabled(project, ava, org) is None:
@@ -122,10 +148,17 @@ def planned(
         generated = written
         scenarios = list(generated[1])
     chosen = tuple(_chosen(scenarios, only, ava, also))
-    calls = tuple(s["id"] for s in chosen for _ in range(attempts))
+    counts = {} if given or edited else _critical_counts(chosen, goldens(ava, workspace))
+    calls = tuple(s["id"] for s in chosen for _ in range(counts.get(s["id"], attempts)))
     played = {s["id"] for s in chosen}
     offered = tuple(s for s in scenarios if voice_extras.is_optional(s) and s["id"] not in played)
-    return Planned(chosen, calls, attempts, edited, version, generated, offered)
+    return Planned(chosen, calls, attempts, edited, version, generated, offered, counts)
+
+
+def _critical_counts(chosen: Sequence[dict], held: Mapping[str, Scenario]) -> dict[str, int]:
+    """CERTIFYING_ATTEMPTS calls for each chosen scenario whose golden scenario is critical."""
+    critical = voice_experience.critical_ids(chosen, held)
+    return dict.fromkeys(critical, voice_experience.CERTIFYING_ATTEMPTS)
 
 
 def _check_attempts(attempts: object) -> None:
@@ -293,6 +326,10 @@ def write_suite(plan: Planned, ava: str, *, workspace: Path, max_call_seconds: i
     if plan.generated is None:
         raise ValueError("a plan of a suite written from the test set carries that suite")
     text, uats, suite_file = plan.generated
+    uats = tuple(
+        {**uat, "attempts": plan.counts[uat["id"]]} if uat["id"] in plan.counts else uat
+        for uat in uats
+    )
     ids = [uat["id"] for uat in uats]
     (folder / UATS).mkdir(parents=True, exist_ok=True)
     (folder / RULES).write_text(text, encoding="utf-8")

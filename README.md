@@ -204,14 +204,12 @@ never by the judge. Leave them out and nothing changes:
 - `"firstReplyActs": true` on a scenario: the AVA's first reply acts on what the caller first
   says (it uses a tool, answers, or asks for what the request needs), not only a greeting.
 - `"critical": true` on a scenario marks an emergency or a guardrail. It passes only when 3 of 3
-  of its calls pass (every call, when there are more): played fewer times, it reads incomplete
-  and says why. A voice test never places more calls for it on its own: the result says how
-  many of its calls passed and whether all did, and `voice-estimate` and `voice-test` say when
-  it was played fewer than three times. Ask
-  for three with `--attempts 3` (every scenario played three times), or play it alone with
-  `--only <its id> --attempts 3`: each attempt is one more paid call, and the estimate and the
-  cap count every one before any call is placed. An SMS round plays it three times unless
-  `--attempts` says otherwise, and it passes only when all three do.
+  of its calls pass (every call, when there are more). A voice test plays it three times by
+  default and every other scenario once; `voice-estimate` says which scenarios get three calls,
+  and the estimate and the cap count every call before any is placed. `--attempts N` plays every
+  scenario N times, a critical one too: played fewer than three times, it reads incomplete and
+  says why. An SMS round works the same way. A voice suite edited by hand plays what its files
+  say, each scenario once without `--attempts`.
 
 ### Language
 

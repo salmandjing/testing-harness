@@ -202,8 +202,9 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
         voice.add_argument(
             "--attempts",
             type=_attempts,
-            default=1,
-            help="each scenario this many times, 1 to 5 (default: 1)",
+            default=None,
+            help="each scenario this many times, 1 to 5 (default: once, and a critical scenario "
+            "three times)",
         )
     # Not required=True, and read as typed: voice-test refuses without it, or in another form than
     # a plain decimal amount, and says why (voice_test.cap_from). It has no default.

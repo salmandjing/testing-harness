@@ -22,6 +22,7 @@ judges a named call again. Modules return lines; only cli_voice.py prints."""
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -184,12 +185,14 @@ def _played(held: Left, folder: Path) -> Planned:
         attempts = max(numbers, default=1)
     plan = voice_rounds.read(held.dir / voice_rounds.PLAN) or {}
     version = voice_rounds.text(found.get("version")) or voice_rounds.text(plan.get("ava_version"))
+    calls = tuple(str(s.get("uat_id")) for s in slots)
     return Planned(
         scenarios=tuple(_scenario(folder, uat_id) for uat_id in ids),
-        calls=tuple(str(s.get("uat_id")) for s in slots),
+        calls=calls,
         attempts=attempts,
         edited=found.get("setEdited") is True,
         version=version or "",
+        counts=dict(Counter(calls)),  # each scenario's calls as the round placed them
     )
 
 

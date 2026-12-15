@@ -437,7 +437,7 @@ def _scenario(
         "golden": text(source.get("ref")),
         "title": scenario.get("title"),
         "extra": bool(source.get("extra")),
-        "attempts": len(slots) or plan.attempts,
+        "attempts": len(slots) or plan.count_of(str(scenario["id"])),
         "passed": passes,
         "status": status,
         "judgedOnly": status == FAIL and bool(failed) and all(c["judgedOnly"] for c in failed),

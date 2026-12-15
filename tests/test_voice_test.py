@@ -1067,14 +1067,10 @@ def test_a_cap_the_fresh_worst_case_no_longer_fits_stops_before_any_call(
 def test_cut_to_the_cap_a_critical_scenario_is_kept_first(
     tmp_path, folder, root, monkeypatch, capsys
 ):
-    # Arrange: UAT-03 is critical; 0.60 USD covers two calls
-    from voice_kit import GOLDEN
-
-    golden = json.loads(json.dumps(GOLDEN))
-    golden["scenarios"][2]["critical"] = True
-    project = _voice_project(folder, golden=golden)
+    # Arrange: UAT-03 is critical, played once here; 0.60 USD covers two calls
+    project = _voice_project(folder, golden=_with_critical())
     fake = _run_fake(folder)
-    argv = (*TEST, "--max-usd", "0.60", "--fit-to-cap")
+    argv = (*TEST, "--max-usd", "0.60", "--fit-to-cap", "--attempts", "1")
 
     # Act
     _voice(monkeypatch, tmp_path, folder, root, fake, *argv, project=project)
@@ -1083,6 +1079,67 @@ def test_cut_to_the_cap_a_critical_scenario_is_kept_first(
     [planned] = fake.args_of(MAIN, "round-plan")
     assert _arg(planned, "--only") == "UAT-01,UAT-03"
     assert _record(folder).evidence["dropped"] == ["UAT-02", "UAT-901", "UAT-902"]
+
+
+def _with_critical() -> dict:
+    """The kit's test set with its third scenario (UAT-03) critical."""
+    from voice_kit import GOLDEN
+
+    golden = json.loads(json.dumps(GOLDEN))
+    golden["scenarios"][2]["critical"] = True
+    return golden
+
+
+def test_a_default_run_plays_a_critical_scenario_three_times_and_the_rest_once(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange
+    project = _voice_project(folder, golden=_with_critical())
+    fake = _run_fake(folder)
+
+    # Act
+    code = _voice(monkeypatch, tmp_path, folder, root, fake, *TEST, "--max-usd", "3.00",
+                  project=project)  # fmt: skip
+
+    # Assert: UAT-03's file carries its three calls; round-plan takes the most any scenario gets
+    assert code in (0, 1), _out(capsys)
+    [planned] = fake.args_of(MAIN, "round-plan")
+    assert _arg(planned, "--attempts") == "3"
+    uats = voice_plan.voice_dir(folder / "voice", "orders") / "uats"
+    assert json.loads((uats / "UAT-03.json").read_text())["attempts"] == 3
+    assert "attempts" not in json.loads((uats / "UAT-01.json").read_text())
+    played = {s["id"]: s["attempts"] for s in _record(folder).evidence["scenarios"]}
+    assert (played["UAT-03"], played["UAT-01"]) == (3, 1)
+    assert "certifies at 3" not in _out(capsys)
+
+
+def test_attempts_given_play_every_scenario_that_many_times_a_critical_one_too(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    project = _voice_project(folder, golden=_with_critical())
+    fake = _run_fake(folder)
+    argv = (*TEST, "--max-usd", "3.00", "--attempts", "1")
+    _voice(monkeypatch, tmp_path, folder, root, fake, *argv, project=project)
+    [planned] = fake.args_of(MAIN, "round-plan")
+    assert _arg(planned, "--attempts") == "1"
+    played = {s["id"]: s["attempts"] for s in _record(folder).evidence["scenarios"]}
+    assert played["UAT-03"] == 1
+    assert "a critical scenario certifies at 3 attempts" in _out(capsys)
+
+
+def test_the_estimate_says_which_scenario_plays_three_times_and_why(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    project = _voice_project(folder, golden=_with_critical())
+    code = _voice(monkeypatch, tmp_path, folder, root, _run_fake(folder), *ESTIMATE,
+                  project=project)  # fmt: skip
+    assert code == 0
+    said = _out(capsys)
+    assert (
+        "5 scenarios = 7 calls: each once, and the critical scenario UAT-03 3 times, as a "
+        "critical scenario passes only when 3 of 3 calls pass (--attempts N plays every scenario "
+        "N times)"
+    ) in said
 
 
 def test_the_estimate_runs_before_voice_enable_and_says_the_line_is_not_on(

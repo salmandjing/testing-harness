@@ -228,8 +228,11 @@ schema for the next line. The same goes for new start values on a template line.
    than English only the quiet one, and no optional extras: their lines are English). Its "Spent on voice
    tests ... so far" line is what earlier runs cost: read it back as printed, and never take it
    for the estimate or a cap.
-   - `--attempts 3` plays each scenario three times (the two-of-three rule) at three times the
-     calls. `--only <ids>` plays fewer scenarios. Offer either only when they ask about cost,
+   - Without `--attempts`, a critical scenario plays three times (it passes only at 3 of 3) and
+     every other scenario once; the estimate's calls line names them. `--attempts 3` plays every
+     scenario three times (the two-of-three rule) at three times the calls; `--attempts 1`
+     plays a critical one once too, and it then reads incomplete. `--only <ids>` plays fewer
+     scenarios. Offer either only when they ask about cost,
      certainty or a subset, then run the estimate again with it so the figures match the run.
    - **Optional extras** the estimate lists as left out are each one more paid call. Add one
      only when they ask for it by its name or id, with `--also <id>`, then estimate again.

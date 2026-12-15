@@ -136,7 +136,7 @@ def estimate_lines(
     *,
     workspace: Path,
     only: Sequence[str] | None,
-    attempts: int,
+    attempts: int | None,
     today: date,
     also: Sequence[str] | None = None,
 ) -> list[str]:
@@ -157,14 +157,12 @@ def estimate_lines(
     lines += [_planned_line(scenario) for scenario in plan.scenarios]
     if plan.edited:
         lines.append("  edited by hand: the voice files on disk are played as they are")
-    scenarios, calls = _count(len(plan.scenarios), "scenario"), _count(len(plan.calls), "call")
-    lines.append(f"{scenarios} x {_count(attempts, 'attempt')} = {calls}")
+    lines.append(_calls_line(plan))
     lines += _offered_lines(plan)
     lines += [*guess.lines, *([stale] if stale else []), BYOC_MINUTES, FIGURES]
     lines.append(voice_spent.project_line(project, today, ava=ava, org=org))
     lines += voice_unrecorded.said(project, ava, workspace)
-    goldens = voice_plan.goldens(ava, workspace)
-    fewer = voice_experience.fewer_attempts_line(plan.scenarios, goldens, attempts)
+    fewer = _fewer_line(plan, voice_plan.goldens(ava, workspace))
     lines += [fewer] if fewer else []
     if line_off:
         lines.append(
@@ -174,7 +172,7 @@ def estimate_lines(
     command = f"voice-test --ava {ava} --org {org} --max-usd <cap>"
     command += f" --only {','.join(only)}" if only else ""
     command += f" --also {','.join(also)}" if also else ""
-    command += f" --attempts {attempts}" if attempts != 1 else ""
+    command += f" --attempts {attempts}" if attempts is not None else ""
     return [*lines, command, CAP_MEANS]
 
 
@@ -256,17 +254,17 @@ def _fit(
     if len(kept_calls) == len(plan.calls):
         return every, []
     worst = voice_cost.worst_call_usd(past, prices)
-    whole = len(kept_calls) // plan.attempts
-    if whole == 0:
-        one = plan.attempts * worst
-        raise VoiceRefused(
-            f"--max-usd {cap:.2f} USD does not cover one scenario's calls at their worst case "
-            f"({_up(one)} USD for {_count(plan.attempts, 'call')}): raise it to at least "
-            f"{_up(one)} USD (voice-estimate shows the figures)"
-        )
     held = set(critical)
     first = [sid for sid in every if sid in held] + [sid for sid in every if sid not in held]
-    chosen = set(first[:whole])
+    chosen = set(_fitting(first, plan, len(kept_calls)))
+    if not chosen:
+        calls = plan.count_of(first[0])
+        one = calls * worst
+        raise VoiceRefused(
+            f"--max-usd {cap:.2f} USD does not cover one scenario's calls at their worst case "
+            f"({_up(one)} USD for {_count(calls, 'call')}): raise it to at least "
+            f"{_up(one)} USD (voice-estimate shows the figures)"
+        )
     kept = [sid for sid in every if sid in chosen]
     if to_cap:
         return kept, [sid for sid in every if sid not in chosen]
@@ -279,6 +277,40 @@ def _fit(
         + (" (critical scenarios kept first)" if held & set(every) else "")
         + ", and --fit-to-cap plays that cut"
     )
+
+
+def _calls_line(plan: Planned) -> str:
+    """How many calls the plan places: scenarios x attempts, or, when a critical scenario gets
+    more than the rest, which ones and how many."""
+    scenarios, calls = _count(len(plan.scenarios), "scenario"), _count(len(plan.calls), "call")
+    more = [sid for sid in (s["id"] for s in plan.scenarios) if plan.count_of(sid) != plan.attempts]
+    if not more:
+        return f"{scenarios} x {_count(plan.attempts, 'attempt')} = {calls}"
+    times = plan.count_of(more[0])
+    return (
+        f"{scenarios} = {calls}: each once, and the critical scenario{'s' if len(more) > 1 else ''}"
+        f" {', '.join(more)} {times} times, as a critical scenario passes only when {times} of "
+        f"{times} calls pass (--attempts N plays every scenario N times)"
+    )
+
+
+def _fewer_line(plan: Planned, goldens: dict) -> str | None:
+    """The line saying a critical scenario is played fewer times than it needs, if one is."""
+    critical = voice_experience.critical_ids(plan.scenarios, goldens)
+    fewest = min((plan.count_of(sid) for sid in critical), default=plan.attempts)
+    return voice_experience.fewer_attempts_line(plan.scenarios, goldens, fewest)
+
+
+def _fitting(first: list[str], plan: Planned, calls: int) -> list[str]:
+    """The longest run of `first` (the scenarios in the order they are kept) whose calls, each
+    scenario's whole, add up to no more than `calls`."""
+    kept, used = [], 0
+    for sid in first:
+        used += plan.count_of(sid)
+        if used > calls:
+            break
+        kept.append(sid)
+    return kept
 
 
 def _validated(cli: VoiceRunner, ava: str) -> None:
@@ -309,7 +341,7 @@ def _round_planned(cli, ava: str, plan: Planned, kept: list[str], folder: Path, 
     within the call length limit, dialling the caller the price file prices."""
     answer = cli.run(
         MAIN, "round-plan", "--slug", ava, "--ava-version", plan.version, "--purpose",
-        "iteration", "--only", ",".join(kept), "--attempts", str(plan.attempts),
+        "iteration", "--only", ",".join(kept), "--attempts", str(plan.most),
     )  # fmt: skip
     round_id = answer.get("round")
     if answer.get("ok") is not True or not isinstance(round_id, str):
@@ -317,14 +349,14 @@ def _round_planned(cli, ava: str, plan: Planned, kept: list[str], folder: Path, 
     if not _ROUND_ID.fullmatch(round_id):
         raise VoiceRefused(f"round-plan named round {round_id!r}, not one like R01")
     round_dir = folder / voice_plan.ROUNDS / round_id
-    _check_slots(round_dir, kept, plan.attempts)
+    _check_slots(round_dir, kept, plan)
     _check_round(round_dir, prices["callSecondsLimit"], prices["callerModel"])
     return round_id
 
 
-def _check_slots(round_dir: Path, kept: list[str], attempts: int) -> None:
+def _check_slots(round_dir: Path, kept: list[str], plan: Planned) -> None:
     """Refuse a round that plans no call, or a call the cut to the cap did not keep."""
-    covered = {f"{scenario}-A{n}" for scenario in kept for n in range(1, attempts + 1)}
+    covered = {f"{sid}-A{n}" for sid in kept for n in range(1, plan.count_of(sid) + 1)}
     slots = [s["slot_id"] for s in voice_rounds.round_slots(round_dir)]
     if not slots:
         raise VoiceRefused("round-plan planned no call, so nothing was dialled.")
@@ -402,7 +434,7 @@ def run(
     workspace: Path,
     max_usd: float | None,
     only: Sequence[str] | None,
-    attempts: int,
+    attempts: int | None,
     at: str,
     today: date,
     teller: Teller = QUIET,
@@ -426,7 +458,7 @@ def run(
     this = voice_spend.Round(
         cli, ava, folder, round_id, float(max_usd), prices, tuple(past), teller
     )
-    spent = voice_spend.spend(this, len(kept) * plan.attempts)
+    spent = voice_spend.spend(this, sum(plan.count_of(sid) for sid in kept))
     kept_calls = [scenario for scenario in plan.calls if scenario in kept]
     # The calls are judged: each recording gets a copy the report plays, and nothing in that step
     # can keep this paid run's record from being appended.
@@ -463,7 +495,7 @@ def run(
     spent = spent_so_far(after, today, ava, session.org, notes)  # this run included
     result, *rest = voice_results.lines(evidence, "pass" if passed else "fail", recorded[1], spent)
     unsaid = [f"  recordings were not copied{unmade}; the originals are in {recorded[0]}"]
-    fewer = voice_experience.fewer_attempts_line(plan.scenarios, goldens, plan.attempts)
+    fewer = _fewer_line(plan, goldens)
     return after, [
         result,
         *[f"  {note}" for note in notes],
