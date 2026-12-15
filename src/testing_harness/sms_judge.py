@@ -290,10 +290,22 @@ def _result_problems(given: object) -> list[str]:
 # --- the quotes at their turns ---------------------------------------------------------------
 
 
-def quote_problems(answer: Mapping, turns: Sequence[Mapping]) -> list[str]:
+def code_failed(checks: Sequence[Check], findings: Sequence[TextFinding]) -> frozenset[str]:
+    """The results code already fails, whatever the judge says (_forces): Tools on a failed tool
+    or hand-off check, Answer on any other failed check, Tone on a text finding."""
+    forced = _forces(checks, findings, ())
+    return frozenset(name for name, why in forced.items() if why)
+
+
+def quote_problems(
+    answer: Mapping, turns: Sequence[Mapping], decided: frozenset[str] = frozenset()
+) -> list[str]:
     """Each fail (a sentence's or a result's) in a well-formed answer whose quote is not in what
     the AVA wrote at the turn it gives, said for the judge to fix; an empty list when none. An
-    answer without customerOk (from before turns were asked) is held only to the turns it gives."""
+    answer without customerOk (from before turns were asked) is held only to the turns it gives.
+    A result code already fails (`decided`, code_failed) needs no quote: its fail stands on the
+    check, and a fail for something that never happened (a tool never called, no hand-off) has
+    no turn to quote (13 of 24 answers were refused for that on 2026-12-14)."""
     strict = "customerOk" in answer
     found = []
     for item in answer.get("sentences") or []:
@@ -301,7 +313,7 @@ def quote_problems(answer: Mapping, turns: Sequence[Mapping]) -> list[str]:
             found += _at_turn(item, f"{item.get('id')} fails", turns, strict=strict)
     for name in RESULTS:
         item = answer["results"][name]
-        if item.get("verdict") == FAIL:
+        if item.get("verdict") == FAIL and name not in decided:
             found += _at_turn(item, f"{name} fails", turns, strict=strict)
     return found
 

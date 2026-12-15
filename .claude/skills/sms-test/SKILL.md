@@ -273,12 +273,20 @@ customers. A no ends here, and nothing is set up.
    - **Code decides first.** A failed tool or hand-off check fails Tools; any other failed check
      fails Answer (a price the tool returned but the AVA said wrong included); a text finding
      fails Tone. The judge never overrules what was checked. Any failed result fails the
-     conversation, and each fail quotes the AVA's words at their turn.
+     conversation, and each fail quotes the AVA's words at their turn, except a result code
+     already failed: it stands on the check (a tool never called has no turn to quote).
    - **Tone fails on a reply that does not fit a text**: one worded for a call ("Thanks for
      calling", "Please hold"), with markdown or lists, or too long for a text. Such a finding is
      fixed in the AVA's instructions, not in the message flow.
    - **The greeting first.** The AVA may answer the first text with only its greeting, and the
-     next line is then sent. That alone is not a finding.
+     next line is then sent. That alone is not a finding, except in a scenario whose test set
+     sets `firstReplyActs`: there the first reply must act on the first text, and a greeting
+     alone fails that check.
+   - **Through a voice bot flow, read a scripted round with care.** On 2026-12-14 a scripted
+     round through a voice bot flow ran one reply behind (the first text got only the greeting,
+     and each later line answered the one before), so most of its fails were that shift, not the
+     AVA; the played round on the same flow showed the AVA working. The cause is not established.
+     Until it is, say so beside such a round's results, and offer a played round.
    - **"The customer went off script"**: in a played round, a conversation where the customer
      did not keep to its brief is the customer's fault, never the AVA's: say so, and offer to
      play that scenario again (`--only`, a new round with its own question).

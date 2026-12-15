@@ -24,7 +24,7 @@ from pathlib import Path
 
 from testing_harness import sms_files, sms_round
 from testing_harness.sms_checks import Check, TextFinding
-from testing_harness.sms_judge import problems, quote_problems, verdict_of
+from testing_harness.sms_judge import code_failed, problems, quote_problems, verdict_of
 from testing_harness.sms_judge_prompt import prompt_sha, rules_of, sha
 from testing_harness.sms_state import SmsRefused
 
@@ -68,14 +68,16 @@ def take(
                 + "\nFix it and run sms-verdict again."
             )
         turns = data.get("turns") or []
-        unfound = quote_problems(answer, turns)
+        checks = [Check.from_dict(c) for c in data["checked"]]
+        findings = [TextFinding.from_dict(f) for f in data.get("textFindings") or []]
+        unfound = quote_problems(answer, turns, code_failed(checks, findings))
         if unfound and not accept_unverified:
             raise SmsRefused(_unfound(answer_file, unfound))
         verdict = verdict_of(
             answer,
             scenario_id=scenario,
-            checks=[Check.from_dict(c) for c in data["checked"]],
-            findings=[TextFinding.from_dict(f) for f in data.get("textFindings") or []],
+            checks=checks,
+            findings=findings,
             sentences=sentences,
             turns=turns,
             judged_by=judged_by,

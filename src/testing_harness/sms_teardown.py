@@ -63,6 +63,11 @@ def _theirs(setups: list[Record]) -> dict | None:
 def _conversations(project: Project, ava: str, org: str, first: Record) -> list[str]:
     """The conversation ids the AVA's SMS tests since its first setup here name, latest last,
     MAX_ENDED at most."""
+    return _named(project, ava, org, first)[-MAX_ENDED:]
+
+
+def _named(project: Project, ava: str, org: str, first: Record) -> list[str]:
+    """Every conversation id the AVA's SMS tests since its first setup here name, latest last."""
     ids: list[str] = []
     for record in project.lane_records(ava, org):
         if record.seq <= first.seq or record.stage != SMS_TEST_STAGE:
@@ -71,7 +76,7 @@ def _conversations(project: Project, ava: str, org: str, first: Record) -> list[
             cid = held.get("conversationId") if isinstance(held, dict) else None
             if cid and cid not in ids:
                 ids.append(str(cid))
-    return ids[-MAX_ENDED:]
+    return ids
 
 
 def _live_integrations(session: Session) -> dict[str, dict]:
@@ -100,11 +105,12 @@ def listing(project: Project, session: Session, *, ava: str | None = None) -> li
     for key, setups in targets.items():
         objects = _objects(setups)
         lines.append(f"SMS testing objects of {key} in {org}:")
-        talks = _conversations(project, key, org, setups[0])
-        if talks and INTEGRATION in objects and objects[INTEGRATION]["id"] in live:
+        named = _named(project, key, org, setups[0])
+        if named and INTEGRATION in objects and objects[INTEGRATION]["id"] in live:
+            some = f"the latest {MAX_ENDED} of " if len(named) > MAX_ENDED else ""
             lines.append(
-                f"  would end first: any still open of the {_count(len(talks), 'conversation')} "
-                "its SMS tests name"
+                f"  would end first: any still open of {some}the "
+                f"{_count(len(named), 'conversation')} its SMS tests name"
             )
         for kind, held in objects.items():
             there = held["id"] in live if kind == INTEGRATION else _live_flow(session, held["id"])

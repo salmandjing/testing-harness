@@ -398,3 +398,20 @@ def test_sms_verdict_says_a_customer_off_script_and_never_blames_the_ava(tmp_pat
     lines = _take(folder, answer, tmp_path)
     assert "not judged" in lines[0]
     assert "the customer went off script: it gave away the time" in "\n".join(lines)
+
+
+def test_a_result_code_already_failed_needs_no_turn_or_quote():
+    # Arrange: the tool was never called (a failed tool check); the judge fails Tools, with
+    # nothing to quote, since nothing happened
+    from testing_harness.sms_checks import FAIL, Check
+
+    never = Check(1, "s.1", "calls_tool", FAIL, "Lookup was never called")
+    results = _results(tools={"verdict": "fail", "turn": None, "quote": "", "why": "never"})
+
+    # Act
+    decided = sms_judge.code_failed([never], [])
+
+    # Assert: refused without the check, kept with it
+    assert decided == {"tools"}
+    assert quote_problems(_answer(results=results), TURNS) != []
+    assert quote_problems(_answer(results=results), TURNS, decided) == []

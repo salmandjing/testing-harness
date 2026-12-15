@@ -182,3 +182,12 @@ def test_an_org_that_cannot_be_read_leaves_everything_and_deletes_nothing(tmp_pa
     assert [i["kind"] for i in record.evidence["left"]] == ["integration", "flow"]
     assert all("could not be read" in i["why"] for i in record.evidence["left"])
     assert org.writes() == []
+
+
+def test_the_listing_says_when_it_would_end_only_the_latest_of_the_conversations(tmp_path):
+    org = FakeSmsOrg()
+    org_set_up(org)
+    project = _tested(set_up(_project()), *[f"conv-{n}" for n in range(30)])
+    text = "\n".join(sms_teardown.listing(project, session(org, tmp_path)))
+    latest = sms_teardown.MAX_ENDED
+    assert f"any still open of the latest {latest} of the 30 conversations" in text
