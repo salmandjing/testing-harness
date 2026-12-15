@@ -50,6 +50,7 @@ COMMANDS = {
     "voice-estimate": ("voice-estimate", *ON),
     "voice-test": ("voice-test", *ON, "--max-usd", "3"),
     "voice-judge": ("voice-judge", *ON, "--round", "R01", "--max-usd", "1"),
+    "voice-calibrate": ("voice-calibrate", *ON, "--max-usd", "1"),
     "voice-report": ("voice-report", *ON),
     "voice-cleanup": ("voice-cleanup", "--org", "test"),
     "voice-cleanup --confirm-delete": ("voice-cleanup", "--org", "test", "--confirm-delete"),
@@ -94,7 +95,7 @@ def _refused(monkeypatch, tmp_path, folder, root, project, argv, capsys, org=Non
 # --- the commands there are ---------------------------------------------------------------------
 
 
-def test_the_feature_brings_exactly_the_nine_voice_commands_each_with_its_ava_and_org():
+def test_the_feature_brings_exactly_the_ten_voice_commands_each_with_its_ava_and_org():
     top, table = cli.parser()
 
     assert set(cli_voice.COMMANDS) == {
@@ -105,6 +106,7 @@ def test_the_feature_brings_exactly_the_nine_voice_commands_each_with_its_ava_an
         "voice-estimate",
         "voice-test",
         "voice-judge",
+        "voice-calibrate",
         "voice-report",
         "voice-cleanup",
     }
@@ -114,7 +116,7 @@ def test_the_feature_brings_exactly_the_nine_voice_commands_each_with_its_ava_an
         assert args.org == "test" and hasattr(args, "ava")
 
 
-@pytest.mark.parametrize("command", ["voice-test", "voice-judge"])
+@pytest.mark.parametrize("command", ["voice-test", "voice-judge", "voice-calibrate"])
 def test_a_cap_has_no_default(command):
     top, _ = cli.parser()
     extra = ("--round", "R01") if command == "voice-judge" else ()

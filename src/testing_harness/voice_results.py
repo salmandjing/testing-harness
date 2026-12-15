@@ -129,6 +129,8 @@ def _count(n: int, noun: str) -> str:
 
 
 FAILED, OPEN, NOTED = "failed", "open", "noted"  # how an assertion finding counts
+# A call's result as a scenario's `outcomes` gives it: passed, failed, or neither yet.
+_OUTCOME = {True: "pass", False: "fail", None: "open"}
 
 
 def _assertion_findings(
@@ -279,6 +281,7 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
         "unchecked": [f"{words} ({where})" for words in unchecked],
         "decided": {aid: one.why for aid, one in decided.items() if one.why},
         "judgedBy": voice_quotes.judged_by(judge),
+        "failedIds": [found.split(" ", 1)[0] for found, weight in asserted if weight == FAILED],
         "heldBack": held_back,
         "checkFailed": bool(lost_on),
         "untried": untried is not None,
@@ -425,6 +428,10 @@ def _scenario(
         "scores": [{"attempt": n, **call["scores"]} for n, call in calls if call["scores"]],
         "judge": voice_quotes.judge_stamp(round_dir, placed_slots),
         "judgedBy": [{"attempt": n, **call["judgedBy"]} for n, call in calls if call["judgedBy"]],
+        "outcomes": [
+            {"attempt": n, "result": _OUTCOME[call["outcome"]], "failed": call["failedIds"]}
+            for n, call in calls
+        ],
         "unverified": [said for call in mine for said in [*call["unverified"], *call["unchecked"]]],
         "heldBack": [n for n, call in calls if call["heldBack"]],
         **_decided(calls),

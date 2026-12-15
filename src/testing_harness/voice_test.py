@@ -144,10 +144,14 @@ def estimate_lines(
     """The plan and what it would cost, with the optional extras it leaves out, then what voice
     tests have cost in the project so far (voice_spent: every AVA and org), and each round of the
     AVA's with calls and no record, which no figure counts (voice_unrecorded). Reads only; no org,
-    no OpenAI, no file written."""
+    no OpenAI, no file written. It runs before voice-enable too: a plan needs the AVA named
+    (voice-target) and its test set, not the test line, so the cost is known before anything is
+    made in the org."""
     plan = voice_plan.planned(
-        project, ava, org, workspace=workspace, only=only, attempts=attempts, also=also
-    )
+        project, ava, org, workspace=workspace, only=only, attempts=attempts, also=also,
+        need_line=False,
+    )  # fmt: skip
+    line_off = voice_state.enabled(project, ava, org) is None
     prices, stale = voice_cost.prices(today)
     guess = voice_cost.estimate(list(plan.calls), voice_plan.history(workspace, ava), prices)
     lines = [f"Voice test plan for {ava} in {org}, version {plan.version}:"]
@@ -163,6 +167,11 @@ def estimate_lines(
     goldens = voice_plan.goldens(ava, workspace)
     fewer = voice_experience.fewer_attempts_line(plan.scenarios, goldens, attempts)
     lines += [fewer] if fewer else []
+    if line_off:
+        lines.append(
+            f"Voice testing is not on for {ava} in {org} yet: voice-enable --ava {ava} --org {org} "
+            "scans what it needs, and with --confirm-apply turns it on. Nothing here needs it."
+        )
     command = f"voice-test --ava {ava} --org {org} --max-usd <cap>"
     command += f" --only {','.join(only)}" if only else ""
     command += f" --also {','.join(also)}" if also else ""

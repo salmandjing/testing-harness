@@ -404,6 +404,25 @@ def judge_again(run: Round) -> Spent:
     return _spent(progress)
 
 
+def judge_only(run: Round) -> Spent:
+    """voice-calibrate's paid part: the round's calls with no judge file judged under the cap,
+    then judge-lint and score, which spend nothing and write only the round folder. Never
+    round-persist, which saves each call's scores on its conversation in the org: a calibration
+    copy's calls were judged before, and are judged again only to be compared. As spend, nothing
+    is raised."""
+    progress = _Progress(step="round-judge")
+    try:
+        before = set(voice_rounds.judged(run.dir))
+        progress.stop(_judge(run, progress))
+        if set(voice_rounds.judged(run.dir)) - before:
+            run.teller.say(voice_progress.CLOSING)
+            for command in ("judge-lint", "score"):
+                progress.stop(_closing(run, progress, command))
+    except KeyboardInterrupt:
+        _interrupted(progress)
+    return _spent(progress)
+
+
 def _interrupted(progress: _Progress) -> None:
     """An interrupt as the run's reason, after the reason it already had."""
     why = f"interrupted during {progress.step}"

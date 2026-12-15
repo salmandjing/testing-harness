@@ -90,13 +90,15 @@ def planned(
     only: Sequence[str] | None,
     attempts: int,
     also: Sequence[str] | None = None,
+    need_line: bool = True,
 ) -> Planned:
     """What a run would play: what `only` names, else every scenario but the optional extras,
     then the optional extras `also` names. Reads the project and the voice folder; writes
-    nothing."""
+    nothing. Refused while voice testing is not on for the AVA in `org`, unless `need_line` is
+    False (voice-estimate and voice-calibrate, which place no call)."""
     _check_attempts(attempts)
     voice_only.required(project, ava, org)  # the AVA you named: its test set is played for it
-    if voice_state.enabled(project, ava, org) is None:
+    if need_line and voice_state.enabled(project, ava, org) is None:
         raise VoiceRefused(
             f"voice testing is not on for {ava} in {org}: voice-enable --ava {ava} --org {org} "
             "scans what it needs, and with --confirm-apply turns it on"

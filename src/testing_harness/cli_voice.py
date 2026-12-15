@@ -14,6 +14,8 @@ order you run them:
     voice-test      the calls and their judging, under --max-usd
     voice-judge     judge the calls a round left unjudged, under --max-usd (no call placed)
     voice-report    one test as a single HTML file, each call's recording inside it
+    voice-calibrate judge the calibration set's recorded calls again, under --max-usd, and
+                    compare with their right answers (no call placed, nothing written to the org)
     voice-cleanup   the listing (deletes nothing); with --confirm-delete, removes the test line
                     (--line-only: the line alone, the trunk, number and schema kept for the next)
 
@@ -36,6 +38,7 @@ from pathlib import Path
 
 from testing_harness import (
     days,
+    voice_calibrate,
     voice_cli,
     voice_golden,
     voice_inputs,
@@ -223,6 +226,16 @@ def register(commands: argparse._SubParsersAction, common: argparse.ArgumentPars
     # Not required=True, as voice-test's: without it the refusal names the calls left and the most
     # judging them can cost (voice_judge.cap_from).
     judged.add_argument(
+        "--max-usd", metavar="USD", help="the most you agree to spend judging, in USD"
+    )
+    calibrated = commands.add_parser(
+        "voice-calibrate",
+        parents=[common],
+        help="judge the recorded calls of calibration/<ava>.json again and compare with their "
+        "right answers: costs judging only, no call placed, nothing written to the org",
+    )
+    calibrated.add_argument("--ava", required=True, help="the AVA's key in the project")
+    calibrated.add_argument(
         "--max-usd", metavar="USD", help="the most you agree to spend judging, in USD"
     )
     reported = commands.add_parser(
@@ -672,6 +685,36 @@ def _judge(ctx: Context) -> int:
 
 
 @_refusing
+def _calibrate(ctx: Context) -> int:
+    """voice-calibrate: the calibration set judged again under the dollar cap and compared with
+    its right answers (voice_calibrate). Places no call and writes nothing to the org or to the
+    project's records; reads each named call's record in Genesys."""
+    org = _org(ctx)
+    max_usd = voice_test.cap_from(ctx.args.max_usd)
+    workspace, today = _workspace(ctx), _today()
+
+    def work(project: Project) -> Project:
+        session = _session(ctx, org)
+        stamp = ctx.now().replace(":", "").replace("-", "")[:15]
+        lines = voice_calibrate.run(
+            project,
+            ctx.args.ava,
+            session,
+            _runner(ctx, session),
+            root=ROOT,
+            workspace=workspace,
+            max_usd=max_usd,
+            stamp=stamp,
+            today=today,
+            teller=_teller(),
+        )
+        print("\n".join(lines))
+        return project
+
+    return _writing(ctx, org, work, org_write=False)
+
+
+@_refusing
 def _report(ctx: Context) -> int:
     """voice-report: one voice test as a single HTML file, each call's recording inside it. Reads
     the project and its recordings folder; no org, no money."""
@@ -736,6 +779,7 @@ COMMANDS: dict[str, Callable[[Context], int]] = {
     "voice-estimate": _estimate,
     "voice-test": _test,
     "voice-judge": _judge,
+    "voice-calibrate": _calibrate,
     "voice-report": _report,
     "voice-cleanup": _cleanup,
 }
