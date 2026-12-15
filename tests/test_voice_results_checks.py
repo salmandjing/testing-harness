@@ -162,3 +162,29 @@ def test_the_lines_say_which_model_judged_how_many_calls():
     assert voice_results._judges_line(evidence) == [
         "Judged by: small on 2 calls; large on 1 call (a second look)"
     ]
+
+
+def test_a_call_whose_caller_skipped_a_line_is_off_script_and_never_an_ava_result(tmp_path):
+    # Arrange: the caller said its first and last lines and skipped the middle one; the record
+    # shows the tool never called, which would fail the call
+    from voice_kit import ASK, THANKS
+
+    plan, round_dir = _round(tmp_path)
+    path = round_dir / "calls" / "UAT-01-A1.json"
+    call = json.loads(path.read_text())
+    call["transcript"] = [
+        {"speaker": "tester", "text": ASK},
+        {"speaker": "agent", "text": "Sure."},
+        {"speaker": "tester", "text": THANKS},
+    ]
+    path.write_text(json.dumps(call))
+    _kept(round_dir, "UAT-01-A1", ("Hello.", []))
+
+    # Act
+    evidence, _ = _evidence_g(plan, round_dir, _goldens())
+
+    # Assert: neither passed nor failed; the reason comes first, in the script's words
+    first = _scenario(evidence, "UAT-01")
+    assert first["status"] == "incomplete"
+    assert first["findings"][0].startswith("caller off script: the caller never said line 2 ")
+    assert first["outcomes"][0]["result"] == "open"

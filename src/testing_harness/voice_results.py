@@ -60,6 +60,7 @@ from testing_harness import (
     voice_quotes,
     voice_record,
     voice_scores,
+    voice_script,
     voice_timing,
 )
 from testing_harness.voice_audio import AUDIO_PATH
@@ -111,6 +112,8 @@ TEST_LINE = (
 )
 _CONVERSATION = re.compile(r"[\w.-]{1,64}")
 _ESCALATED = re.compile(r"(?i)escalat|transfer|hand.?off")
+# A call whose caller left its script (voice_script): never an AVA result.
+OFF_SCRIPT = "caller off script"
 # The heading of a scenario's fails the call's Genesys timeline does not confirm (voice_quotes),
 # and of the code checks it could not make (voice_experience).
 UNVERIFIED_HEADING = "Not confirmed by the call's Genesys timeline, never a fail on its own"
@@ -238,6 +241,7 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     unverified = voice_quotes.unverified(scenario, judged_left, scored, heard.said)
     failed, unchecked = voice_experience.checks(golden, heard, ctx["greeting"])
     unreliable = _unreliable(judge)
+    off = voice_script.off_script(scenario, call, judge) if judge is not None else []
     asserted = _assertion_findings(
         scenario, judged_left, {u.what for u in unverified}, decided, musts
     )
@@ -249,6 +253,7 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     ]
     open_ = [found for found, weight in asserted if weight == OPEN]
     checked = [
+        *[f"{OFF_SCRIPT}: {why}" for why in off],
         *[found for found, _ in asserted],
         *_gate_findings(scored),
         *_outcome_findings(scored, record),
@@ -259,13 +264,14 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
     judged = voice_scores.findings(scored)
     where = f"conversation {conversation}" if conversation else f"call {slot}"
     made = judge is not None and scored.get("status") in SCORED
-    waiting = open_ or untried or unchecked or scored.get("auto_incomplete") is True
+    waiting = off or open_ or untried or unchecked or scored.get("auto_incomplete") is True
     resolved = None if not made or waiting else not lost_on
     heard = voice_experience.with_checks(heard, resolved, lost_on)
     low = [u for u in unverified if u.reason]
     scores_low = _scores_low(scored, unverified)
-    held_back = made and not lost_on and bool(low) and not scores_low
-    lost = made and (bool(lost_on) or (not waiting and not held_back and scores_low))
+    held_back = made and not off and not lost_on and bool(low) and not scores_low
+    # a call off script is never an AVA result: what it found is shown, never counted
+    lost = made and not off and (bool(lost_on) or (not waiting and not held_back and scores_low))
     passed = made and not lost and not waiting and not held_back
     return {
         "conversation": conversation,
