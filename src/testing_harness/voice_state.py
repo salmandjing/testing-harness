@@ -89,6 +89,15 @@ def enabled(project: Project, ava: str, org: str) -> Record | None:
     return latest
 
 
+def line_speech(project: Project, ava: str, org: str) -> dict | None:
+    """What the AVA's test line in `org` speaks and hears with, as its passing setup kept it
+    (`lineSpeech`, voice_speech.line_speech: a template line's), else None (none on, or a
+    line through your own flows, whose settings are not read)."""
+    setup = enabled(project, ava, org)
+    found = (setup.evidence or {}).get("lineSpeech") if setup is not None else None
+    return dict(found) if isinstance(found, dict) else None
+
+
 def set_up(project: Project, org: str) -> dict[str, list[Record]]:
     """Each AVA's Voice setup records in `org`, pass or fail, since its last passing Voice
     cleanup: the lanes a cleanup there removes. Only AVAs with one; a failed cleanup clears

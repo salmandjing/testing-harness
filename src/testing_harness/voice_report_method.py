@@ -17,7 +17,7 @@ from __future__ import annotations
 import html
 import math
 
-from testing_harness import voice_language, voice_scenarios, voice_scores
+from testing_harness import voice_language, voice_scenarios, voice_scores, voice_speech
 from testing_harness.voice_rounds import amount, obj, text
 
 TITLE = "How it works"
@@ -218,11 +218,26 @@ def _scores(profile: str, bars: dict) -> str:
     return _section("3", "Voice scores", f'{said}<div class="m-scores">{profile}{table}</div>')
 
 
+def _line(evidence: dict) -> str:
+    """What the test line speaks and hears with, as its setup kept it (`lineSpeech`, a template
+    line's), and why that matters; else the general caution (a line through your own flows)."""
+    line = evidence.get("lineSpeech")
+    if not isinstance(line, dict):
+        return (
+            "The test line's voice, greeting and speech settings can differ from your production "
+            "line's, so a finding about how a call sounds may be about the line, not the AVA."
+        )
+    return (
+        f"The test line {voice_speech.said(line)}. A production line set otherwise can hear and "
+        "sound different, so a finding about how a call sounds, or a request the AVA never "
+        "heard, may be about the line, not the AVA."
+    )
+
+
 def _care(evidence: dict, attempts: int | None, number: str) -> str:
     varies = "Models judge and score each call, and their verdicts vary from call to call"
     said = [
-        "The test line's voice, greeting and speech settings can differ from your production "
-        "line's, so a finding about how a call sounds may be about the line, not the AVA.",
+        _line(evidence),
         varies
         + (
             ": one call a scenario is indicative, not a certification."

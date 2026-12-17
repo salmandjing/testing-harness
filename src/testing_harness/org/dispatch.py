@@ -42,6 +42,7 @@ TOOLS: dict[str, Tool] = {
         wiring.list_flows,
         wiring.list_bot_flows,
         wiring.list_call_routes,
+        wiring.list_speech,
         wiring.get_flow_execution,
         wiring.get_execution_settings,
         wiring.get_limits,

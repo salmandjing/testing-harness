@@ -444,6 +444,7 @@ class Org_:
         role: str | None = None,
         tool_inputs: dict | None = None,
         access: dict | Exception | None = None,
+        speech: dict | Exception | None = None,
     ) -> None:
         # what check_voice_access answers: every permission held by default
         self.access = access if access is not None else {
@@ -451,6 +452,13 @@ class Org_:
                             "unstated": []}
         }  # fmt: skip
         self.role = role  # the AVA's role text, which names who callers phone
+        # what list_speech answers: one default engine of each kind, invented; an exception is
+        # raised by the read, as a failing org read is
+        self.speech = speech if speech is not None else {
+            "ttsEngines": [{"name": "Example TTS", "isDefault": True}],
+            "sttEngines": [{"name": "Example STT", "replacedBy": None}],
+            "voices": None,
+        }  # fmt: skip
         self.tool_inputs = dict(tool_inputs or {})  # tool name: the inputs the caller gives it
         self.live, self.tools, self.name, self.calls = live, tools, name, []
         # the org's call routes as list_call_routes answers them ({id, name, numbers}); none
@@ -477,6 +485,10 @@ class Org_:
             if isinstance(self.access, Exception):
                 raise self.access
             return self.access
+        if tool == "list_speech":
+            if isinstance(self.speech, Exception):
+                raise self.speech
+            return self.speech
         if tool == "list_call_routes":
             if isinstance(self.routes, Exception):
                 raise self.routes

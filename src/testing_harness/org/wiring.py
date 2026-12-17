@@ -23,6 +23,7 @@ from testing_harness.org.genesys.flows import LiveFlowApi
 from testing_harness.org.genesys.identity import LiveOrgApi
 from testing_harness.org.genesys.observability import LiveObservabilityApi
 from testing_harness.org.genesys.resources import LiveResourceReadApi
+from testing_harness.org.genesys.speech import LiveSpeechApi
 from testing_harness.org.permissions import grants, table, voice
 from testing_harness.org.tools.call_routes import run_list_call_routes
 from testing_harness.org.tools.calls import (
@@ -45,6 +46,7 @@ from testing_harness.org.tools.reads import (
     run_get_latest_saved_version,
 )
 from testing_harness.org.tools.resources import run_list_resources
+from testing_harness.org.tools.speech import run_list_speech
 from testing_harness.org.tools.whoami import run_whoami
 
 
@@ -317,6 +319,24 @@ async def list_call_routes(number: str | None = None, flowId: str | None = None)
     cfg = load_config()
     async with httpx.AsyncClient(timeout=60.0) as http:
         return await _run_list_call_routes(cfg, http, number=number, flow_id=flowId)
+
+
+async def _run_list_speech(
+    cfg: Config, http: httpx.AsyncClient, *, tts_engine: str | None = None
+) -> dict:
+    api = LiveSpeechApi(client=_build_client(cfg, http))
+    return await run_list_speech(api, tts_engine=tts_engine)
+
+
+async def list_speech(ttsEngine: str | None = None) -> dict:
+    """The org's speech engines: what a flow can speak with and hear callers with. Read-only.
+    Returns {ttsEngines: [{name, isDefault}], sttEngines: [{name, replacedBy}], voices}:
+    replacedBy names the engine Genesys replaced a retired one with; `voices` is the voices of
+    the text-to-speech engine named `ttsEngine` (any case), each {name, displayName, language,
+    gender, isDefault}, or null when none is named or the org has no engine by that name."""
+    cfg = load_config()
+    async with httpx.AsyncClient(timeout=60.0) as http:
+        return await _run_list_speech(cfg, http, tts_engine=ttsEngine)
 
 
 # --- what Genesys recorded: executions, limits, calls ------------------------------------------

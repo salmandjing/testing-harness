@@ -482,7 +482,12 @@ def run(
         why=spent.unjudged,
         goldens=goldens,
     )
-    evidence = {**evidence, "testSet": voice_plan.test_set(workspace, ava)}
+    line = voice_state.line_speech(project, ava, session.org)  # the report says how it spoke
+    evidence = {
+        **evidence,
+        "testSet": voice_plan.test_set(workspace, ava),
+        **({"lineSpeech": line} if line else {}),
+    }
     teller.say(voice_progress.REPORTING)
     ref, made = voice_report.before_record(
         project, ava, session.org, evidence, workspace=workspace, at=at,

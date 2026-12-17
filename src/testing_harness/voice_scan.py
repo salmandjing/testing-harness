@@ -114,8 +114,8 @@ def scan(
         )
     if existing and speech:
         raise VoiceRefused(
-            "--greeting, --tts-engine and --tts-voice set how a template test line speaks: "
-            "through --inbound-flow, your flow's own greeting and voice apply"
+            "--greeting, --tts-engine, --tts-voice, --stt-engine and --barge-in set how a "
+            "template test line speaks: through --inbound-flow, your flow's own apply"
         )
     voice_only.refuse_switch(project, ava, org, existing=existing)
     checks: list[Callable[[], _Check]] = [
@@ -145,7 +145,8 @@ def scan(
             passed, line, found = voice_inputs.check(facts["target"], dict(inputs or {}))
             ready, facts = ready and passed, {**facts, **found}
             lines.append(line)
-            passed, line, found = voice_speech.check(facts["target"], dict(speech or {}))
+            held = dict(speech or {})
+            passed, line, found = voice_speech.check(facts["target"], held, _speech(session, held))
             ready, facts = ready and passed, {**facts, **found}
             lines.append(line)
         # the line's objects a setup of this AVA already made keep their names (voice_only.config)
@@ -158,6 +159,17 @@ def scan(
     lines += _called_by(cli, blockers, line)
     lines += _would_create_existing(project, ava, org, facts.get("orgName"), line)
     return ready, lines, {**facts, "line": line}
+
+
+def _speech(session: Session, speech: dict) -> dict:
+    """The org's speech engines (list_speech), and the named engine's voices, for the template
+    line's names to be checked against before anything is written; {"unread": why} when the
+    org could not be asked (the names then pass as given, and the scan says so)."""
+    args = {"ttsEngine": speech["ttsEngine"]} if speech.get("ttsEngine") else {}
+    try:
+        return session.invoke("list_speech", args)
+    except HarnessError as exc:
+        return {"unread": f"the org's speech engines were not read: {exc}"}
 
 
 def _ask(cli: VoiceRunner, blockers: list[str], skill: str, *args: str) -> tuple[dict, str | None]:

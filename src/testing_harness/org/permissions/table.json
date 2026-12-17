@@ -106,6 +106,24 @@
    ],
    "type": "ANY"
   },
+  "GET /api/v2/integrations/speech/stt/engines": {
+   "permissions": [
+    "integrations:integration:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/integrations/speech/tts/engines": {
+   "permissions": [
+    "integrations:integration:view"
+   ],
+   "type": "ANY"
+  },
+  "GET /api/v2/integrations/speech/tts/engines/{}/voices": {
+   "permissions": [
+    "integrations:integration:view"
+   ],
+   "type": "ANY"
+  },
   "GET /api/v2/knowledge/knowledgebases": {
    "permissions": [
     "knowledge:knowledgebase:view"
@@ -221,6 +239,11 @@
    "GET /api/v2/knowledge/knowledgebases",
    "GET /api/v2/knowledge/settings",
    "GET /api/v2/knowledge/sources"
+  ],
+  "list_speech": [
+   "GET /api/v2/integrations/speech/stt/engines",
+   "GET /api/v2/integrations/speech/tts/engines",
+   "GET /api/v2/integrations/speech/tts/engines/{}/voices"
   ],
   "whoami": [
    "GET /api/v2/organizations/me"

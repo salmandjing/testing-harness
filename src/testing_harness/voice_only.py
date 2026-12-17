@@ -412,6 +412,7 @@ def _template_settings(aimed: dict, speech: dict) -> LineSettings:
         tts_engine=speech.get("ttsEngine"),
         tts_voice=speech.get("ttsVoice"),
         stt_engine=speech.get("sttEngine"),
+        barge_in=speech.get("bargeIn", TEMPLATE.barge_in),
     )
 
 

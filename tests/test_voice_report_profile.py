@@ -174,6 +174,36 @@ def test_without_scores_the_care_section_is_numbered_three():
     assert "Voice scores</h3>" not in said
 
 
+def test_the_care_section_says_what_the_test_line_speaks_and_hears_with():
+    # 2026-12-16: a line that heard only French and kept only the end of what a caller said over
+    # the AVA lost requests, and nothing on the report said how the line was set
+    line = {
+        "language": "fr-CA",
+        "voice": None,
+        "defaultEngine": "Example TTS",
+        "sttEngine": "Deepgram Flux",
+        "bargeIn": False,
+        "greeting": False,
+        "checked": True,
+    }
+
+    said = voice_report_method.dialog({**_evidence(), "lineSpeech": line}, "Orders")
+
+    assert (
+        "The test line hears callers in French (fr-CA) only, with Deepgram Flux; speaks with the "
+        "org&#x27;s default voice (engine Example TTS); callers cannot talk over the AVA "
+        "(barge-in off)."
+    ) in said
+    assert "a request the AVA never heard, may be about the line, not the AVA" in said
+    assert "voice, greeting and speech settings can differ" not in said
+
+
+def test_without_the_line_s_speech_the_care_section_keeps_its_general_caution():
+    said = voice_report_method.dialog(_evidence(), "Orders")
+
+    assert "voice, greeting and speech settings can differ from your production" in said
+
+
 def test_the_sheet_and_its_button_are_named_how_it_works():
     page = _render(_evidence())
 

@@ -56,7 +56,7 @@ def test_a_greeting_the_flow_cannot_carry_is_refused(greeting, said):
 def test_the_scan_says_the_default_line_and_how_to_copy_the_production_one():
     ok, line, facts = voice_speech.check({"language": "en-US"}, {})
 
-    assert ok and facts == {"speech": {}}
+    assert ok and facts["speech"] == {}
     assert "plays nothing before the AVA" in line and "--greeting" in line
     assert "apologies" not in line  # English keeps the template's own
 
@@ -67,9 +67,9 @@ def test_the_scan_names_the_greeting_the_voice_and_the_apologies_language():
     _, line, facts = voice_speech.check({"language": "fr-CA"}, speech)
 
     assert f'plays "{GREETING}" before the AVA' in line
-    assert f"speaks with {ENGINE}, voice {VOICE}" in line
+    assert f"speaks with {ENGINE}, {VOICE}" in line
     assert "its re-prompt apologies are in French (fr-CA)" in line
-    assert facts == {"speech": speech}
+    assert facts["speech"] == speech
 
 
 def test_a_language_with_no_apologies_written_says_they_stay_english():
@@ -118,5 +118,136 @@ def test_the_speech_recognition_engine_reaches_the_line_and_the_scan(tmp_path):
     genesys = _config(tmp_path, "fr-CA", speech)
 
     assert speech == {"sttEngine": "Deepgram Flux"}
-    assert "hears callers with Deepgram Flux" in line
+    assert "hears callers in French (fr-CA) only, with Deepgram Flux" in line
     assert genesys["stt"] == {"engine": "Deepgram Flux"}
+
+
+# --- barge-in, and the names checked against the org (seen 2026-12-17: FDE-Harness 1.26.0) -----
+
+# What list_speech answers for an org (every engine and voice invented).
+ORG = {
+    "ttsEngines": [
+        {"name": "Northwind TTS", "isDefault": True},
+        {"name": ENGINE, "isDefault": False},
+    ],
+    "sttEngines": [
+        {"name": "Northwind STT", "replacedBy": "Deepgram Flux"},
+        {"name": "Deepgram Flux", "replacedBy": None},
+    ],
+    "voices": [
+        {
+            "name": VOICE,
+            "displayName": "Alexandra",
+            "language": "fr-CA",
+            "gender": "female",
+            "isDefault": False,
+        },  # fmt: skip
+        {
+            "name": "Ben - Warm",
+            "displayName": "Ben",
+            "language": "en-US",
+            "gender": "male",
+            "isDefault": True,
+        },  # fmt: skip
+    ],
+}
+
+
+@pytest.mark.parametrize(("given", "held"), [("on", True), ("off", False), (None, None)])
+def test_barge_in_is_kept_as_given_and_left_out_when_not(given, held):
+    speech = voice_speech.parsed(None, None, None, None, given)
+
+    assert speech == ({} if held is None else {"bargeIn": held})
+
+
+def test_barge_in_off_reaches_the_line_and_on_is_the_template_s_default(tmp_path):
+    off = _config(tmp_path, "en-US", voice_speech.parsed(None, None, None, None, "off"))
+    default = _config(tmp_path, "en-US", {})
+
+    assert off["bot_settings"]["enable_barge_in"] is False
+    assert default["bot_settings"]["enable_barge_in"] is True
+
+
+def test_names_the_org_holds_pass_in_any_case_and_the_line_is_said_whole():
+    speech = voice_speech.parsed(None, ENGINE.upper(), "alexandra", "deepgram flux", "off")
+
+    ok, line, facts = voice_speech.check({"language": "fr-CA"}, speech, ORG)
+
+    assert ok, line
+    assert facts["lineSpeech"] == {
+        "language": "fr-CA",
+        "voice": f"{ENGINE.upper()}, alexandra",
+        "defaultEngine": "Northwind TTS",
+        "sttEngine": "deepgram flux",
+        "bargeIn": False,
+        "greeting": False,
+        "checked": True,
+    }
+    assert "hears callers in French (fr-CA) only" in line
+    assert "callers cannot talk over the AVA (barge-in off)" in line
+
+
+def test_without_names_the_line_says_the_org_s_default_voice_and_barge_in_on():
+    ok, line, facts = voice_speech.check({"language": "en-US"}, {}, ORG)
+
+    assert ok
+    assert "speaks with the org's default voice (engine Northwind TTS)" in line
+    assert "callers can talk over the AVA (barge-in on, the template's default" in line
+    assert facts["lineSpeech"]["bargeIn"] is True and facts["lineSpeech"]["voice"] is None
+
+
+def test_an_engine_the_org_lacks_is_refused_naming_what_it_has():
+    speech = voice_speech.parsed(None, "Fabrikam Speech", VOICE)
+
+    ok, line, _ = voice_speech.check({"language": "fr-CA"}, speech, {**ORG, "voices": None})
+
+    assert not ok
+    assert line.startswith('missing: the org has no text-to-speech engine "Fabrikam Speech"')
+    assert f"Northwind TTS, {ENGINE}" in line
+
+
+def test_a_voice_the_engine_lacks_is_refused_naming_its_voices_in_the_line_s_language():
+    speech = voice_speech.parsed(None, ENGINE, "Zoe")
+
+    ok, line, _ = voice_speech.check({"language": "fr-CA"}, speech, ORG)
+
+    assert not ok
+    assert f'{ENGINE} has no voice "Zoe"' in line
+    assert VOICE in line and "Ben - Warm" not in line  # only the line's language
+
+
+def test_a_voice_in_another_language_is_refused():
+    speech = voice_speech.parsed(None, ENGINE, "Ben - Warm")
+
+    ok, line, _ = voice_speech.check({"language": "fr-CA"}, speech, ORG)
+
+    assert not ok and "speaks en-US, not fr-CA" in line
+
+
+def test_a_retired_speech_engine_is_refused_naming_its_replacement():
+    speech = voice_speech.parsed(None, None, None, "Northwind STT")
+
+    ok, line, _ = voice_speech.check({"language": "fr-CA"}, speech, ORG)
+
+    assert not ok
+    assert 'speech engine "Northwind STT" is retired: Genesys replaced it with Deepgram' in line
+
+
+def test_a_speech_engine_the_org_lacks_is_refused_naming_what_it_has():
+    speech = voice_speech.parsed(None, None, None, "Fabrikam Ears")
+
+    ok, line, _ = voice_speech.check({"language": "fr-CA"}, speech, ORG)
+
+    assert not ok and "Northwind STT, Deepgram Flux" in line
+
+
+def test_names_the_org_could_not_be_asked_about_pass_and_say_so():
+    speech = voice_speech.parsed(None, ENGINE, VOICE)
+
+    ok, line, facts = voice_speech.check(
+        {"language": "fr-CA"}, speech, {"unread": "integrations:integration:view is missing"}
+    )
+
+    assert ok
+    assert "not checked against the org (integrations:integration:view is missing)" in line
+    assert facts["lineSpeech"]["checked"] is False and facts["lineSpeech"]["defaultEngine"] is None

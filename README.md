@@ -260,21 +260,31 @@ uv run th ACME-01 voice-target --ava callback --agent-id <id> --direction outbou
 
 ### The line's greeting and voice
 
-The template test line plays nothing before the AVA and speaks with the platform's default voice.
-When your production flow plays a greeting, an introduction or a recording notice first, or
-speaks with another voice (an ElevenLabs one, say), give the line the same:
+The template test line plays nothing before the AVA, speaks with the org's default voice, hears
+callers in the AVA's language only with the platform's default speech engine, and lets callers
+talk over the AVA (barge-in on). When your production flow plays a greeting, an introduction or a
+recording notice first, speaks with another voice (an ElevenLabs one, say), hears callers with
+another engine or has barge-in off, give the line the same:
 
 ```bash
 uv run th ACME-01 voice-enable --ava callback --greeting "Hello, this is Acme's virtual agent." \
   --tts-engine "ElevenLabs V4 TTS" --tts-voice "Alexandra - Conversational and Natural" \
-  --stt-engine "Deepgram Flux"
+  --stt-engine "Deepgram Flux" --barge-in off
 ```
 
 - `--stt-engine` is the speech recognition your production bot flow names for the language (its
   speech-to-text engine); without it the line uses the platform's default.
+- `--barge-in on|off` is whether a caller who speaks over the AVA stops it, as your production bot
+  flow sets it. A line set otherwise than production hears a caller who speaks over the AVA
+  differently, so match it.
 - Copy the engine and voice names from your production flow's settings for the line's language,
   exactly as Architect shows them: an engine is an integration of your org, named by whoever set
-  it up. A name the org does not hold stops the line's setup, which says why.
+  it up. The scan checks each name against the org before anything is written: an engine or voice
+  it does not hold, a voice in another language or a retired speech engine is refused, naming
+  what the org has (it reads them with `integrations:integration:view`; without it the names
+  pass as given, and the scan says so).
+- `voice-enable` says what the line speaks and hears with, and each report's "Read it with
+  care" says it again, so a request the AVA never heard can be told apart from one it mishandled.
 - Why it matters: an AVA told "the call has just played our greeting" never introduces itself on
   a line that plays none, and one that writes voice tags for its production voice
   (`[professional]`) has them read aloud by the default voice. Both are the line, not the AVA.
@@ -283,7 +293,7 @@ uv run th ACME-01 voice-enable --ava callback --greeting "Hello, this is Acme's 
   languages they stay English, and the scan says so.
 - They are built into the test line, like start values: to change them, `voice-cleanup
   --line-only`, then `voice-enable` again. A line through your own flow (`--inbound-flow`) takes
-  neither: its own greeting and voice apply.
+  none of them: its own settings apply.
 
 ### Start values
 

@@ -25,8 +25,10 @@ from voice_kit import (
     _clone,
     _launch,
     _out,
+    _project,
     _project_folder,
     _run_fake,
+    _set_up,
     _voice_project,
     _written,
 )
@@ -195,6 +197,24 @@ def test_a_failed_download_again_is_said_and_the_judging_goes_on(
     said = capsys.readouterr().err
     assert "Genesys's recording of 1 call held no sound: downloading it again." in said
     assert "It could not be downloaded again: the judge hears the caller's own recording." in said
+
+
+def test_both_runs_records_carry_how_the_test_line_spoke_for_the_report(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: the setup kept how the template line speaks (voice_speech.line_speech)
+    line = {"language": "en-US", "voice": None, "defaultEngine": "Example TTS",
+            "sttEngine": None, "bargeIn": False, "greeting": False, "checked": True}  # fmt: skip
+    project = _set_up(_project(), lineSpeech=line)
+    failed = Round(judge_errors={"UAT-03-A1": "judge_no_audio_available"})
+
+    # Act
+    _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "3", project=project)
+    _judged(monkeypatch, tmp_path, folder, root, "--max-usd", "0.50")
+
+    # Assert
+    tested, judged = _records(folder)[-2:]
+    assert tested.evidence["lineSpeech"] == line and judged.evidence["lineSpeech"] == line
 
 
 def test_the_record_line_says_a_run_only_judged(tmp_path, folder, root, monkeypatch, capsys):

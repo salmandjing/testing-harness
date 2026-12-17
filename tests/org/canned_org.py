@@ -34,6 +34,7 @@ CALLS: list[tuple[str, dict]] = [
     ("list_flows", {}),
     ("list_bot_flows", {}),
     ("list_call_routes", {}),
+    ("list_speech", {"ttsEngine": "Example TTS"}),
     ("get_flow_execution", {"instanceId": INSTANCE}),
     ("get_execution_settings", {"flowIds": [FLOW]}),
     ("get_limits", {"limits": [LIMIT]}),
@@ -82,6 +83,12 @@ _ANSWERS = {
     f"/api/v2/integrations/actions/{ACTION}/schemas/successschema.json": {"type": "object"},
     "/api/v2/flows": _PAGE,
     "/api/v2/architect/ivrs": _PAGE,
+    "/api/v2/integrations/speech/tts/engines": {
+        "entities": [{"id": "tts-1", "name": "Example TTS", "isDefault": True}],
+        "pageCount": 1,
+    },
+    "/api/v2/integrations/speech/tts/engines/tts-1/voices": _PAGE,
+    "/api/v2/integrations/speech/stt/engines": _PAGE,
     f"/api/v2/flows/instances/{INSTANCE}": {"id": "job-1", "jobState": "Running"},
     "/api/v2/flows/instances/jobs/job-1": {
         "id": "job-1",

@@ -49,6 +49,7 @@ from voice_kit import (
     SCHEMA,
     SITE,
     TRUNK,
+    Org_,
     _applied,
     _arg,
     _bare,
@@ -148,9 +149,11 @@ READY_SCAN = [
     "ok: the OAuth client holds the permissions voice testing needs to set the test line up, run "
     "a test and turn it off, in Home",
     "ok: the AVA takes no start values",
-    "ok: the test line plays nothing before the AVA and speaks with the platform's default voice "
-    "for English (en-US). When your production flow plays a greeting or notice first, or speaks "
-    "with another voice, give them with --greeting, and --tts-engine with --tts-voice",
+    "ok: the test line plays nothing before the AVA; hears callers in English (en-US) only, with "
+    "the platform's default speech engine; speaks with the org's default voice (engine Example "
+    "TTS); callers can talk over the AVA (barge-in on, the template's default: --barge-in off if "
+    "yours is). When your production flow plays a greeting or notice first, or speaks with "
+    "another voice, give them with --greeting, and --tts-engine with --tts-voice",
     f"Enabling would create in test ({ORG_NAME}):",
     "  BYOC trunk: Voice UAT - OpenAI dial-in (one for every AVA voice-tested in the org, reused "
     "when it is there)",
@@ -308,6 +311,75 @@ def test_enabling_records_the_six_objects_and_writes_the_config_for_a_template_l
     said = _out(capsys)
     assert "voice testing is on for orders in test: it spends nothing by itself." in said
     assert f"  bot flow: {NAMES[BOT_FLOW]} ({IDS[BOT_FLOW]})" in said
+
+
+def test_enabling_keeps_what_the_template_line_speaks_with_and_says_it(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: barge-in off, as a production bot flow may set it (seen 2026-12-16)
+    fake = _fake(folder)
+    argv = ("voice-enable", "--ava", "orders", "--org", "test", "--barge-in", "off")
+
+    # Act
+    code = _cli(monkeypatch, tmp_path, folder, root, _project(), fake, *argv, "--confirm-apply")
+
+    # Assert
+    assert code == 0
+    evidence = _written(folder).records[-1].evidence
+    assert evidence["lineSpeech"] == {
+        "language": "en-US",
+        "voice": None,
+        "defaultEngine": "Example TTS",
+        "sttEngine": None,
+        "bargeIn": False,
+        "greeting": False,
+        "checked": True,
+    }
+    # what a voice test's record carries for its report (voice_test, voice_judge)
+    assert voice_state.line_speech(_written(folder), "orders", "test") == evidence["lineSpeech"]
+    assert voice_state.line_speech(_written(folder), "orders", "prod") is None
+    config = json.loads(fake.config_path().read_text())
+    assert config["genesys"]["bot_settings"]["enable_barge_in"] is False
+    assert (
+        "  the line hears callers in English (en-US) only, with the platform's default speech "
+        "engine; speaks with the org's default voice (engine Example TTS); callers cannot talk "
+        "over the AVA (barge-in off)"
+    ) in _out(capsys).splitlines()
+
+
+def test_a_speech_name_the_org_lacks_stops_the_setup_before_anything_is_written(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    fake = _fake(folder)
+    argv = ("voice-enable", "--ava", "orders", "--org", "test", "--stt-engine", "Fabrikam Ears")
+
+    code = _cli(monkeypatch, tmp_path, folder, root, _project(), fake, *argv, "--confirm-apply")
+
+    assert code != 0
+    assert fake.confirmed() == []  # nothing written to the org
+    said = _out(capsys)
+    assert 'missing: the org has no speech engine "Fabrikam Ears" (it has: Example STT)' in said
+
+
+def test_the_scan_asks_the_org_for_the_named_engine_s_voices(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    org = Org_(
+        speech={
+            "ttsEngines": [{"name": "Example TTS", "isDefault": True}],
+            "sttEngines": [],
+            "voices": [{"name": "Ada", "language": "en-US"}],
+        }
+    )
+    argv = ("voice-enable", "--ava", "orders", "--org", "test")
+    speech = ("--tts-engine", "Example TTS", "--tts-voice", "Ada")
+
+    code = _cli(monkeypatch, tmp_path, folder, root, _project(), _fake(folder), *argv, *speech,
+                org=org)  # fmt: skip
+
+    assert code == 0, _out(capsys)
+    assert ("list_speech", {"ttsEngine": "Example TTS"}) in org.asked
+    assert "speaks with Example TTS, Ada" in _out(capsys)
 
 
 def test_enabling_runs_init_once_and_exports_no_flow(tmp_path, folder, root):

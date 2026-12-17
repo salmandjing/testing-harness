@@ -29,7 +29,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing_harness import voice_config, voice_numbers, voice_only, voice_retry, voice_state
+from testing_harness import (
+    voice_config,
+    voice_numbers,
+    voice_only,
+    voice_retry,
+    voice_speech,
+    voice_state,
+)
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.voice_answers import said
@@ -525,6 +532,7 @@ def _record(project, ava, session, at, folder: Path, facts: dict, outcome: _Outc
         **({"line": dict(line)} if yours else {}),
         **({"startValues": _start_values(facts)} if facts.get("inputs") else {}),
         **({"speech": dict(facts["speech"])} if facts.get("speech") else {}),
+        **({"lineSpeech": dict(facts["lineSpeech"])} if facts.get("lineSpeech") else {}),
         **({"reason": reason} if reason else {}),
     }
     after, attempt = voice_state.append(
@@ -569,10 +577,8 @@ def _lines(ava, org, attempt, evidence, reused, created) -> list[str]:
     speech = evidence.get("speech") or {}
     if speech.get("greeting"):
         lines.append(f'  played before the AVA: "{speech["greeting"]}"')
-    if speech.get("ttsEngine"):
-        lines.append(f"  the line's voice: {speech['ttsEngine']}, {speech['ttsVoice']}")
-    if speech.get("sttEngine"):
-        lines.append(f"  the line's speech recognition: {speech['sttEngine']}")
+    if passed and evidence.get("lineSpeech"):  # what the line now on speaks with
+        lines.append(f"  the line {voice_speech.said(evidence['lineSpeech'])}")
     if not passed:
         lines.append(f"  reason: {evidence['reason']}")
     for key in OBJECTS:

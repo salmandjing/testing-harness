@@ -154,7 +154,8 @@ It needs:
   file named `openai.env` in this folder, one line: `API Key: sk-proj-...`
 - **An OAuth client with more permissions** than the Monitor's: besides the six above it must
   be able to create and delete a BYOC Cloud trunk, a DID pool, Architect flows, a call route and
-  a conversation attribute schema, and to read recordings and conversation details. In a test
+  a conversation attribute schema, and to read recordings, conversation details and the org's
+  speech engines (`integrations:integration:view`). In a test
   org the simplest is to give the client an admin role. The scan in the next step names each
   permission that is missing, so you can also add them one at a time.
 

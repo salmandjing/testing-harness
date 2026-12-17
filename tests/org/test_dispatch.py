@@ -357,6 +357,7 @@ CONTRACT = {
     "list_flows": ["name?", "flowType?", "pageSize?", "fetchAll?"],
     "list_bot_flows": ["name?"],
     "list_call_routes": ["number?", "flowId?"],
+    "list_speech": ["ttsEngine?"],
     "get_flow_execution": ["instanceId", "waitSeconds?"],
     "get_execution_settings": ["flowIds?"],
     "get_limits": ["limits"],
