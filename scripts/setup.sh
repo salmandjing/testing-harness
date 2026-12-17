@@ -46,6 +46,30 @@ esac
 [ -f "$repo/pyproject.toml" ] || fix "$repo is not a whole copy of the tool (pyproject.toml is missing)." \
   "Clone it again."
 
+# A folder a cloud drive syncs would copy each org's client secret, the OpenAI key and every test
+# call's recording off this machine. The real path, so a Desktop linked into OneDrive counts.
+# The same check as src/testing_harness/synced.py, which every command makes.
+real=$(pwd -P)
+home_real=$(cd "$HOME" 2>/dev/null && pwd -P || echo "$HOME")
+drive=""
+case "$real/" in
+  */Library/CloudStorage/OneDrive*) drive=OneDrive ;;
+  */Library/CloudStorage/GoogleDrive*) drive="Google Drive" ;;
+  */Library/CloudStorage/Dropbox*) drive=Dropbox ;;
+  */Library/CloudStorage/Box*) drive=Box ;;
+  */Library/CloudStorage/*/*) drive="a cloud drive" ;;
+  */Library/Mobile\ Documents/*/*) drive="iCloud Drive" ;;
+  "$home_real"/OneDrive/*|"$home_real"/OneDrive\ -\ *) drive=OneDrive ;;
+  "$home_real"/Dropbox/*|"$home_real"/Dropbox\ \(*) drive=Dropbox ;;
+  "$home_real"/Google\ Drive/*) drive="Google Drive" ;;
+esac
+if [ -n "$drive" ]; then
+  fix "this folder is in $drive, which copies it off this machine." \
+    "The tool keeps each org's client secret, the OpenAI key and every test call's recording here," \
+    "and they would go with it. Move the folder somewhere $drive does not sync, such as your" \
+    "home folder (for example ~/testing-harness), and run setup there."
+fi
+
 echo "Setting up the AVA Testing Harness in $repo"
 echo
 

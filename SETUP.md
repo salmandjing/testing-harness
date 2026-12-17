@@ -24,6 +24,14 @@ The script checks git and uv, installs the Python packages into this folder, che
 line starts, and says whether Node.js is there for voice testing. It touches nothing else. Run it
 again any time.
 
+**Clone it into a folder no cloud drive syncs**, such as your home folder (`cd ~` first). The tool
+keeps each org's client secret, the OpenAI key and every test call's recording in this folder.
+On many work Macs the Desktop and Documents are backed up to OneDrive or iCloud Drive, even when
+they look local, and a clone there sends all of that to the cloud. The setup script stops in a
+folder OneDrive, iCloud Drive, Dropbox, Google Drive or Box syncs, and every command run in one
+warns. If you already used such a folder, move it out; copies the drive already made stay in its
+history and recycle bin, so replace the client secret and the key if that matters to you.
+
 ## 2. Create an OAuth client in Genesys Cloud
 
 The tool signs in to your org as an OAuth client, never as a person.

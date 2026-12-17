@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from testing_harness import __version__
+from testing_harness import __version__, synced
 from testing_harness.project import (
     FILE_NAME,
     Person,
@@ -172,6 +172,9 @@ def main(argv: list[str] | None = None) -> int:
     top, table = parser()
     args = top.parse_args(argv)
     path = project_path(args.project)
+    note = synced.warning(path)  # secrets and recordings would leave the machine: said first
+    if note is not None:
+        print(note, file=sys.stderr)
     try:
         project = load(path) if path.exists() else None
         ctx = Context(path=path, args=args, project=project)

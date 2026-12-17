@@ -42,6 +42,10 @@ It is not an official Genesys product. Its numbers and results are advisory.
 - Projects, credentials, recordings and results stay on this machine (`projects/` and `*.env`
   are ignored by git). Whether a results file leaves the machine is the user's decision: never
   send or upload one yourself.
+- **Unless this folder is one a cloud drive syncs.** Every command run in such a folder starts
+  its stderr with `warning: this folder is in <drive>`. Tell the user before anything else, with
+  what the warning names, and never tell them their files stay on this machine while it shows.
+  Moving the folder is theirs to do (SETUP.md, step 1).
 
 ## Docs
 
