@@ -282,7 +282,11 @@ def _sides(path):
     return list(frames[0::2]), list(frames[1::2])
 
 
-def _genesys(round_dir, slot, caller=(100, 200, 300), ava=(-1, -2, -3)):
+SECOND = 2667  # three samples this many times: just over a second at 8 kHz, enough to be sound
+CALLER, AVA = [100, 200, 300] * SECOND, [-1, -2, -3] * SECOND
+
+
+def _genesys(round_dir, slot, caller=CALLER, ava=AVA):
     """Genesys's recording of the call as the runner saves it: the caller on channel 0."""
     _two_sided(round_dir / "audio" / "genesys" / f"{slot}.stereo.wav", caller, ava)
 
@@ -303,7 +307,7 @@ def test_a_call_genesys_recorded_is_copied_from_genesys_s_recording_with_the_ava
 
     made = voice_audio.publish(round_dir, project, "orders", "R01", convert)
 
-    assert heard[".UAT-01-A1.mp3"] == ([-1, -2, -3], [100, 200, 300])  # the AVA left, as before
+    assert heard[".UAT-01-A1.mp3"] == (AVA, CALLER)  # the AVA left, as before
     assert b"live-stereo" in (project / made["UAT-01-A2"]).read_bytes()  # none from Genesys
     assert voice_audio.from_genesys(project / made["UAT-01-A1"])
     assert not voice_audio.from_genesys(project / made["UAT-01-A2"])
@@ -319,7 +323,7 @@ def test_with_no_ffmpeg_the_wav_copied_is_genesys_s_with_the_ava_on_the_left(tmp
     made = voice_audio.publish(round_dir, project, "orders", "R01", None)
 
     assert made == {"UAT-01-A1": "voice/recordings/orders/R01/UAT-01-A1.wav"}
-    assert _sides(project / made["UAT-01-A1"]) == ([-1, -2, -3], [100, 200, 300])
+    assert _sides(project / made["UAT-01-A1"]) == (AVA, CALLER)
     assert voice_audio.from_genesys(project / made["UAT-01-A1"])
 
 
@@ -331,8 +335,8 @@ def test_a_genesys_recording_that_is_one_channel_or_a_link_is_passed_over(tmp_pa
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(8000)
-        out.writeframes(array.array("h", [5, 6]).tobytes())
-    _two_sided(tmp_path / "elsewhere.wav", [1], [2])
+        out.writeframes(array.array("h", [5, 6] * 8000).tobytes())
+    _two_sided(tmp_path / "elsewhere.wav", [1] * 8000, [2] * 8000)
     (folder / "UAT-01-A2.stereo.wav").symlink_to(tmp_path / "elsewhere.wav")
 
     made = voice_audio.publish(round_dir, project, "orders", "R01", _mp3)
@@ -351,3 +355,35 @@ def test_a_copy_made_again_from_the_caller_s_recording_loses_its_genesys_mark(tm
     made = voice_audio.publish(round_dir, project, "orders", "R01", _mp3)
 
     assert not voice_audio.from_genesys(project / made["UAT-01-A1"])
+
+
+def test_a_genesys_recording_with_under_a_second_of_sound_is_passed_over(tmp_path):
+    # 2026-12-16: Genesys sent a few hundred bytes for 6 of 25 calls and the report played silence
+    project, round_dir = _round(tmp_path, slots=SLOTS[:1])
+    _genesys(round_dir, "UAT-01-A1", caller=[100] * 400, ava=[-1] * 400)
+
+    made = voice_audio.publish(round_dir, project, "orders", "R01", _mp3)
+
+    assert b"live-stereo" in (project / made["UAT-01-A1"]).read_bytes()  # the caller's own
+    assert not voice_audio.from_genesys(project / made["UAT-01-A1"])
+
+
+@pytest.mark.parametrize(("frames", "silent"), [(0, True), (400, True), (8000, False)])
+def test_genesys_s_recording_of_a_call_is_silent_under_a_second_of_sound(tmp_path, frames, silent):
+    round_dir = tmp_path / "R01"
+    _genesys(round_dir, "UAT-01-A1", caller=[100] * frames, ava=[-1] * frames)
+
+    assert voice_audio.silent(round_dir, "UAT-01-A1") is silent
+
+
+def test_no_recording_unreadable_bytes_or_an_unsafe_id_are_told_apart(tmp_path):
+    # Arrange
+    round_dir = tmp_path / "R01"
+    folder = round_dir / "audio" / "genesys"
+    folder.mkdir(parents=True)
+    (folder / "UAT-02-A1.stereo.wav").write_bytes(b"<html>not a recording</html>")
+
+    # Act / Assert: none held is not silent; held but unreadable is
+    assert voice_audio.silent(round_dir, "UAT-01-A1") is False
+    assert voice_audio.silent(round_dir, "UAT-02-A1") is True
+    assert voice_audio.silent(round_dir, "../UAT-02-A1") is False  # names no file

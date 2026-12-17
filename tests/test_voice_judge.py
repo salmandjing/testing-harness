@@ -12,7 +12,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "voice"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import array
 import json
+import wave
 from datetime import date
 from pathlib import Path
 
@@ -32,8 +34,10 @@ from voice_round_kit import Round
 
 from testing_harness import (
     cli_voice,  # noqa: I001
+    voice_cli,
     voice_cost,
     voice_lines,
+    voice_plan,
     voice_spent,
 )
 from testing_harness.voice_cli import MAIN
@@ -133,6 +137,64 @@ def test_voice_judge_judges_only_the_calls_a_round_left_and_places_no_call(
     assert said[1] == (
         "  judging only: 1 of the 1 call round R01 had left unjudged judged now; no call placed"
     )
+
+
+def _silent_recording(folder: Path, slot: str) -> None:
+    """Genesys's recording of a call as a round kept it before edit 16 (vendor/voice-uat): two
+    channels and a few hundred bytes, no sound (seen 2026-12-16 on 6 of 25 calls)."""
+    rounds = voice_plan.voice_dir(folder / voice_cli.WORKSPACE, "orders") / voice_plan.ROUNDS
+    path = rounds / "R01" / "audio" / "genesys" / f"{slot}.stereo.wav"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(array.array("h", [0] * 800).tobytes())
+
+
+def test_a_call_left_unjudged_with_a_silent_recording_has_it_downloaded_again_first(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: the judge got an empty buffer for UAT-03-A1; Genesys's copy of it holds no sound
+    failed = Round(judge_errors={"UAT-03-A1": "judge_error_input_audio_buffer_commit_empty"})
+    assert _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "3") == 1
+    _silent_recording(folder, "UAT-03-A1")
+    _out(capsys)
+
+    # Act
+    code, fake = _judged(monkeypatch, tmp_path, folder, root, "--max-usd", "0.50")
+
+    # Assert: the recordings downloaded and the evidence packed again (free), then the judging
+    assert code == 0
+    ran = [command for _, command in fake.commands()]
+    assert ran.index("gc-latency-enrich") < ran.index("evidence-pack") < ran.index("round-judge")
+    assert "--download-recordings" in fake.args_of(MAIN, "gc-latency-enrich")[0]
+    assert not {"run-round", "gc-evidence"} & set(ran)  # still no call placed
+    assert fake.round.judged == [["UAT-03-A1"]]
+    assert _records(folder)[-1].evidence["cost"]["callSeconds"] == 0
+
+
+def test_a_failed_download_again_is_said_and_the_judging_goes_on(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange
+    failed = Round(judge_errors={"UAT-03-A1": "judge_error_input_audio_buffer_commit_empty"})
+    _tested(monkeypatch, tmp_path, folder, root, failed, "--max-usd", "3")
+    _silent_recording(folder, "UAT-03-A1")
+    _out(capsys)
+
+    # Act
+    code, fake = _judged(
+        monkeypatch, tmp_path, folder, root, "--max-usd", "0.50", gc_latency_enrich={"ok": False}
+    )
+
+    # Assert: no evidence packed from a download that failed; the judge hears the caller's own
+    assert code == 0
+    ran = [command for _, command in fake.commands()]
+    assert "evidence-pack" not in ran and fake.round.judged == [["UAT-03-A1"]]
+    said = capsys.readouterr().err
+    assert "Genesys's recording of 1 call held no sound: downloading it again." in said
+    assert "It could not be downloaded again: the judge hears the caller's own recording." in said
 
 
 def test_the_record_line_says_a_run_only_judged(tmp_path, folder, root, monkeypatch, capsys):

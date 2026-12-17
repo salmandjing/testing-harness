@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { describeError } = require('./scrub');
-const { parseWav } = require('./wav-pcm');
+const { hasAudio, parseWav } = require('./wav-pcm');  // edit 16
 
 const READY_STATES = new Set(['AVAILABLE', 'RESTORED', 'ARCHIVED']);
 
@@ -115,6 +115,7 @@ async function saveSlotRecording({ client, conversationId, recordingId, outFile,
       return { ok: true, dry_run: true, summary: denyByDefaultSummary(slotId, { duration_ms: 0, channels: 2, sampleRate: 8000 }) };
     }
     const buffer = await downloadTrunkRecordingWav(client, conversationId, recordingId);
+    if (!hasAudio(buffer)) throw new Error('Recording has no audio yet.');  // edit 16
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     fs.writeFileSync(outFile, buffer);
     const parsed = parseWav(buffer);

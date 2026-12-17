@@ -17,7 +17,10 @@ its worst case, and no usable OpenAI key.
 Judging is voice_spend's (judge_again): the calls with no judge file, in the round's order, each
 batch admitted while what is left of this run's cap covers its worst case, a call whose judging
 failed left unjudged with its code. Never a call with a judge file: round-judge with --slots
-judges a named call again. Modules return lines; only cli_voice.py prints."""
+judges a named call again. When Genesys's recording of a call left unjudged holds no sound (a
+round kept such a file before vendor edit 16), the recordings are downloaded and the evidence
+packed again first, for free; a failure there is said and the judge hears the caller's own
+recording. Modules return lines; only cli_voice.py prints."""
 
 from __future__ import annotations
 

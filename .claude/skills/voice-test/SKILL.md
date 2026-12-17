@@ -282,7 +282,9 @@ schema for the next line. The same goes for new start values on a template line.
    places no call but is paid all the same, with its own question and cap:
    `uv run th <ID> voice-judge --ava <key> --round <round>` (without `--max-usd` it is refused
    and says what is left and the most it can cost), then, after their yes with a cap they typed,
-   the same command with `--max-usd <their cap>`.
+   the same command with `--max-usd <their cap>`. A call left unjudged because Genesys's
+   recording of it held no sound (`judge_error_input_audio_buffer_commit_empty`) gets that
+   recording downloaded again first, for free; if that fails, the judge hears the caller's own.
 
 **How spend can still pass the cap.** The run is cut, and its judging stopped, to stay under it.
 Three things can still pass it: one judged call far dearer than any before it; a call whose

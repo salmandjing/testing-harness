@@ -268,7 +268,22 @@ function parseWav(buffer) {
   };
 }
 
+// Testing harness (README, edit 16): a recording with less audio than this holds none. Genesys can
+// report a call's recording ready and still send a file with only a header or a few hundred bytes.
+const MIN_RECORDING_AUDIO_MS = 1000;
+
+/** Whether `buffer` is a WAV this parser reads holding at least MIN_RECORDING_AUDIO_MS of audio. */
+function hasAudio(buffer) {
+  try {
+    return parseWav(buffer).duration_ms >= MIN_RECORDING_AUDIO_MS;
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
+  MIN_RECORDING_AUDIO_MS,
+  hasAudio,
   alawByteToPcm16,
   downsamplePcm16,
   encodeWavPcm16,

@@ -47,6 +47,9 @@ ORIGINAL = ".live-stereo.wav"  # live-call-session.js: recordings/<slot>.live-st
 GENESYS = ("audio", "genesys")  # gc-latency-enrich.js: audio/genesys/<slot>.stereo.wav
 GENESYS_STEREO = ".stereo.wav"  # recording-dual-legs.js: channel 0 the caller, 1 the AVA
 GENESYS_BYTES = 256 * 1024 * 1024  # a larger one is passed over for the caller's
+# Under this much audio a recording holds no sound: Genesys can report a call's recording ready
+# and send a few hundred bytes (2026-12-16, 6 of 25 calls). As wav-pcm.js hasAudio (vendor edit 16).
+SOUND_S = 1
 MARK = ".genesys"  # beside a copy made from Genesys's recording: .<slot>.genesys
 MP3, WAV = ".mp3", ".wav"
 TIMEOUT_S = 60  # per file: a three-minute call converts in a second or two
@@ -173,7 +176,7 @@ def _turned(source: Path, out: Path) -> bool:
     """Write `source`, a two-channel 16-bit WAV, to `out` with its channels swapped."""
     try:
         with wave.open(str(source), "rb") as read:
-            if read.getnchannels() != 2 or read.getsampwidth() != 2 or not read.getnframes():
+            if read.getnchannels() != 2 or read.getsampwidth() != 2 or _soundless(read):
                 return False
             rate, frames = read.getframerate(), array.array("h", read.readframes(read.getnframes()))
         frames[0::2], frames[1::2] = frames[1::2], frames[0::2]
@@ -185,6 +188,24 @@ def _turned(source: Path, out: Path) -> bool:
     except (OSError, EOFError, wave.Error):
         return False
     return True
+
+
+def _soundless(read: wave.Wave_read) -> bool:
+    return read.getnframes() < read.getframerate() * SOUND_S
+
+
+def silent(round_dir: Path, slot: str) -> bool:
+    """Whether the round holds Genesys's recording of the call with no sound in it: under SOUND_S
+    of audio, or bytes no WAV reader reads. False when it holds none, or for an id that may not
+    name a file (SAFE_ID)."""
+    source = round_dir.joinpath(*GENESYS, f"{slot}{GENESYS_STEREO}")
+    if not SAFE_ID.fullmatch(slot) or not _regular(source):
+        return False
+    try:
+        with wave.open(str(source), "rb") as read:
+            return _soundless(read)
+    except (OSError, EOFError, wave.Error):
+        return True
 
 
 def _mark(target: Path, slot: str, on: bool) -> None:

@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseWav } = require('./wav-pcm');
+const { hasAudio, parseWav } = require('./wav-pcm');  // edit 16
 const { detectSpeechRegions } = require('./vad-energy');
 const { mediaUriRows } = require('./genesys-recording-download');
 const { describeError } = require('./scrub');
@@ -197,6 +197,7 @@ async function saveSlotRecordingLegs({
     if (!body) throw new Error('Recording descriptor missing.');
     const legs = await downloadLegBuffers(client, body);
     if (legs.length < 2) throw new Error('Expected two mediaUri legs.');
+    if (!legs.every((leg) => hasAudio(leg.buffer))) throw new Error('Recording has no audio yet.');  // edit 16
     fs.mkdirSync(outDir, { recursive: true });
     const summaries = [];
     for (const leg of legs) {

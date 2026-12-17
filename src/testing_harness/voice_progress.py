@@ -85,6 +85,19 @@ def fetching(calls: int) -> str:
     return f"Fetching each call's evidence and recording: {_calls(calls)}."
 
 
+def silent_again(calls: int) -> str:
+    """voice-judge's first step when Genesys's recording of a call left unjudged held no sound."""
+    if calls == 1:
+        return "Genesys's recording of 1 call held no sound: downloading it again."
+    return f"Genesys's recordings of {calls} calls held no sound: downloading them again."
+
+
+def not_again(calls: int) -> str:
+    if calls == 1:
+        return "It could not be downloaded again: the judge hears the caller's own recording."
+    return "They could not be downloaded again: the judge hears the caller's own recordings."
+
+
 def judging(calls: int, batch: int) -> str:
     return f"Judging {_calls(calls)} (batch {batch})."
 

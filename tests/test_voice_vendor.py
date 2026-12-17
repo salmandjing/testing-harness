@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import json
 import re
+import runpy
 import subprocess
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def test_the_dependency_list_names_only_what_is_bundled():
     assert listed == {p.name for p in VENDOR.iterdir() if p.is_dir()} - {"aux-ava-voice-tests"}
 
 
-def test_the_fifteen_edits_to_his_code_are_in_place():
+def test_the_sixteen_edits_to_his_code_are_in_place():
     assert json.loads((MAIN / "dependencies.json").read_text())["not_dependencies"] == []
     report = (MAIN / "scripts" / "lib" / "report.js").read_text()
     assert "const shortLabel = (key) => (DIMENSIONS[key] ? " in report
@@ -88,6 +89,35 @@ def test_the_fifteen_edits_to_his_code_are_in_place():
     for name in ("briefs.js", "evidence-pack.js", "unified-audio-judge.js", "judge-prompts.js"):
         assert (lib / name).read_text().count("// edit 14") == 1, name
     assert judge.count("reasons.push('must_not_exercised')") == 1
+    assert judge.count("hasAudio(fs.readFileSync(p))") == 1  # edit 16; its own test checks all
+
+
+def _refresh() -> dict:
+    """refresh.py's names (its main runs only as a script); run_path leaves no __pycache__ in
+    the bundle, which the trim test would catch."""
+    return runpy.run_path(str(VENDOR / "refresh.py"), run_name="voice_uat_refresh")
+
+
+def test_edit_16_is_in_place_and_refresh_makes_it_from_his_own_lines():
+    # Arrange: each file's edit 16 lines, in the order refresh.py applies them
+    by_file: dict[str, list[tuple[str, str]]] = {}
+    for name, old, new in _refresh()["SILENT_RECORDING_EDITS"]:
+        by_file.setdefault(name, []).append((old, new))
+
+    for name, edits in by_file.items():
+        bundled = (VENDOR / name).read_text()
+        # Act: undo the edit (his file as the zip holds it), then make it again
+        his = bundled
+        for old, new in reversed(edits):
+            assert his.count(new) == 1, (name, new[:60])
+            his = his.replace(new, old)
+        made = his
+        for old, new in edits:
+            assert made.count(old) == 1, (name, old[:60])  # refresh.py stops on any other count
+            made = made.replace(old, new)
+
+        # Assert
+        assert made == bundled, name
 
 
 # A cheap first net for the key shapes of the two vendors this CLI handles (OpenAI, xAI).

@@ -7,6 +7,7 @@ const { analyzeCallEdgeVantage, mergeEdgeIntoDecomposition } = require('./latenc
 const { collectGenesysLatencyFacts } = require('./latency-genesys');
 const { saveSlotRecording } = require('./genesys-recording-download');
 const { saveSlotRecordingLegs, assignLegRoles, writeCanonicalStereoWav } = require('./recording-dual-legs');
+const { hasAudio } = require('./wav-pcm');  // edit 16
 const { buildAuthoritativeTimeline } = require('./genesys-authoritative-timeline');
 const { resolveOutboundGreeting } = require('./flow-greeting');
 const { readJson, readJsonIfExists, writeJson } = require('./suite');
@@ -177,7 +178,9 @@ async function enrichRoundLatency({
     let vadCaller = [];
     let vadAva = [];
     let legAssignment = null;
-    if (fs.existsSync(analysisPath) && fs.existsSync(path.join(audioDir, `${slot.slot_id}.leg1.wav`))) {
+    // Testing harness (README, edit 16): legs kept with no audio (before edit 16) are not read.
+    const legsHeard = (p) => fs.existsSync(p) && hasAudio(fs.readFileSync(p));
+    if (legsHeard(analysisPath) && legsHeard(path.join(audioDir, `${slot.slot_id}.leg1.wav`))) {
       const { parseWav } = require('./wav-pcm');
       const leg0 = parseWav(fs.readFileSync(path.join(audioDir, `${slot.slot_id}.leg0.wav`)));
       const leg1 = parseWav(fs.readFileSync(path.join(audioDir, `${slot.slot_id}.leg1.wav`)));

@@ -3,7 +3,8 @@ evidence judging needs, the judging under the dollar cap, and the closing steps 
 round-persist, report). Why the spend stays under the cap, and the residual risk, are set out in
 voice_test's docstring; the admission rule is _room here. voice-judge's paid part is the same
 judging and closing steps alone (judge_again), on the calls a round left unjudged, under its own
-cap.
+cap, after Genesys's recordings are downloaded again when one of those calls has a silent one
+(_fetch_again, free).
 
 - Every failure becomes the run's reason, and nothing is raised: a bundled command that fails, an
   exception it raises, and an interrupt (Ctrl-C), which stops the paid part where it is (no
@@ -38,7 +39,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testing_harness import voice_cost, voice_plan, voice_progress, voice_rounds
+from testing_harness import voice_audio, voice_cost, voice_plan, voice_progress, voice_rounds
 from testing_harness.voice_cli import MAIN, VoiceRefused, VoiceRunner
 from testing_harness.voice_cost import CAP_TOLERANCE_USD, PastCall
 from testing_harness.voice_progress import QUIET, Teller
@@ -180,10 +181,9 @@ def _gather(run: Round, progress: _Progress) -> str | None:
     failed (then nothing is judged: judging without evidence wastes money)."""
     placed = len(voice_rounds.placed(run.dir))
     run.teller.say(voice_progress.fetching(placed))
-    enrich = math.ceil(placed / ENRICH_BATCH) * ENRICH_POLL_SECONDS + ENRICH_RETRY_SECONDS
     steps = (
         ("gc-evidence", (), STEP_SECONDS),
-        ("gc-latency-enrich", ("--download-recordings",), enrich + STEP_SECONDS),
+        ("gc-latency-enrich", ("--download-recordings",), _enrich_seconds(placed)),
         ("evidence-pack", (), STEP_SECONDS),
     )
     for command, extra, timeout in steps:
@@ -194,6 +194,38 @@ def _gather(run: Round, progress: _Progress) -> str | None:
         if answer.get("ok") is not True:
             return f"{command} failed"
     return None
+
+
+def _enrich_seconds(placed: int) -> int:
+    """gc-latency-enrich's limit for a round of `placed` calls."""
+    polls = math.ceil(placed / ENRICH_BATCH) * ENRICH_POLL_SECONDS
+    return polls + ENRICH_RETRY_SECONDS + STEP_SECONDS
+
+
+def _fetch_again(run: Round, progress: _Progress) -> None:
+    """voice-judge's first step: Genesys's recordings downloaded again, and the evidence packed
+    again from them, when Genesys's recording of a call left unjudged holds no sound
+    (voice_audio.silent). A round kept such a file before vendor edit 16, when Genesys reported a
+    recording ready and sent a few hundred bytes (2026-12-16, 6 of 25 calls): the judge got an
+    empty buffer. Free: the org is only read. A download that fails is said and stops nothing: the
+    judge then passes over the silent file for the caller's own recording."""
+    placed = voice_rounds.placed(run.dir)
+    judged = set(voice_rounds.judged(run.dir))
+    silent = [s for s in placed if s not in judged and voice_audio.silent(run.dir, s)]
+    if not silent:
+        return
+    run.teller.say(voice_progress.silent_again(len(silent)))
+    for command, extra, timeout in (
+        ("gc-latency-enrich", ("--download-recordings",), _enrich_seconds(len(placed))),
+        ("evidence-pack", (), STEP_SECONDS),
+    ):
+        try:
+            answer = _ask(run, progress, command, *extra, timeout=timeout)
+        except _BUNDLED_ERRORS:
+            answer = {}
+        if answer.get("ok") is not True:
+            run.teller.say(voice_progress.not_again(len(silent)))
+            return
 
 
 # --- judging under the cap ----------------------------------------------------------------------
@@ -376,6 +408,8 @@ def _judged_again(run: Round, progress: _Progress) -> None:
     """The round's calls with no judge file judged under the cap, then, once one of them was, the
     closing steps (the scorecard, the scores saved and the report hold every judged call)."""
     before = set(voice_rounds.judged(run.dir))
+    _fetch_again(run, progress)
+    progress.step = "round-judge"
     progress.stop(_judge(run, progress))
     if set(voice_rounds.judged(run.dir)) - before:
         _close(run, progress)
@@ -396,8 +430,8 @@ def spend(run: Round, calls: int) -> Spent:
 
 def judge_again(run: Round) -> Spent:
     """voice-judge's paid part: the calls the round left unjudged, judged under this run's cap,
-    and the closing steps; no call is placed and no evidence gathered. As spend, nothing is
-    raised."""
+    and the closing steps; no call is placed. Evidence is gathered again only when Genesys's
+    recording of one of those calls holds no sound (_fetch_again). As spend, nothing is raised."""
     progress = _Progress(step="round-judge")
     try:
         _judged_again(run, progress)

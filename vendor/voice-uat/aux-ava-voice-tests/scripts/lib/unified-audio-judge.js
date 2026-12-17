@@ -27,6 +27,7 @@ const { SafeError, scrubText } = require('./scrub');
 const { effectivePolicy, loadConfig, loadSuite, readJsonIfExists, writeJson } = require('./suite');
 const { genesysConversationIdForSlot } = require('./genesys-conversation-id');
 const { tokenCostUsd } = require('./vendors');
+const { hasAudio } = require('./wav-pcm');  // edit 16
 
 const PCMU_CHUNK_BYTES = 16000; // 2 seconds of 8 kHz G.711 mu-law per append frame
 const PCM_CHUNK_BYTES = 48000;  // 1 second of 24 kHz PCM16LE per append frame
@@ -814,7 +815,8 @@ async function judgeSlot(options = {}) {
   if (!audioPrep) {
     const { prepareJudgeAudio } = require('./audio-prep');
     const audioDir = roundDir ? path.join(roundDir, 'audio', 'genesys') : null;
-    const candidate = (p) => (p && fs.existsSync(p) ? p : null);
+    // Testing harness (README, edit 16): a recording kept with no audio in it is no candidate.
+    const candidate = (p) => (p && fs.existsSync(p) && hasAudio(fs.readFileSync(p)) ? p : null);
     const stereoWavPath = candidate(audioDir && path.join(audioDir, `${slotId}.stereo.wav`)) || candidate(audioDir && path.join(audioDir, `${slotId}.wav`));
     const leg0WavPath = candidate(audioDir && path.join(audioDir, `${slotId}.leg0.wav`));
     const leg1WavPath = candidate(audioDir && path.join(audioDir, `${slotId}.leg1.wav`));

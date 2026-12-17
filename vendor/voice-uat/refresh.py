@@ -490,6 +490,57 @@ UNTRIED_MUST_EDITS = (
 )
 
 
+# Edit 16: a recording with under a second of audio is none. Genesys can report a call's recording
+# ready and still send a header-only file (seen 2026-12-16: 6 of 25 calls), which was kept, so the
+# judge got an empty buffer and the report played silence. The download refuses one (the runner
+# then retries it), and the latency step and the judge pass over one kept before.
+WAV_PCM_JS = f"{MAIN}/scripts/lib/wav-pcm.js"
+DOWNLOAD_JS = f"{MAIN}/scripts/lib/genesys-recording-download.js"
+DUAL_LEGS_JS = f"{MAIN}/scripts/lib/recording-dual-legs.js"
+WAV_IMPORT = "const { parseWav } = require('./wav-pcm');\n"
+WAV_IMPORT_16 = "const { hasAudio, parseWav } = require('./wav-pcm');  // edit 16\n"
+HAS_AUDIO_IMPORT = "const { hasAudio } = require('./wav-pcm');  // edit 16\n"
+SILENT_RECORDING_EDITS = (
+    (
+        WAV_PCM_JS,
+        "module.exports = {\n  alawByteToPcm16,\n",
+        "// Testing harness (README, edit 16): a recording with less audio than this holds none. Genesys can\n// report a call's recording ready and still send a file with only a header or a few hundred bytes.\nconst MIN_RECORDING_AUDIO_MS = 1000;\n\n/** Whether `buffer` is a WAV this parser reads holding at least MIN_RECORDING_AUDIO_MS of audio. */\nfunction hasAudio(buffer) {\n  try {\n    return parseWav(buffer).duration_ms >= MIN_RECORDING_AUDIO_MS;\n  } catch {\n    return false;\n  }\n}\n\nmodule.exports = {\n  MIN_RECORDING_AUDIO_MS,\n  hasAudio,\n  alawByteToPcm16,\n",  # noqa: E501
+    ),
+    (DOWNLOAD_JS, WAV_IMPORT, WAV_IMPORT_16),
+    (
+        DOWNLOAD_JS,
+        "    const buffer = await downloadTrunkRecordingWav(client, conversationId, recordingId);\n",
+        "    const buffer = await downloadTrunkRecordingWav(client, conversationId, recordingId);\n    if (!hasAudio(buffer)) throw new Error('Recording has no audio yet.');  // edit 16\n",  # noqa: E501
+    ),
+    (DUAL_LEGS_JS, WAV_IMPORT, WAV_IMPORT_16),
+    (
+        DUAL_LEGS_JS,
+        "    if (legs.length < 2) throw new Error('Expected two mediaUri legs.');\n",
+        "    if (legs.length < 2) throw new Error('Expected two mediaUri legs.');\n    if (!legs.every((leg) => hasAudio(leg.buffer))) throw new Error('Recording has no audio yet.');  // edit 16\n",  # noqa: E501
+    ),
+    (
+        ENRICH_JS,
+        "const { saveSlotRecordingLegs, assignLegRoles, writeCanonicalStereoWav } = require('./recording-dual-legs');\n",  # noqa: E501
+        "const { saveSlotRecordingLegs, assignLegRoles, writeCanonicalStereoWav } = require('./recording-dual-legs');\n" + HAS_AUDIO_IMPORT,  # noqa: E501
+    ),
+    (
+        ENRICH_JS,
+        "    if (fs.existsSync(analysisPath) && fs.existsSync(path.join(audioDir, `${slot.slot_id}.leg1.wav`))) {\n",  # noqa: E501
+        "    // Testing harness (README, edit 16): legs kept with no audio (before edit 16) are not read.\n    const legsHeard = (p) => fs.existsSync(p) && hasAudio(fs.readFileSync(p));\n    if (legsHeard(analysisPath) && legsHeard(path.join(audioDir, `${slot.slot_id}.leg1.wav`))) {\n",  # noqa: E501
+    ),
+    (
+        JUDGE_JS,
+        "const { tokenCostUsd } = require('./vendors');\n",
+        "const { tokenCostUsd } = require('./vendors');\n" + HAS_AUDIO_IMPORT,
+    ),
+    (
+        JUDGE_JS,
+        "    const candidate = (p) => (p && fs.existsSync(p) ? p : null);\n",
+        "    // Testing harness (README, edit 16): a recording kept with no audio in it is no candidate.\n    const candidate = (p) => (p && fs.existsSync(p) && hasAudio(fs.readFileSync(p)) ? p : null);\n",  # noqa: E501
+    ),
+)
+
+
 def matches(name: str, patterns: tuple[str, ...]) -> bool:
     """Whether a zip entry name matches any of the patterns."""
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
@@ -684,6 +735,13 @@ def look_again_at_an_untried_must(root: Path) -> None:
     """Edit 15: a must the first judge could not exercise gets a second look."""
     _apply(root, JUDGE_JS, UNTRIED_MUST_EDITS, "edit 15 (unified-audio-judge.js untried must)")
 
+
+def pass_over_a_recording_with_no_audio(root: Path) -> None:
+    """Edit 16: a recording with under a second of audio is none, kept or downloaded."""
+    for name, old, new in SILENT_RECORDING_EDITS:
+        _apply(root, name, ((old, new),), f"edit 16 (no audio, {PurePosixPath(name).name})")
+
+
 def replace_bundle(source: Path) -> None:
     """Remove the old bundle (all but OWN_FILES), copy the new one in, set its permissions."""
     if HERE.name != "voice-uat" or HERE.parent.name != "vendor":
@@ -720,6 +778,7 @@ def main(argv: list[str]) -> None:
         hear_the_line_before_the_ava(work)
         judge_the_avas_end_words_as_its_own(work)
         look_again_at_an_untried_must(work)
+        pass_over_a_recording_with_no_audio(work)
         replace_bundle(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
