@@ -16,6 +16,7 @@ from testing_harness.voice_config import LABELS, OBJECTS, SCHEMA
 from testing_harness.voice_state import LINE_SCOPE, VOICE_CLEANUP_STAGE
 
 NOT_OURS = "voice-enable found it in the org and did not create it, so voice-cleanup leaves it"
+EARLIER = "already deleted by an earlier voice-cleanup of this project"
 YOURS = "your existing flow, used as it is: voice-cleanup never deletes or changes it"
 KEPT = "Kept: the local round files and recordings in the project's voice folder"
 SCORES_GONE = "the scores saved on the conversations went with the conversation schema."
@@ -42,6 +43,7 @@ class Plan:
     existing: frozenset[str] = frozenset()
     kept: frozenset[str] = frozenset()
     line_only: bool = False
+    gone_before: frozenset[str] = frozenset()  # deleted by an earlier cleanup of this project
 
 
 def kept_why(plan: Plan, object_id: str) -> str | None:
@@ -72,16 +74,22 @@ class Fate:
     def gone(self, object_id: str) -> bool:
         return self.fate.get(object_id, "unread") is None
 
-    def of(self, ava: str) -> tuple[list[tuple[str, str]], list[tuple[dict, str]], list[str]]:
+    def of(
+        self, ava: str
+    ) -> tuple[list[tuple[str, str]], list[tuple[dict, str]], list[str], list[str]]:
         """One AVA's objects: each gone (its name, and as shown: kind, name and id), each left
-        (its name and why, and as shown), and the ids gone."""
+        (its name and why, and as shown), the ids gone, and each an earlier cleanup of this
+        project already deleted (as shown): never named as left."""
         found = voice_state.recorded(self.plan.lanes[ava])
-        deleted, left, ids = [], [], []
+        deleted, left, ids, earlier = [], [], [], []
         for key in OBJECTS:
             if key not in found:
                 continue
             object_id, name = found[key]
             shown = f"{LABELS[key]} {name} ({object_id})"
+            if object_id in self.plan.gone_before:  # read as gone now too: said once, as before
+                earlier.append(shown)
+                continue
             if self.gone(object_id):
                 deleted.append((name, shown))
                 ids.append(object_id)
@@ -95,7 +103,7 @@ class Fate:
             if row["id"] not in recorded_ids and ava in (row.get("used_by") or [ava]):
                 name = str(row.get("name") or row["id"])
                 deleted.append((name, f"{row.get('what') or 'object'} {name} ({row['id']})"))
-        return deleted, left, ids
+        return deleted, left, ids, earlier
 
     def passed(self) -> bool:
         """Whether everything this cleanup was to delete is gone (what the project did not
@@ -115,7 +123,7 @@ def record(
     or left, then what stays."""
     org, passed, lines = plan.org, fate.passed(), []
     for ava in sorted(plan.lanes):
-        deleted, left, ids = fate.of(ava)
+        deleted, left, ids, earlier = fate.of(ava)
         summary = _summary(ava, org, passed, len(deleted), len(left), plan.line_only)
         evidence = {
             "summary": summary,
@@ -132,6 +140,7 @@ def record(
         lines.append(f"Voice cleanup attempt {attempt} for {ava} in {org}: {status}: {summary}")
         lines += [f"  deleted: {shown}" for _, shown in deleted]
         lines += [f"  left: {shown}: {item['why']}" for item, shown in left]
+        lines += [f"  {EARLIER}: {shown}" for shown in earlier]
     lines.append(f"{KEPT}; {SCORES_GONE if fate.schema_gone() else SCORES_KEPT}")
     return project, lines
 

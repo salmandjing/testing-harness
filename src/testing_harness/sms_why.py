@@ -58,8 +58,11 @@ def _text(value: object) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+_IDENTIFIER = re.compile(r"\w*_\w*\b")  # verify_patient_identity: a name, never capitalised
+
+
 def _cap(text: str) -> str:
-    return text[:1].upper() + text[1:]
+    return text if _IDENTIFIER.match(text) else text[:1].upper() + text[1:]
 
 
 def _stop(text: str) -> str:

@@ -54,6 +54,7 @@ from typing import TYPE_CHECKING
 
 from testing_harness import (
     experience,
+    tools_down,
     voice_checks,
     voice_experience,
     voice_limits,
@@ -138,6 +139,10 @@ def _count(n: int, noun: str) -> str:
 
 
 FAILED, OPEN, NOTED = "failed", "open", "noted"  # how an assertion finding counts
+# Between a requirement code decided and why: "A1 must: <its text>; found: <why>". A "blocked"
+# requirement is a tool check a failed tool kept the call from testing (voice_checks.BLOCKED).
+FOUND = "; found: "
+TOOL_FAILED = "a tool failed, so the call could not test what comes after it"
 # A call's result as a scenario's `outcomes` gives it: passed, failed, or neither yet.
 _OUTCOME = {True: "pass", False: "fail", None: "open"}
 
@@ -168,7 +173,9 @@ def _assertion_findings(
         code = decided.get(aid)
         if code is not None:
             if code.verdict == voice_checks.FAIL:
-                out.append((f"{aid} must: {own.get('text')}", FAILED))
+                out.append((f"{aid} must: {own.get('text')}{FOUND}{code.why}", FAILED))
+            elif code.verdict == voice_checks.BLOCKED:
+                out.append((f"{aid} blocked: {own.get('text')}{FOUND}{code.why}", OPEN))
             continue
         said = verdicts.get(aid, {}).get("verdict")
         if judge is not None and said is None and own.get("kind") == "must":
@@ -258,9 +265,11 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
         *failed,
     ]
     open_ = [found for found, weight in asserted if weight == OPEN]
+    broke = voice_checks.faulted(record, expected)
     checked = [
         *[f"{OFF_SCRIPT}: {why}" for why in off],
         *[found for found, _ in asserted],
+        *([f"{TOOL_FAILED}: {'; '.join(broke)}"] if broke and _blocked(decided) else []),
         *_gate_findings(scored),
         *_outcome_findings(scored, record),
         *([f"not exercised: the {untried} did not happen on this call"] if untried else []),
@@ -299,6 +308,11 @@ def _attempt(scenario: dict, slot: str, round_dir: Path, scored: dict, ctx: dict
         "untried": untried is not None,
         "outcome": True if passed else False if lost else None,
     }
+
+
+def _blocked(decided: Mapping) -> bool:
+    """Whether a failed tool kept the call from testing one of its tool checks."""
+    return any(one.verdict == voice_checks.BLOCKED for one in decided.values())
 
 
 def _scores_low(scored: dict, unverified: Sequence) -> bool:
@@ -619,6 +633,9 @@ def evidence(
     named = {slot: why[slot] for slot in unjudged if isinstance((why or {}).get(slot), str)}
     out = {
         "summary": _summary(calls, cost, dropped),
+        "toolsDown": tools_down.found(
+            tools_down.from_record(held["records"].get(slot)) for slot in sorted(held["placed"])
+        ),
         "version": plan.version,
         "round": round_dir.name,
         **({"judgingOnly": list(judging_only)} if judging_only is not None else {}),
@@ -807,6 +824,7 @@ def lines(evidence: dict, status: str, recorded: int = 0, spent: str | None = No
     when given, where the report is, and where the `recorded` calls' recordings are, when the
     evidence names their folder."""
     out = [f"Voice test {status}: {evidence['summary']}", *_judging_only(evidence)]
+    out += [f"  {line}" for line in tools_down.lines(evidence.get("toolsDown") or [])]
     if evidence.get("reason"):
         out.append(f"  stopped early: {evidence['reason']}")
     if evidence.get("setEdited"):

@@ -75,9 +75,14 @@ the page opens on and what else the zip holds.
 
 ## 5. Hand it over
 
-Tell the user where the zip is, its size, and what the reader will do: open the zip, double-click
-`Open this - ...html`, and use the tabs; recordings play inside the page, offline, with nothing to
-install.
+Tell the user where the zip is (its full path), its size, and what the reader will do: open the
+zip, double-click `Open this - ...html`, and use the tabs; recordings play inside the page,
+offline, with nothing to install. Do this in the same reply that built it, even when the user
+asked for other things in the same message.
+
+For a customer capsule, pass on every `READ BEFORE SENDING` line `customer-report` printed, word
+for word, before the path: a tool that failed every time it was used, or texts that reached
+another version, frame every result in the report, and the user must know before it goes out.
 
 - **Past 20 MB** (most team capsules are), the command says it is too large for most email:
   suggest their company file share (OneDrive, SharePoint, Google Drive) and a link.

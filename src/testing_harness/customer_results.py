@@ -22,7 +22,14 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from testing_harness import customer_calls, days, voice_golden, voice_standing, voice_timing
+from testing_harness import (
+    customer_calls,
+    days,
+    tools_down,
+    voice_golden,
+    voice_standing,
+    voice_timing,
+)
 from testing_harness.project import Project, Record
 from testing_harness.voice_ids import VOICE_TEST_STAGE
 from testing_harness.voice_report_bits import calls_of, objects, plain
@@ -38,7 +45,16 @@ WATCH = "watch"
 
 _INTERNAL = re.compile(r"\s*\((?:conversation|session|call) [^)]*\)", re.I)
 _UUID = re.compile(r"\s*\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
-_EXPECTED = re.compile(r"^A\d+ (?:must|should)( not exercised)?: (.+)$", re.S)
+# "A1 must: <text>", "A1 must not exercised: <text>", or with why code decided it,
+# "A1 must: <text>; found: <why>" and "A1 blocked: <text>; found: <why>" (voice_results.FOUND).
+_EXPECTED = re.compile(
+    r"^A\d+ (must|should|blocked)( not exercised)?: (.+?)(?:; found: (.+))?$", re.S
+)
+_LEADS = {
+    "blocked": "Not tested on this call, a tool failed first: ",
+    "unreached": "Not judged on this call: ",
+    "failed": "Expected, not met: ",
+}
 _SCORED = re.compile(r"^(.+?) (\d) < (\d)$")
 _UNTRIED = re.compile(r"^not exercised: (.+)$", re.S | re.I)
 _UNRELIABLE = "the judge marked this call's evaluation unreliable"
@@ -101,6 +117,7 @@ def voice(project: Project, key: str, folder: Path) -> dict | None:
         "scenarios": failures_first(shown, lambda s: s["status"]),
         "timing": timing,
         "firstReply": first,
+        "toolsDown": tools_down.latest(runs),
     }
 
 
@@ -157,7 +174,8 @@ def _voice_scenario(named: Names, s: Mapping, ev: dict, calls: Path | None) -> d
     found = [] if status in (PASS, NOT_RUN) else _found(s)
     why = "Not run in this round." if status == NOT_RUN else None
     if status not in (PASS, NOT_RUN):
-        why = found[0] if found else QUIET.get(status)
+        failed = [f for f in found if f.startswith(_LEADS["failed"])] if status == FAIL else []
+        why = (failed or found or [None])[0] or QUIET.get(status)
     if status == NOT_JUDGED and s.get("heldBack"):
         why = HELD_BACK
     heard = [
@@ -204,8 +222,9 @@ def voice_said(text: str) -> str | None:
     said = plain_text(text).replace(" (all must)", "").strip()
     expected = _EXPECTED.match(said)
     if expected:
-        lead = "Not judged on this call: " if expected.group(1) else "Expected, not met: "
-        said = lead + _lower(expected.group(2))
+        kind, unreached, what, why = expected.groups()
+        lead = _LEADS["blocked" if kind == "blocked" else "unreached" if unreached else "failed"]
+        said = lead + _lower(what) + (f" ({why.rstrip('.')})" if why else "")
     untried = _UNTRIED.match(said)
     if untried:
         said = _cap(untried.group(1))
@@ -323,8 +342,11 @@ def plain_text(text: object) -> str:
     return _UUID.sub("", _INTERNAL.sub("", str(text or ""))).strip()
 
 
+_IDENTIFIER = re.compile(r"\w*_\w*\b")  # verify_patient_identity: a name, never capitalised
+
+
 def _cap(text: str) -> str:
-    return text[:1].upper() + text[1:]
+    return text if _IDENTIFIER.match(text) else text[:1].upper() + text[1:]
 
 
 def _lower(text: str) -> str:
@@ -352,7 +374,7 @@ def glance(ava: Mapping) -> dict:
             if item.get("status") not in (PASS, NOT_RUN):
                 look += _looks(kind, item, n, shared)
         look += _greeted(kind, held)
-        first += _version_note(kind, held)
+        first += _tools_note(kind, held) + _version_note(kind, held)
     ranked = first + failures_first(_grouped(look), lambda item: item.get("status", FAIL))
     return {
         "rows": rows,
@@ -393,7 +415,13 @@ def _looks(kind: str, item: Mapping, index: int, shared: set[str]) -> list[dict]
         if isinstance(r, Mapping) and r.get("name") == "Tone" and r.get("verdict") == FAIL
     ]
     others = [f for f in item.get("found") or [] if f in shared] + tone[:1]
-    extra = [w for w in dict.fromkeys(others) if w and w != first["why"]]
+    # a check a failed tool blocked is said by the tool's own note, never beside a fail
+    blocked = _LEADS["blocked"]
+    extra = [
+        w
+        for w in dict.fromkeys(others)
+        if w and w != first["why"] and not (item.get("status") == FAIL and w.startswith(blocked))
+    ]
     return [first, *({**first, "why": w} for w in extra)]
 
 
@@ -431,6 +459,17 @@ def _greeted(kind: str, held: Mapping) -> list[dict]:
             "why": f"The AVA's first reply only greeted {who} {noun}, without acting on the "
             f"customer's {heard}{again}.",
         }
+    ]
+
+
+def _tools_note(kind: str, held: Mapping) -> list[dict]:
+    """The tools that failed every time they were used (tools_down) as one item to watch, first:
+    it frames every result after it."""
+    down = held.get("toolsDown") or []
+    title = "tools that failed" if len(down) > 1 else "a tool that failed"
+    return [
+        {"test": kind, "part": PARTS[kind], "status": WATCH, "title": title, "why": said}
+        for said in tools_down.customer(down)
     ]
 
 

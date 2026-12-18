@@ -21,6 +21,10 @@ from pathlib import Path
 
 from testing_harness import customer_copy, customer_page, customer_pdf, days
 from testing_harness.cli import EXIT_OK, Context, Refused
+from testing_harness.customer_results import WATCH
+
+# The report's first items that frame every result after them (customer_results.glance)
+FRAMING = ("a tool that failed", "tools that failed", "the version tested")
 
 REPORTS = "reports"  # the report's folder in the project folder
 WHAT = (
@@ -75,7 +79,22 @@ def _report(ctx: Context) -> int:
         raise Refused(str(exc)) from exc
     print(f"wrote {out}: {WHAT}")
     print("no PDF: --no-pdf" if ctx.args.no_pdf else customer_pdf.said(out))
+    for line in before_sending(payload):
+        print(line)
     return EXIT_OK
+
+
+def before_sending(payload: dict) -> list[str]:
+    """What the sender must know before the report goes out, said where they will see it: each
+    item the report puts first that frames every result (a tool that failed every time it was
+    used, texts that reached another version), per AVA. Tell the user these, word for word."""
+    out = []
+    for ava in payload.get("avas") or []:
+        for item in (ava.get("glance") or {}).get("lookFirst") or []:
+            if item.get("status") == WATCH and item.get("title") in FRAMING:
+                where = f"{ava.get('name')}, {str(item.get('test') or '').lower()}"
+                out.append(f"READ BEFORE SENDING ({where}): {item.get('why')}")
+    return out
 
 
 COMMANDS: dict[str, Callable[[Context], int]] = {"customer-report": _report}

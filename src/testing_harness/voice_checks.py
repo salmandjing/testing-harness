@@ -46,14 +46,17 @@ from testing_harness.scenarios import (
 
 CHECKED_KINDS = frozenset({CALLS_TOOL, SAYS, DOES_NOT_SAY, ESCALATES})
 PASS, FAIL = "pass", "fail"
+# A tool expectation the call could not test: a tool failed on the call, so the AVA's path past
+# it was never open. Neither a pass nor a fail: the call reads incomplete (voice_results).
+BLOCKED = "blocked"
 _LETTERS_AND_DIGITS = re.compile(r"[\W_]+")
 _ESCALATED = re.compile(r"(?i)escalat|transfer|hand.?off")
 
 
 @dataclass(frozen=True)
 class Decided:
-    """One assertion decided in code: its id ("A3"), its expectation's kind, PASS or FAIL, and
-    why it failed ("" when it passed)."""
+    """One assertion decided in code: its id ("A3"), its expectation's kind, PASS, FAIL or
+    BLOCKED, and why it failed or was blocked ("" when it passed)."""
 
     assertion: str
     kind: str
@@ -148,13 +151,78 @@ def decided(
     turns = [t for t in record.get("turns") or [] if isinstance(t, Mapping)]
     metrics = record.get("metrics") if isinstance(record.get("metrics"), Mapping) else {}
     written = {str(a.get("id")) for a in scenario.get("assertions") or [] if isinstance(a, Mapping)}
+    faults = tool_faults(turns, metrics)
+    blockers = _blockers(turns, faults, expected)
     out = {}
     for aid, expectation in expected.items():
         if aid not in written:
             continue
         why = _why(expectation, turns, metrics)
+        if why and expectation.kind == CALLS_TOOL and _blocked_why(why, expectation, blockers):
+            out[aid] = Decided(
+                aid, expectation.kind, BLOCKED, _blocked(why, expectation, blockers, faults)
+            )
+            continue
         out[aid] = Decided(aid, expectation.kind, FAIL if why else PASS, why)
     return out
+
+
+def _blockers(
+    turns: Sequence[Mapping], faults: Sequence[Mapping], expected: Mapping[str, Expectation]
+) -> list[str]:
+    """The failed tools that kept the call from going on, in the order first called: one the
+    scenario expects to work, or one called before the AVA's last turn (the call went on past
+    it). A tool that failed only in the last turn and that the scenario never names, such as a
+    log of how the call ended, blocked nothing."""
+    broke = {str(f.get("tool")) for f in faults}
+    named = {str(e.tool) for e in expected.values() if e.kind == CALLS_TOOL}
+    last = len(turns) - 1
+    out: list[str] = []
+    for number, turn in enumerate(turns):
+        for call in turn.get("calls") or []:
+            name = str(call.get("tool"))
+            if name in broke and name not in out and (name in named or number < last):
+                out.append(name)
+    return out
+
+
+def _blocked_why(why: str, expectation: Expectation, blockers: Sequence[str]) -> bool:
+    """Whether a failed tool check could not be tested, never a wrong choice of the AVA: its own
+    tool was called and failed, or it was never called and another tool failed before it. A call
+    with the wrong inputs stays a fail, whatever else failed."""
+    name = str(expectation.tool)
+    if name in blockers:
+        return why.startswith(f"{name} was called, but ")
+    return bool(blockers) and why == f"{name} was never called"
+
+
+def _blocked(
+    why: str, expectation: Expectation, blockers: Sequence[str], faults: Sequence[Mapping]
+) -> str:
+    """Why a tool expectation could not be tested: its own tool failed (its why says so), or
+    another tool failed first and the AVA never got that far."""
+    if str(expectation.tool) in blockers:
+        return why
+    first = blockers[0]
+    after = sms_gate.fault_words([f for f in faults if f.get("tool") == first])
+    return f"{why}, after {first} failed ({after.removeprefix('it ')})"
+
+
+def faulted(record: Mapping | None, expected: Mapping[str, Expectation] | None = None) -> list[str]:
+    """The failed tools that kept the call from going on (_blockers), each once and in words
+    ("verify_patient_identity returned nothing"); empty when its record was not read or none
+    did."""
+    if record is None:
+        return []
+    turns = [t for t in record.get("turns") or [] if isinstance(t, Mapping)]
+    metrics = record.get("metrics") if isinstance(record.get("metrics"), Mapping) else {}
+    faults = tool_faults(turns, metrics)
+    return [
+        f"{name} {sms_gate.fault_words([f for f in faults if f.get('tool') == name])}".replace(
+            f"{name} it ", f"{name} "
+        )
+        for name in _blockers(turns, faults, expected or {})
+    ]
 
 
 def _why(expectation: Expectation, turns: Sequence[Mapping], metrics: Mapping) -> str:
@@ -203,10 +271,7 @@ def _calls_tool(expectation: Expectation, turns: Sequence[Mapping], metrics: Map
         given = " and ".join(f"{key} {value}" for key, value in inputs.items())
         return f"{name} was called, never with {given}"
     faults = [f for f in tool_faults(held, metrics) if f.get("tool") == name]
-    said = "; ".join(sms_gate.fault_said(f) for f in faults)
-    return f"{name} was called, and no call came back without a fault" + (
-        f" ({said})" if said else ""
-    )
+    return f"{name} was called, but {sms_gate.fault_words(faults)}"
 
 
 def _loosened(call: Mapping) -> dict:

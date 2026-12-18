@@ -60,7 +60,9 @@ def test_a_tool_the_record_shows_was_never_called_fails_though_the_judge_passed_
     first = _scenario(evidence, "UAT-01")
     assert passed is False and first["status"] == "fail"
     words = _text(round_dir, "UAT-01", "A1")
-    assert first["findings"] == [f"A1 must: {words} (conversation conv-uat-01-a1)"]
+    assert first["findings"] == [
+        f"A1 must: {words}; found: Visit lookup was never called (conversation conv-uat-01-a1)"
+    ]
     assert first["decided"] == [{"attempt": 1, "id": "A1", "why": "Visit lookup was never called"}]
     assert first["judgedOnly"] is False
     assert HEARD not in json.dumps(evidence) and SPOKEN not in json.dumps(evidence)

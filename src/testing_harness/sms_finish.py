@@ -16,7 +16,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from testing_harness import experience, sms_experience, sms_files, sms_read, sms_round, sms_state
+from testing_harness import (
+    experience,
+    sms_experience,
+    sms_files,
+    sms_read,
+    sms_round,
+    sms_state,
+    tools_down,
+)
 from testing_harness.project import Project
 from testing_harness.session import Session
 from testing_harness.sms_checks import Check
@@ -125,6 +133,7 @@ def finish(
     }
     files = [data for _, _, data in held]
     evidence["experience"] = sms_experience.round_of(entries, files, evidence["critical"])
+    evidence["toolsDown"] = tools_down.found(tools_down.from_sms(data) for data in files)
     passed = bool(entries) and evidence["passed"] == len(entries)
     evidence["summary"] = (
         f"SMS test round {round_id}: {evidence['passed']} passed, {evidence['failed']} failed, "
@@ -138,6 +147,7 @@ def finish(
     lines = [
         f"SMS test of {ava} in {session.org}, round {round_id}: {word} ({evidence['passed']} "
         f"passed, {evidence['failed']} failed, {evidence['notJudged']} not judged)",
+        *(f"  {line}" for line in tools_down.lines(evidence["toolsDown"], "conversations")),
         f"  {plan['mode']}: the customer was {evidence['customer']}; judged by "
         f"{', '.join(judges) or 'none'}",
         f"  customer experience: {experience.said(evidence['experience'])}",

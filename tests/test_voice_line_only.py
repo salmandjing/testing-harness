@@ -25,6 +25,7 @@ from voice_kit import (
     TRUNK,
     Org_,
     _applied,
+    _cleaned,
     _cleanup,
     _cli,
     _clone,
@@ -212,3 +213,64 @@ def test_a_second_line_only_with_no_line_left_is_refused_and_records_nothing(tmp
     # Act / Assert
     with pytest.raises(VoiceRefused, match="no test line is set up in test"):
         _line_only(first, fake, folder, tmp_path)
+
+
+def test_the_line_only_listing_never_calls_what_it_keeps_a_disagreement(
+    tmp_path, folder, root, monkeypatch, capsys
+):
+    # Arrange: right after a fresh enable (seen 2026-12-18: the trunk and schema read as
+    # "config.json disagrees" though --line-only keeps them on purpose)
+    _workspace(folder)
+    fake = _fake(folder, {}, _live())
+
+    # Act
+    _cli(
+        monkeypatch, tmp_path, folder, root, _set_up(_project()), fake,
+        "voice-cleanup", "--org", "test", "--line-only",
+    )  # fmt: skip
+
+    # Assert
+    assert "disagrees" not in _out(capsys)
+
+
+def test_a_route_refused_for_its_number_goes_in_the_same_run_once_the_pool_is_deleted(
+    tmp_path, folder
+):
+    # Arrange: a line through your own flow whose number is tied to the route as its owner, so
+    # teardown's delete-route is refused until the DID pool is gone (seen 2026-12-18: it took
+    # a second voice-cleanup)
+    project = _on_existing()
+    _workspace(folder, ids=EXISTING_IDS)
+    fake = _fake(folder, {}, _live(EXISTING_IDS))
+    fake.live.owned_by = {EXISTING_IDS[CALL_ROUTE]: EXISTING_IDS[DID_POOL]}
+
+    # Act
+    after, lines = _cleanup(project, fake, folder, tmp_path)
+
+    # Assert: one run, everything this project made is gone, your flows stay
+    record = after.records[-1]
+    assert record.status == "pass", lines
+    assert EXISTING_IDS[CALL_ROUTE] not in fake.live.objects
+    assert EXISTING_IDS[DID_POOL] not in fake.live.objects
+    assert EXISTING_IDS[BOT_FLOW] in fake.live.objects
+    assert EXISTING_IDS[INBOUND_FLOW] in fake.live.objects
+
+
+def test_what_an_earlier_failed_cleanup_deleted_is_never_said_to_be_found_in_the_org(
+    tmp_path, folder
+):
+    # Arrange: a cleanup deleted the trunk, the number and the schema, then failed on the route
+    shared = [IDS[TRUNK], IDS[DID_POOL], IDS[SCHEMA]]
+    project = _cleaned(_set_up(_project()), "fail", deleted_ids=shared)
+    _workspace(folder)
+    live = {k: v for k, v in _live().items() if k not in shared}
+    fake = _fake(folder, {}, live)
+
+    # Act
+    after, lines = _cleanup(project, fake, folder, tmp_path)
+
+    # Assert
+    said = "\n".join(lines)
+    assert "found it in the org" not in said
+    assert said.count(voice_cleaned.EARLIER) == 3
+    assert after.records[-1].status == "pass"

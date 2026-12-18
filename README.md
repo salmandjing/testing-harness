@@ -170,7 +170,13 @@ A JSON file you write. Each scenario is what the caller says, in order, and what
   closing and transfer lines included; a number in `neverSays` is matched however it is spaced
   or read out), and whether the call ended in a transfer. The tool's name must be one the AVA
   holds. When that record cannot be read for a call, the result says so and the judge decides
-  those checks for that call.
+  those checks for that call. Every check that does not pass says why ("found: get_care_team
+  was never called").
+- When a tool fails on a call (Genesys records the call and nothing, an error or a timeout
+  came back), the tool checks it kept the call from reaching read "blocked", not failed: the
+  call is incomplete, since it shows the tool, not the AVA. A tool that fails on every call
+  that uses it is named at the top of the result, the team report and the customer report
+  ("TOOL DOWN"): check that tool (its data action) in the org before reading anything else.
 - `{"transfers": true}` means the call ends with a person.
 - Before the AVA is graded, the call is checked for the caller keeping to its script: each line
   said (its numbers and names, however spoken: "double seven", "forty, twenty-one" and "two

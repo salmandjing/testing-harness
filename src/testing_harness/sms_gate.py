@@ -191,8 +191,7 @@ def _calls_tool(
     if _answered(matching, own) > 0:
         return ""
     carried = f" with {dict(inputs)}" if inputs else ""
-    said = "; ".join(fault_said(fault) for fault in own)
-    return f"{name} was called{carried}, and no call came back without a fault ({said})"
+    return f"{name} was called{carried}, but {fault_words(own)}"
 
 
 def _answered(calls: Sequence[tuple[int, Mapping]], faults: Sequence[Mapping]) -> int:
@@ -207,6 +206,21 @@ def _answered(calls: Sequence[tuple[int, Mapping]], faults: Sequence[Mapping]) -
         else:
             left += 1
     return left - loose
+
+
+def fault_words(faults: Sequence[Mapping]) -> str:
+    """How a tool's calls went wrong, after "<tool> was called, but ": "it returned nothing",
+    "it timed out after 3000 ms", or "no call to it succeeded" when no fault names a reason."""
+    said = []
+    for fault in faults:
+        reason, latency = fault.get("reason"), fault.get("latencyMs")
+        if reason == NOTHING:
+            said.append("it returned nothing")
+            continue
+        verb = {TIMED_OUT: "timed out"}.get(str(reason), str(reason))
+        took = "" if latency is None else f" after {latency} ms"
+        said.append(f"it {verb}{took}")
+    return "; ".join(dict.fromkeys(said)) or "no call to it succeeded"
 
 
 def fault_said(fault: Mapping) -> str:

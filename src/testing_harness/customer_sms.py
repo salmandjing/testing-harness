@@ -18,7 +18,14 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from testing_harness import sms_experience, sms_files, sms_versions, sms_why, voice_standing
+from testing_harness import (
+    sms_experience,
+    sms_files,
+    sms_versions,
+    sms_why,
+    tools_down,
+    voice_standing,
+)
 from testing_harness.customer_results import (
     FAIL,
     PASS,
@@ -91,6 +98,7 @@ def sms(project: Project, key: str, folder: Path) -> dict | None:
         "conversations": failures_first(shown, lambda c: c["status"]),
         "firstReply": first_reply(sms_experience.round_of(entries, files, critical)),
         "texted": {"scripted": modes.count(SCRIPTED), "played": modes.count(PLAYED)},
+        "toolsDown": tools_down.latest(runs),
     }
 
 

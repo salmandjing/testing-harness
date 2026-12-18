@@ -62,6 +62,8 @@ _TORN_DOWN = (SCHEMA, INBOUND_FLOW, CALL_ROUTE)  # what only the bundled teardow
 # inbound flow can be refused for its call route deleted a moment before, and go a minute
 # later. Teardown --confirm-delete runs at most _RUNS times, _WAIT seconds apart.
 _BUSY, _RUNS, _WAIT = "is used by", 3, 15
+# gc-call-routing.js delete-route: refused while a number is still on the route
+_UNROUTE = "still has inbound numbers"
 
 
 def remaining(
@@ -127,7 +129,11 @@ def cleanup(
         fate, torn = {}, []
         if sent:
             fate, torn, note = _tear_down(cli, slugs, plan, sleep)
-        fate = {**fate, **delete_own(cli, _own(plan, fate))}
+        own = _own(plan, fate)
+        fate = {**fate, **delete_own(cli, own)}
+        if sent and _unrouted_late(fate, own):
+            again, more, _ = _tear_down(cli, slugs, plan, sleep)
+            fate, torn = {**fate, **again}, [*torn, *more]
         if sent:
             fate = _verified(cli, slugs, fate)
     finally:  # however it ends, part way through _ready included
@@ -189,9 +195,10 @@ def _plan(project: Project, session: Session, ava: str | None, line_only: bool =
         } & deletable
         deletable -= kept
     shared = {object_id: tuple(avas) for object_id, avas in users.items()}
+    earlier = frozenset(voice_state.deleted(project, session.org) - owned)
     return Plan(
         session.org, scope, frozenset(owned), frozenset(deletable), shared, frozenset(existing),
-        frozenset(kept), line_only,
+        frozenset(kept), line_only, earlier,
     )  # fmt: skip
 
 
@@ -334,7 +341,7 @@ def _config_lines(cli: VoiceRunner, workspace: Path, plan: Plan, org_id: str) ->
         f"  config.json disagrees with the records about {r.get('what')} {r.get('name')} "
         f"({r['id']}): voice-cleanup will not let teardown delete it"
         for r in rows(answer, "would_delete")
-        if r["id"] not in plan.deletable
+        if r["id"] not in plan.deletable and r["id"] not in plan.kept
     ]
 
 
@@ -381,6 +388,15 @@ def _tear_down(
             break
         sleep(_WAIT)
     return fate, list(torn.values()), None
+
+
+def _unrouted_late(fate: dict, own: list[Own]) -> bool:
+    """Whether teardown refused a call route only for the number still on it, and this cleanup
+    has since deleted that number's DID pool: on a line through an existing flow the number is
+    tied to the route as its owner, which teardown does not unroute, so it runs again once."""
+    pools = {item.object_id for item in own if item.key == DID_POOL}
+    refused = any(_UNROUTE in str(why or "") for why in fate.values())
+    return refused and any(fate.get(pool, "unread") is None for pool in pools)
 
 
 def _confirmed(cli: VoiceRunner, slugs: list[str]) -> tuple[dict, str | None]:

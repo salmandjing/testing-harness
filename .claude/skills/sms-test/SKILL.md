@@ -266,6 +266,9 @@ customers. A no ends here, and nothing is set up.
    It appends the SMS test record; exit 1 is a round that did not pass. **Read the result back
    exactly**: the result line; each scenario with its status and, under each one that did not
    pass, each finding; any conversation not judged, with why.
+   - A `TOOL DOWN:` line under the result line comes first in what you say: a tool failed in
+     every conversation that used it, so the results past it show that tool, not the AVA. Say
+     which tool and that its data action needs checking in the org before another round.
    - Each conversation has three results, each pass or fail with one sentence why: **Tools** (the
      right tools called with the right inputs, what they returned used, a hand-off when it
      should), **Answer** (the task done, true to the test set) and **Tone** (friendly, and reads

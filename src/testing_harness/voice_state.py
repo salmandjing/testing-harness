@@ -209,6 +209,17 @@ def existing_flows(project: Project, org: str) -> set[str]:
     }
 
 
+def deleted(project: Project, org: str) -> set[str]:
+    """The ids this project's cleanups in `org` confirmed gone (`deletedIds`), a failed cleanup's
+    included: a later cleanup names them as deleted before, never as found in the org."""
+    return {
+        str(object_id)
+        for record in project.records
+        if record.org == org and record.stage == VOICE_CLEANUP_STAGE
+        for object_id in record.evidence.get("deletedIds") or []
+    }
+
+
 def owned(project: Project, org: str) -> set[str]:
     """The ids of what this project created in `org`, as its setup records say (`created`), less
     what its cleanup records confirmed gone (`deletedIds`): never what a setup found there, and

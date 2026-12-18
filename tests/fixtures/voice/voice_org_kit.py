@@ -134,6 +134,10 @@ class LiveOrg:
         self.objects = copy.deepcopy(objects)
         self.logged: list[str] = []  # what teardown deleted: its teardown-log.json
         self.busy: dict[str, int] = {}
+        # a call route whose number is tied to it by ownership, by route id to the DID pool id:
+        # delete-route refuses it while that pool is in the org (gc-call-routing.js:839-855),
+        # and teardown unroutes only the numbers the route's own dnis lists
+        self.owned_by: dict[str, str] = {}
 
     def teardown(self, workspace: Path, args: tuple[str, ...]) -> dict:
         slugs = args[args.index("--slug") + 1].split(",")
@@ -188,6 +192,13 @@ class LiveOrg:
         if self.busy.get(row["id"], 0) > 0:
             self.busy[row["id"]] -= 1
             return USED_BY.format(name=row["name"], n=1)
+        pool = self.owned_by.get(row["id"])
+        if row["kind"] == "call_route" and pool in self.objects:
+            number = self.objects[pool].get("start")
+            return (
+                f"Refusing to delete a route that still has inbound numbers ({number}); "
+                "unroute first."
+            )
         references = self.objects[row["id"]].get("references") or []
         if row["kind"] == "trunk_base" and references:
             return REFERENCED.format(name=row["name"], n=len(references))

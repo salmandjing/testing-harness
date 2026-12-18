@@ -273,6 +273,13 @@ schema for the next line. The same goes for new start values on a template line.
    finding with its conversation id; anything "dropped for the cap"; how many calls were judged
    and each call not judged with why; the `Timing` line as printed; the line with estimate, cap
    and actual; the running total as printed.
+   - A `TOOL DOWN:` line under the result line comes first in what you say: a tool failed on
+     every call that used it, so the results past it show that tool, not the AVA. Say which
+     tool and that its data action needs checking in the org before another run.
+   - A finding carries its reason after `found:`: explain it from that reason, never from the
+     requirement's words alone ("verify_identity was called, but it returned nothing" is a
+     tool failing, not the AVA skipping it). A `blocked` finding is a check a failed tool kept
+     the call from reaching: neither a pass nor a fail of the AVA.
    - Findings right under a scenario were checked or measured: read them first. Those under
      "Scored by a model from listening (advisory)" are a model's voice scores, mostly about the
      voice and the platform: read them after, and say they are advisory. A scenario marked "(on
@@ -295,8 +302,9 @@ call seconds and tokens at list prices. The OpenAI dashboard is the bill.
 
 ## 6. The results file
 
-`voice-test` writes it as its last step and prints `Report: voice/reports/<key>-<round>.html`;
-say the path and open it for them (`open <path>`). It is the tool's only report. To write it
+`voice-test` writes it as its last step and prints `Report: voice/reports/<key>-<round>.html`,
+a path inside the project folder: the file is `projects/<ID>/voice/reports/<key>-<round>.html`.
+Say that full path and open it for them (`open <path>`). It is the tool's only report. To write it
 again (say, after `voice-judge`, or for an earlier run):
 
 ```bash

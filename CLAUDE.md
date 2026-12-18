@@ -42,6 +42,16 @@ It is not an official Genesys product. Its numbers and results are advisory.
 - Projects, credentials, recordings and results stay on this machine (`projects/` and `*.env`
   are ignored by git). Whether a results file leaves the machine is the user's decision: never
   send or upload one yourself.
+- **Lines in capitals go to the user first.** When a command prints `TOOL DOWN:` or `READ
+  BEFORE SENDING`, say that line to the user before anything else in your reply: it means the
+  results mostly show a broken tool or another version, not the AVA. Explain a check that did
+  not pass from its `found:` reason, never from the requirement's words alone, and a "blocked"
+  check as a tool failing first, not as the AVA's mistake.
+- **Say where every file you make for someone is.** After `customer-report` or `share`, give
+  the full path of the report or zip in that same reply, even when the user asked for other
+  things in the same message, and pass on any `READ BEFORE SENDING` line with it.
+- **This repository is public on GitHub.** Never commit or push anything from `projects/`, a
+  credentials file or a result; to hand results over, use `share`.
 - **Unless this folder is one a cloud drive syncs.** Every command run in such a folder starts
   its stderr with `warning: this folder is in <drive>`. Tell the user before anything else, with
   what the warning names, and never tell them their files stay on this machine while it shows.

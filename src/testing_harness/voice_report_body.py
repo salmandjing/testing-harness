@@ -41,8 +41,13 @@ def _clock(seconds: float) -> str:
     return f"{whole // 60}:{whole % 60:02d}"
 
 
-# A requirement as voice_results words it: "A2 must: <the scenario's sentence>".
-_ASSERTION = re.compile(r"(A\d+) (must|should|may)( not exercised)?: (.*)", re.S)
+# A requirement as voice_results words it: "A2 must: <the scenario's sentence>", with why code
+# decided it after "; found: " (voice_results.FOUND); "blocked" when a failed tool kept the call
+# from testing it.
+_ASSERTION = re.compile(
+    r"(A\d+) (must|should|may|blocked)( not exercised)?: (.*?)(?:; found: (.*))?", re.S
+)
+BLOCKED_LABEL = "Not tested: a tool failed"
 
 UNRELIABLE = "the judge marked this call's evaluation unreliable"
 
@@ -141,6 +146,11 @@ def _failure(finding: str, found: dict | None, slot: str | None, unsure: bool = 
     if said is None:
         return f'<li class="failure"><p class="req">{e(finding)}</p></li>'
     held = (found or {}).get("failed", {}).get(said[1]) if slot else None
+    if said[2] == "blocked":  # a tool failed first: not a failure of the AVA, said with why
+        return (
+            f'<li class="failure"><p class="req"><span class="label">{BLOCKED_LABEL}</span>'
+            f"{REQUIREMENT}{e(said[4])}</p>{_checked_why({'why': said[5] or ''})}</li>"
+        )
     if said[3]:  # the call never reached what it asks: not a failure, so no why
         return (
             '<li class="failure"><p class="req"><span class="label">Not tested by this call</span>'
@@ -456,7 +466,7 @@ def _patterns(evidence: dict, scenarios: list[dict]) -> tuple[list[dict], list[i
         failed_here = False
         for finding in found:
             said = _ASSERTION.fullmatch(TAIL.sub(r"\1", finding))
-            if said is None or said[3]:  # a requirement the call never reached was not failed
+            if said is None or said[3] or said[2] == "blocked":  # never reached: not failed
                 continue
             failed_here = True
             on = [c for c in calls if _belongs(finding, c, alone)] or calls[:1]
