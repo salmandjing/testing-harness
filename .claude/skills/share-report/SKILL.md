@@ -80,8 +80,8 @@ zip, double-click `Open this - ...html`, and use the tabs; recordings play insid
 offline, with nothing to install. Do this in the same reply that built it, even when the user
 asked for other things in the same message.
 
-For a customer capsule, pass on every `READ BEFORE SENDING` line `customer-report` printed, word
-for word, before the path: a tool that failed every time it was used, or texts that reached
+For a customer capsule, pass on every `READ BEFORE SENDING` line `share` (or `customer-report`)
+printed, word for word, before the path: a tool that failed every time it was used, or texts that reached
 another version, frame every result in the report, and the user must know before it goes out.
 
 - **Past 20 MB** (most team capsules are), the command says it is too large for most email:

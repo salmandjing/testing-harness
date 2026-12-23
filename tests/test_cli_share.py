@@ -9,13 +9,14 @@ import json
 import re
 import sys
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pytest
 
-from customer_kit import AVA, folder
+from customer_kit import AT, AVA, ROUND, folder
 from testing_harness import cli, cli_share, days, share_page
 
 AUDIO = '<audio controls src="data:audio/mpeg;base64,SUQzBAAA"></audio>'
@@ -179,6 +180,53 @@ def test_a_customer_capsule_tabs_every_customer_report_newest_first_with_the_lat
     assert names == {MAIN, "Order Desk test results - PDF.pdf", "Details/MANIFEST.txt"}
     assert "2026-12-14" in bodies[0] and "2026-12-13" in bodies[1]
     assert not any("Order Desk R01" in b for b in bodies)
+
+
+def test_a_team_tab_says_when_the_test_ran_not_when_its_report_was_made(tmp_path, capsys):
+    # Arrange
+    at = folder(tmp_path)
+    _voice_report(at, ROUND)
+    _voice_report(at, "R99")  # no Voice test record: only the report's own time is known
+    ran = datetime.fromisoformat(AT.replace("Z", "+00:00")).astimezone()
+
+    # Act
+    code = _run(tmp_path)
+
+    # Assert
+    capsule = _capsule(tmp_path)
+    top, _ = _inside(capsule)
+    page = capsule.read(f"{top}/{MAIN}").decode()
+    assert code == 0
+    assert f"{ROUND} · {ran:%b} {ran.day}, {ran:%H:%M} · 2 calls" in page
+    assert f"Test {ROUND}, run {ran:%b} {ran.day}" in page
+    assert "Test R99, report made " in page
+
+
+def test_a_customer_capsule_says_what_to_read_before_sending(tmp_path, capsys):
+    # Arrange
+    at = folder(tmp_path, toolsDown=[{"tool": "lookup_order", "calls": 4, "faults": "x"}])
+    _customer_report(at)
+
+    # Act
+    code = _run(tmp_path, "--for", "customer")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "READ BEFORE SENDING (Order Desk, " in out and "lookup_order" in out
+    assert out.index("READ BEFORE SENDING") < out.index("nothing was uploaded or sent")
+
+
+def test_a_customer_capsule_with_nothing_to_flag_says_nothing_extra(tmp_path, capsys):
+    # Arrange
+    _customer_report(folder(tmp_path))
+
+    # Act
+    code = _run(tmp_path, "--for", "customer")
+
+    # Assert
+    assert code == 0
+    assert "READ BEFORE SENDING" not in capsys.readouterr().out
 
 
 def test_a_customer_capsule_carries_recordings_only_when_asked(tmp_path):

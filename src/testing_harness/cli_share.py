@@ -36,10 +36,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from testing_harness import days, share_page
+from testing_harness import cli_customer, customer_copy, days, share_page
 from testing_harness.cli import EXIT_OK, Context, Refused
+from testing_harness.project import Project
 
 SHARE = "share"  # the capsules' folder in the project folder
+VOICE_TEST = "Voice test"  # the stage of a voice test's record
 VOICE_REPORTS = ("voice", "reports")  # voice_report.REPORTS
 RECORDINGS = ("voice", "recordings")  # voice_audio.FOLDER
 CUSTOMER_REPORTS = "reports"  # cli_customer.REPORTS
@@ -128,12 +130,27 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def _when(path: Path) -> str:
-    stamp = datetime.fromtimestamp(path.stat().st_mtime)
+def _stamp(stamp: datetime) -> str:
     return f"{stamp:%b} {stamp.day}, {stamp:%H:%M}"
 
 
-def _team(folder: Path, ava: str, rounds: list[str]) -> list[share_page.Tab]:
+def _ran(project: Project, ava: str, round_id: str) -> str | None:
+    """When the round's test ran, in local time: its first Voice test record (a later voice-judge
+    of the round adds another); None when the project holds none."""
+    for record in project.records:
+        if (
+            record.ava == ava
+            and record.stage == VOICE_TEST
+            and record.evidence.get("round") == round_id
+        ):
+            try:
+                return _stamp(datetime.fromisoformat(record.at.replace("Z", "+00:00")).astimezone())
+            except ValueError:
+                return None
+    return None
+
+
+def _team(project: Project, folder: Path, ava: str, rounds: list[str]) -> list[share_page.Tab]:
     reports = folder.joinpath(*VOICE_REPORTS)
     if not rounds:
         prefix = f"{ava}-"
@@ -158,8 +175,11 @@ def _team(folder: Path, ava: str, rounds: list[str]) -> list[share_page.Tab]:
         body = _read(_regular(page, "the voice report"))
         calls = body.count("<audio")
         count = f"{calls} call{'s' if calls != 1 else ''}"
-        about = f"Test {round_id}, finished {_when(page)}: {count}, each recording plays here"
-        tabs.append(share_page.Tab(f"{round_id} · {_when(page)} · {count}", about, body))
+        ran = _ran(project, ava, round_id)
+        when = ran or _stamp(datetime.fromtimestamp(page.stat().st_mtime))
+        said = f"run {ran}" if ran else f"report made {when}"
+        about = f"Test {round_id}, {said}: {count}, each recording plays here"
+        tabs.append(share_page.Tab(f"{round_id} · {when} · {count}", about, body))
     return tabs
 
 
@@ -263,7 +283,7 @@ def _share(ctx: Context) -> int:
     title = ctx.args.title or f"{project.avas[ava]} test results"
     pdf, files = None, []
     if audience == "team":
-        tabs = _team(folder, ava, rounds)
+        tabs = _team(project, folder, ava, rounds)
     else:
         tabs, pdf = _customer(folder)
         if ctx.args.with_recordings:
@@ -308,6 +328,9 @@ def _share(ctx: Context) -> int:
             f"  too large for most email ({EMAIL_BYTES // 2**20} MB limit): put it on your "
             "company file share (OneDrive, SharePoint, Google Drive) and send the link"
         )
+    if audience == "customer":
+        for line in cli_customer.before_sending(customer_copy.results_only(project, folder, None)):
+            print(line)
     print("nothing was uploaded or sent: where it goes is your call")
     return EXIT_OK
 
